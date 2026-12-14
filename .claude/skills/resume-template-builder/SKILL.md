@@ -117,11 +117,19 @@ Required for every design/polish fix and every new template. The dev database is
 2. `preview_start` the `dev` config from `.claude/launch.json` (port 3008). It invokes `next dev` directly and
    skips `predev`, so run `npm run predev` first if `packages/llm-core` or `packages/ats-checker` aren't built.
    Check `preview_logs` and `read_console_messages` if the page doesn't come up — don't guess at a boot failure.
+   If it exits with "Another next dev server is already running" (a parallel session in the same checkout),
+   don't kill it: `preview_start` with `{url: "http://localhost:3008"}` attaches to it, and it hot-reloads your
+   edits too.
 3. Navigate to `/job/<seeded id>`, switch templates via the picker, and screenshot **before** changing anything.
 4. **PDF:** the in-app export triggers a browser download you can't open. Render it directly — a scratchpad
    script calling `@react-pdf/renderer`'s `renderToFile` on `PDFTemplateEngine` with the same fixture — then
    open it with `Read` (its `pages` parameter renders PDF pages visually). Required whenever you touched a
    PDF-side branch.
+   Run that script as a throwaway vitest file under the git-ignored `.scratch/` (the `@/` alias resolves),
+   in the default **jsdom** environment — `htmlToPdf` needs `DOMParser`, so `@vitest-environment node` fails.
+   Web fonts don't embed there (rasterised pages lose most text), so set `styles.fontFamily = "Helvetica"`
+   for layout checks. Delete the file afterwards: `npm run lint` covers `.scratch/`. The editor's "PDF"
+   toolbar button downloads the file; it is not a preview.
 5. Re-screenshot after the fix and compare, in both DOM and (if applicable) PDF.
 6. If you cannot produce a screenshot or rendered PDF, say so and label the change **unverified**. Never
    describe a code read-through as a visual check.
