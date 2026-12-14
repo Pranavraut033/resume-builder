@@ -1,4 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createWriteStream, existsSync } from "node:fs";
 import {
   chmod,
@@ -274,6 +275,102 @@ async function downloadNodeRuntime() {
   await chmod(bundledBinary, 0o755);
 }
 
+// cloudflared powers the "Get a claude.ai link" quick tunnel (see
+// src-tauri/src/mcp_server.rs::find_cloudflared, which looks in
+// <resource_dir>/cloudflared/ first). Pinned release + SHA-256 per asset —
+// the digests are GitHub's own asset digests for this tag. To bump: change
+// the version, then copy each asset's digest from
+// `gh api repos/cloudflare/cloudflared/releases/tags/<version> --jq '.assets[] | "\(.name) \(.digest)"'`.
+const CLOUDFLARED_VERSION = "2026.12.0";
+const CLOUDFLARED_ASSETS = {
+  "darwin-arm64": {
+    name: "cloudflared-darwin-arm64.tgz",
+    sha256: "898c3fbb9660b56c1badc03e9cb978e9c503c206dc9ce611126da681de726d60",
+  },
+  "darwin-x64": {
+    name: "cloudflared-darwin-amd64.tgz",
+    sha256: "09d1bf18ac1659e14d008e4111be2e312b0227173ace39f96219c8e1fa3bf5a7",
+  },
+  "linux-x64": {
+    name: "cloudflared-linux-amd64",
+    sha256: "55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef",
+  },
+  "linux-arm64": {
+    name: "cloudflared-linux-arm64",
+    sha256: "113022beb797eb4bb1fa4a32f451aac7ea013dbfad1a55ee22b59c424bf2d373",
+  },
+  "win32-x64": {
+    name: "cloudflared-windows-amd64.exe",
+    sha256: "d0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba",
+  },
+};
+const cloudflaredOutputDir = path.join(
+  root,
+  "src-tauri",
+  "resources",
+  "cloudflared"
+);
+
+async function downloadCloudflared() {
+  const key = `${os.platform()}-${os.arch()}`; // host == target, see assertHostMatchesTargetArch()
+  const asset = CLOUDFLARED_ASSETS[key];
+  if (!asset) {
+    // tauri.conf.json's resources glob needs this dir to have files, so fail here, clearly.
+    throw new Error(`No pinned cloudflared build for ${key}.`);
+  }
+  const binaryName =
+    os.platform() === "win32" ? "cloudflared.exe" : "cloudflared";
+  const cacheDir = path.join(
+    os.tmpdir(),
+    "udaan-cloudflared-cache",
+    `${CLOUDFLARED_VERSION}-${key}`
+  );
+  const assetPath = path.join(cacheDir, asset.name);
+
+  // Verify every run, cached or not, so a tampered cache can't slip through.
+  const sha256 = async (file) =>
+    createHash("sha256")
+      .update(await readFile(file))
+      .digest("hex");
+  if (!existsSync(assetPath) || (await sha256(assetPath)) !== asset.sha256) {
+    await mkdir(cacheDir, { recursive: true });
+    const url = `https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/${asset.name}`;
+    console.log(`Downloading cloudflared for bundling: ${url}`);
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(
+        `Failed to download ${url}: ${response.status} ${response.statusText}`
+      );
+    }
+    await finished(
+      Readable.fromWeb(response.body).pipe(createWriteStream(assetPath))
+    );
+    const actual = await sha256(assetPath);
+    if (actual !== asset.sha256) {
+      await rm(assetPath, { force: true });
+      throw new Error(
+        `cloudflared checksum mismatch for ${asset.name}: expected ${asset.sha256}, got ${actual}`
+      );
+    }
+  }
+
+  await rm(cloudflaredOutputDir, { recursive: true, force: true });
+  await mkdir(cloudflaredOutputDir, { recursive: true });
+  const bundledBinary = path.join(cloudflaredOutputDir, binaryName);
+  if (asset.name.endsWith(".tgz")) {
+    execFileSync("tar", [
+      "-xzf",
+      assetPath,
+      "-C",
+      cloudflaredOutputDir,
+      "cloudflared",
+    ]);
+  } else {
+    await cp(assetPath, bundledBinary);
+  }
+  await chmod(bundledBinary, 0o755);
+}
+
 /**
  * Bundles `src/mcp/{stdio,http}.ts` (built by `npm run build:mcp` into
  * `dist-mcp/`) into `resources/next/mcp/`, next to the already-bundled Next
@@ -467,6 +564,7 @@ async function main() {
   );
 
   await downloadNodeRuntime();
+  await downloadCloudflared();
   await bundleMcpServer();
 
   // Several native deps (sharp's @img/sharp-linux-x64 vs

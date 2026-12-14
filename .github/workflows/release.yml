@@ -240,6 +240,12 @@ jobs:
             exit 1
           fi
 
+          # Cloudflare ships it signed with their Team ID; re-sign with ours so
+          # the bundle passes notarization. A Go binary needs no JIT, so no entitlements.
+          codesign --force --options runtime --timestamp \
+            -s "$APPLE_SIGNING_IDENTITY" src-tauri/resources/cloudflared/cloudflared
+          echo "Signed src-tauri/resources/cloudflared/cloudflared"
+
           echo '{"build":{"beforeBuildCommand":""}}' > macos-presigned.conf.json
           echo "extra_args=--config macos-presigned.conf.json" >> "$GITHUB_OUTPUT"
 

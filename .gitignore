@@ -61,6 +61,7 @@ dev.db-shm
 dev.db-wal
 *.p12
 src-tauri/resources/next
+src-tauri/resources/cloudflared
 .codegraph/
 
 .understand-anything
