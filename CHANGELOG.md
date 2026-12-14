@@ -13,6 +13,7 @@ All notable changes to this project are documented in this file.
 ### Changed
 
 - Connecting an AI app is now the default setup path; an API key is optional ([138d779])
+- One model picker in the app header (and the job page top bar) replaces the per-page pickers; every fetched model is listed, and Settings now picks models to hide instead of models to show ([6b59143])
 - Resume templates regrouped into 19 denser, distinct formats in 5 categories ([5191a37])
 - Cover letters consolidated into 4 letterheads matched to the resume's category ([81126b0])
 - macOS builds are signed with a Developer ID and notarized, so Gatekeeper no longer needs a bypass ([34bf916])

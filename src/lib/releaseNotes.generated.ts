@@ -20,6 +20,7 @@ export const RELEASE_NOTES: ReleaseNoteEntry[] = [
       "**New: copy-paste mode** for ChatGPT, Gemini or any other chat site. Udaan gives you the prompt, you paste the reply back.",
       "**New: one-click connect** for Claude Desktop and Codex.",
       "**Changed: connecting an AI app is now the default setup.** An API key is still supported, just no longer required.",
+      "**Changed: one model picker,** in the app header and on the job page. It lists every model your provider offers; hide the ones you don't want in Settings.",
       "**New look for templates:** 19 denser, more distinct resume formats in 5 categories, and 4 cover-letter letterheads that match them.",
       "**Signed and notarized on macOS.** The app opens without any Gatekeeper workaround.",
       "**Fixed: the Intel Mac build** could ship with a server that failed to start."
