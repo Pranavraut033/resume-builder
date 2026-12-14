@@ -21,13 +21,13 @@ expresses it.
 (`TEMPLATE_CATEGORIES`, abstract names on purpose — never profession names), which groups the picker and picks
 the default cover letter:
 
-| Category | Templates |
-| --- | --- |
-| Classic | `business-professional` (Ivy Classic) · `executive-classic` · `academic-serif` · `elegant-timeline` |
-| Compact | `compact-modern` (ATS Compact) · `split-column` · `accent-modern` |
-| Structured | `swiss-grid` · `europass-classic` · `bjet-professional` · `lebenslauf` |
-| Modern | `modern-minimal` · `tech-sidebar` · `european-modern` |
-| Expressive | `creative-modern` · `bold-band` · `two-tone` · `portfolio` · `infographic` |
+| Category   | Templates                                                                                           |
+| ---------- | --------------------------------------------------------------------------------------------------- |
+| Classic    | `business-professional` (Ivy Classic) · `executive-classic` · `academic-serif` · `elegant-timeline` |
+| Compact    | `compact-modern` (ATS Compact) · `split-column` · `accent-modern`                                   |
+| Structured | `swiss-grid` · `europass-classic` · `bjet-professional` · `lebenslauf`                              |
+| Modern     | `modern-minimal` · `tech-sidebar` · `european-modern`                                               |
+| Expressive | `creative-modern` · `bold-band` · `two-tone` · `portfolio` · `infographic`                          |
 
 Retired ids `ats-clean`, `euro-sidebar`, `french-elegant` are not in `TemplateType`; they still load through
 `resolveTemplateId()` / `LEGACY_TEMPLATE_ALIASES` (→ `compact-modern`, `tech-sidebar`, `european-modern`).
@@ -189,7 +189,7 @@ More silent failure modes (found while aligning the engines):
 | `sections.tsx`                    | DOM section registry.                                                                       |
 | `TemplateEngine.tsx`              | DOM/WYSIWYG renderer.                                                                       |
 | `bulletGlyph.ts`, `photoFrame.ts` | Style primitives shared between DOM and PDF.                                                |
-| `skillLayout.ts`, `credits.ts`    | Pure helpers both engines call so pagination units and two-up decisions can't drift.       |
+| `skillLayout.ts`, `credits.ts`    | Pure helpers both engines call so pagination units and two-up decisions can't drift.        |
 
 `src/components/job/templates/TemplateRenderer.tsx` dispatches `customization.template` into `TemplateEngine`,
 falling back to `modern-minimal` for a legacy/unrecognized value. (Originally adapted from the Resumify
@@ -199,14 +199,14 @@ project — see `LICENSE-THIRD-PARTY.md`.)
 
 Mirrors the DOM engine for `@react-pdf/renderer`.
 
-| File                    | Purpose                                                                                                                                                                                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `PDFTemplateEngine.tsx` | PDF renderer, same `TemplateConfig` input as the DOM engine.                                                                                                                                                                   |
-| `sections.tsx`          | PDF section registry (the mirror of the DOM one — change both together).                                                                                                                                                       |
-| `resolveStyles.ts`      | Config → react-pdf style objects.                                                                                                                                                                                              |
-| `fonts.ts`              | Font registration for PDF output.                                                                                                                                                                                              |
-| `htmlToPdf.tsx`         | Converts the rich-text HTML stored in resume fields into PDF nodes.                                                                                                                                                            |
-| `fitScale.ts`           | Backs `Customization.fitToPage` — scales font/spacing to force a single page.                                                                                                                                                  |
+| File                    | Purpose                                                                                                                                                                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PDFTemplateEngine.tsx` | PDF renderer, same `TemplateConfig` input as the DOM engine.                                                                                                                                                                                                  |
+| `sections.tsx`          | PDF section registry (the mirror of the DOM one — change both together).                                                                                                                                                                                      |
+| `resolveStyles.ts`      | Config → react-pdf style objects.                                                                                                                                                                                                                             |
+| `fonts.ts`              | Font registration for PDF output.                                                                                                                                                                                                                             |
+| `htmlToPdf.tsx`         | Converts the rich-text HTML stored in resume fields into PDF nodes.                                                                                                                                                                                           |
+| `fitScale.ts`           | Backs `Customization.fitToPage` — scales font/spacing to force a single page.                                                                                                                                                                                 |
 | `templates/`            | **Cover-letter PDF templates only** — one hand-coded component per letterhead (4), plus `ModernMinimalPDF.tsx` (no longer rendered by export, but don't delete it: `PDFTemplateEngine.tsx` imports `PDFTemplateProps` from it) and `shared/SectionGroup.tsx`. |
 
 > Cover letters have **no shared engine** — they remain one component per template. That is a known gap, and

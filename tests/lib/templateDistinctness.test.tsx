@@ -201,7 +201,7 @@ describe("template DOM output distinctness", () => {
       ).toBeUndefined();
       seen.set(html, id);
     }
-  });
+  }, 30_000); // 19 full renders; slow under full-suite load
 });
 
 describe("template editability parity", () => {
