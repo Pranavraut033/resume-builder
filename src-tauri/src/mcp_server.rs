@@ -331,3 +331,129 @@ pub fn install_mcp_launcher(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 
     Ok(path)
 }
+
+/// Name the server is registered under in a host's config. Matches the
+/// GitHub-hosted plugin's own `udaan` entry.
+const HOST_SERVER_NAME: &str = "udaan";
+
+/// Adds (or refreshes) `mcpServers.udaan` in a Claude Desktop config,
+/// keeping every other key. Refuses to touch a file that isn't valid JSON —
+/// overwriting it would wipe the user's other servers.
+fn merge_claude_config(existing: Option<&str>, launcher: &str) -> Result<String, String> {
+    let mut root: serde_json::Value = match existing.map(str::trim) {
+        None | Some("") => serde_json::json!({}),
+        Some(text) => serde_json::from_str(text).map_err(|e| {
+            format!(
+                "Claude Desktop's config isn't valid JSON ({e}) — fix or remove it, then try again"
+            )
+        })?,
+    };
+    let obj = root
+        .as_object_mut()
+        .ok_or("Claude Desktop's config isn't a JSON object")?;
+    let servers = obj
+        .entry("mcpServers")
+        .or_insert_with(|| serde_json::json!({}))
+        .as_object_mut()
+        .ok_or("`mcpServers` in Claude Desktop's config isn't an object")?;
+    servers.insert(
+        HOST_SERVER_NAME.into(),
+        serde_json::json!({ "command": launcher }),
+    );
+    serde_json::to_string_pretty(&root).map_err(|e| e.to_string())
+}
+
+/// Appends a `[mcp_servers.udaan]` table to a Codex `config.toml` unless one
+/// is already there. Returns `None` when nothing needs to change.
+// ponytail: plain string append, no TOML crate — an existing udaan entry is
+// left as-is; switch to toml_edit if it ever needs updating in place.
+fn merge_codex_config(existing: Option<&str>, launcher: &str) -> Option<String> {
+    let current = existing.unwrap_or("");
+    let header = format!("[mcp_servers.{HOST_SERVER_NAME}]");
+    if current.lines().any(|l| l.trim() == header) {
+        return None;
+    }
+    // TOML basic string: escape backslashes (Windows paths) and quotes.
+    let escaped = launcher.replace('\\', "\\\\").replace('"', "\\\"");
+    let sep = if current.is_empty() || current.ends_with('\n') {
+        ""
+    } else {
+        "\n"
+    };
+    Some(format!(
+        "{current}{sep}\n{header}\ncommand = \"{escaped}\"\n"
+    ))
+}
+
+fn write_host_config(path: &Path, content: &str) -> Result<(), String> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    fs::write(path, content).map_err(|e| e.to_string())
+}
+
+/// One-click "Connect Claude Desktop": registers the stable launcher written
+/// by `install_mcp_launcher`, so the entry survives app updates and moves.
+#[tauri::command]
+pub fn connect_claude_desktop(app: tauri::AppHandle) -> Result<(), String> {
+    let launcher = install_mcp_launcher(&app)?;
+    let path = app
+        .path()
+        .config_dir()
+        .map_err(|e| e.to_string())?
+        .join("Claude")
+        .join("claude_desktop_config.json");
+    let existing = fs::read_to_string(&path).ok();
+    let merged = merge_claude_config(existing.as_deref(), &launcher.display().to_string())?;
+    write_host_config(&path, &merged)
+}
+
+/// One-click "Connect Codex" (Codex runs on a ChatGPT plan). Returns false
+/// when an entry already existed.
+#[tauri::command]
+pub fn connect_codex(app: tauri::AppHandle) -> Result<bool, String> {
+    let launcher = install_mcp_launcher(&app)?;
+    let path = app
+        .path()
+        .home_dir()
+        .map_err(|e| e.to_string())?
+        .join(".codex")
+        .join("config.toml");
+    let existing = fs::read_to_string(&path).ok();
+    match merge_codex_config(existing.as_deref(), &launcher.display().to_string()) {
+        None => Ok(false),
+        Some(merged) => write_host_config(&path, &merged).map(|_| true),
+    }
+}
+
+#[cfg(test)]
+mod host_config_tests {
+    use super::*;
+
+    #[test]
+    fn claude_config_created_and_merged() {
+        let fresh = merge_claude_config(None, "/l").unwrap();
+        assert!(fresh.contains("\"udaan\"") && fresh.contains("/l"));
+
+        let existing = r#"{"mcpServers":{"other":{"command":"x"}},"theme":"dark"}"#;
+        let v: serde_json::Value =
+            serde_json::from_str(&merge_claude_config(Some(existing), "/l").unwrap()).unwrap();
+        assert_eq!(v["mcpServers"]["other"]["command"], "x");
+        assert_eq!(v["mcpServers"]["udaan"]["command"], "/l");
+        assert_eq!(v["theme"], "dark");
+
+        assert!(merge_claude_config(Some("{not json"), "/l").is_err());
+    }
+
+    #[test]
+    fn codex_config_appended_once() {
+        let fresh = merge_codex_config(None, "C:\\u\\udaan-mcp.cmd").unwrap();
+        assert!(fresh.contains("[mcp_servers.udaan]"));
+        assert!(fresh.contains("command = \"C:\\\\u\\\\udaan-mcp.cmd\""));
+
+        let existing = "model = \"o3\"";
+        let merged = merge_codex_config(Some(existing), "/l").unwrap();
+        assert!(merged.starts_with("model = \"o3\"\n"));
+        assert!(merge_codex_config(Some(&merged), "/l").is_none());
+    }
+}

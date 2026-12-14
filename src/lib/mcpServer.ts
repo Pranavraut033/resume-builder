@@ -83,3 +83,16 @@ export async function getMcpStdioCommand(): Promise<McpStdioCommand> {
     databaseUrl: result.database_url,
   };
 }
+
+/** Registers this app in Claude Desktop's config (one click, no JSON editing). */
+export async function connectClaudeDesktop(): Promise<void> {
+  assertTauriContext();
+  return invoke<void>("connect_claude_desktop");
+}
+
+/** Registers this app in Codex's `~/.codex/config.toml`. Resolves false
+ * when it was already registered. */
+export async function connectCodex(): Promise<boolean> {
+  assertTauriContext();
+  return invoke<boolean>("connect_codex");
+}

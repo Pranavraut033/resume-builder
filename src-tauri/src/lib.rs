@@ -424,6 +424,8 @@ pub fn run() {
             mcp_server::mcp_server_stop,
             mcp_server::mcp_server_status,
             mcp_server::mcp_server_stdio_command,
+            mcp_server::connect_claude_desktop,
+            mcp_server::connect_codex,
         ])
         .build(tauri::generate_context!())
         .unwrap_or_else(|error| {
