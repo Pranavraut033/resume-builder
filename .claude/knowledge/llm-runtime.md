@@ -38,8 +38,7 @@ instantiate a provider class directly, always go through the factory.
   parallel) and await the user's paste via `src/components/llm/ManualBridgeDialog.tsx` (mounted in `AppShell`).
   A paste that fails JSON/zod is re-queued with the error and the previous paste. Cancel → `AbortError`. Usage
   is always zero tokens. `getEmailModelPair` never falls back to it: background email classification would pop a
-  dialog per email. It's enabled from `/settings/mcp` ("Use copy-paste mode": `setProviderModels` +
-  `setSelectedModel`). It's not listed among Settings' key providers (`requiresAuth: false`).
+  dialog per email. It's enabled from `/settings/mcp` ("Use copy-paste mode":   `setSelectedModel`). It's not listed among Settings' key providers (`requiresAuth: false`).
 - `customProvider.ts` — `ProviderType.CUSTOM`, a user-configurable OpenAI-compatible slot for any
   compatible endpoint (e.g. NVIDIA NIM, a local proxy) the built-in provider list doesn't name. Its base URL
   is stored client-side in `localStorage` via `src/lib/llm/customEndpoint.ts` (`getCustomBaseUrl`/
