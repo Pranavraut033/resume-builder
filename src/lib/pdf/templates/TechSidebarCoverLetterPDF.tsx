@@ -1,7 +1,7 @@
 /**
  * Tech Sidebar – Cover Letter PDF Template
- * Mirrors TechSidebarCoverLetter.tsx: colored header bar + two-column layout
- * (contact sidebar on left, body on right).
+ * Mirrors TechSidebarCoverLetter.tsx: solid full-height sidebar (name,
+ * headline, contact details, date) beside the letter body.
  */
 
 import { Document, Page, Text, View } from "@react-pdf/renderer";
@@ -12,12 +12,7 @@ import { formatCoverLetterDate } from "@/lib/coverLetterDate";
 import { JobDetailsJSON, ResumeJSON } from "@/types/resume";
 
 import { htmlToPdfNodes } from "../htmlToPdf";
-import {
-  fitLabel,
-  getPagePt,
-  ResolvedPDFStyles,
-  withAlpha,
-} from "../resolveStyles";
+import { fitLabel, getPagePt, ResolvedPDFStyles } from "../resolveStyles";
 
 export interface CoverLetterPDFProps {
   coverLetter: string;
@@ -35,10 +30,17 @@ export const TechSidebarCoverLetterPDF: React.FC<CoverLetterPDFProps> = ({
   const h = resume.header;
   const today = formatCoverLetterDate(jobDetails, s.dateFormat);
 
-  const sidebarBg = withAlpha(s.secondaryColor, "1a"); // ~10% opacity
   const { w: pagePtW, h: pagePtH } = getPagePt(s.pageFormat);
-  // Sidebar is 35% wide with sp(18) padding each side (below).
-  const sidebarTextWidth = pagePtW * 0.35 - 2 * s.sp(18);
+  const SIDEBAR = 0.32;
+  // Sidebar padding is sp(18) each side (below).
+  const sidebarTextWidth = pagePtW * SIDEBAR - 2 * s.sp(18);
+  const label = {
+    fontSize: s.smallFontSize,
+    fontWeight: 600,
+    color: "rgba(255,255,255,0.7)",
+    textTransform: "uppercase" as const,
+    letterSpacing: 0.4,
+  };
 
   const contactItems = [
     h.email && { label: "Email", value: h.email },
@@ -58,126 +60,75 @@ export const TechSidebarCoverLetterPDF: React.FC<CoverLetterPDFProps> = ({
           fontSize: s.fontSize,
           color: s.textColor,
           backgroundColor: s.backgroundColor,
-          flexDirection: "column",
-          // Margin on every page; the header bar below cancels the top
-          // padding with a negative margin so it stays full-bleed on page 1.
+          flexDirection: "row",
+          // Margin on every page; the sidebar fill is a fixed layer below.
           paddingTop: s.marginPt,
           paddingBottom: s.marginPt,
         }}
       >
         <BackgroundPdf styles={s} />
-        {/* Sidebar fill, painted full page height as a fixed layer instead
-            of relying on `flex: 1` — the previous flex fill stopped short on
-            a page whose content is shorter than the sidebar, and never
-            repeated on a page 2. Same pattern as `BackgroundPdf` /
-            `PDFTemplateEngine`'s `sidebarFillView`. */}
+        {/* Sidebar fill, painted full page height as a fixed layer so it
+            reaches the page bottom and repeats on page 2 (same pattern as
+            `BackgroundPdf` / `PDFTemplateEngine`'s `sidebarFillView`). */}
         <View
           fixed
           style={{
             position: "absolute",
             top: 0,
             left: 0,
-            width: pagePtW * 0.35,
+            width: pagePtW * SIDEBAR,
             height: pagePtH,
-            backgroundColor: sidebarBg,
+            backgroundColor: s.primaryColor,
           }}
         />
-        {/* ── Coloured header bar ───────────────────────────── */}
+
+        {/* ── Sidebar ───────────────────────────────────────── */}
         <View
           style={{
-            backgroundColor: s.primaryColor,
-            marginTop: -s.marginPt,
-            padding: s.marginPt,
+            width: `${SIDEBAR * 100}%`,
+            paddingHorizontal: s.sp(18),
+            color: "#ffffff",
           }}
         >
-          <Text
-            style={{
-              fontSize: s.nameFontSize,
-              fontWeight: 700,
-              color: "#ffffff",
-              marginBottom: s.sp(3),
-            }}
-          >
+          <Text style={{ fontSize: s.nameFontSize, fontWeight: 700 }}>
             {h.name}
           </Text>
           {h.headline ? (
             <Text
-              style={{ fontSize: s.fontSize, color: "rgba(255,255,255,0.85)" }}
+              style={{
+                fontSize: s.smallFontSize,
+                color: "rgba(255,255,255,0.8)",
+                marginTop: s.sp(3),
+              }}
             >
               {h.headline}
             </Text>
           ) : null}
-        </View>
-
-        {/* ── Two-column body ───────────────────────────────── */}
-        <View style={{ flexDirection: "row", flex: 1 }}>
-          {/* Sidebar – 35% */}
           <View
             style={{
-              width: "35%",
-              padding: s.sp(18),
+              height: 0.75,
+              width: 24,
+              backgroundColor: "rgba(255,255,255,0.5)",
+              marginVertical: s.sp(9),
             }}
-          >
-            <Text
-              style={{
-                fontSize: s.fontSize,
-                fontWeight: 700,
-                color: s.primaryColor,
-                marginBottom: s.sp(9),
-                textTransform: "uppercase",
-              }}
-            >
-              Contact
-            </Text>
-            {contactItems.map((item, i) => (
-              <View key={i} style={{ marginBottom: s.sp(6) }}>
-                <Text
-                  style={{
-                    fontSize: s.smallFontSize,
-                    fontWeight: 700,
-                    color: s.accentColor,
-                  }}
-                >
-                  {item.label}
-                </Text>
-                <Text
-                  style={{
-                    fontSize: s.smallFontSize,
-                    color: s.textColor,
-                  }}
-                >
-                  {fitLabel(item.value, sidebarTextWidth, s.smallFontSize)}
-                </Text>
-              </View>
-            ))}
-
-            {/* Date in sidebar */}
-            <View style={{ marginTop: s.sp(12) }}>
-              <Text
-                style={{
-                  fontSize: s.smallFontSize,
-                  fontWeight: 700,
-                  color: s.accentColor,
-                }}
-              >
-                Date
-              </Text>
-              <Text style={{ fontSize: s.smallFontSize, color: s.textColor }}>
-                {today}
+          />
+          {contactItems.map((item, i) => (
+            <View key={i} style={{ marginBottom: s.sp(4.5) }}>
+              <Text style={label}>{item.label}</Text>
+              <Text style={{ fontSize: s.smallFontSize }}>
+                {fitLabel(item.value, sidebarTextWidth, s.smallFontSize)}
               </Text>
             </View>
+          ))}
+          <View style={{ marginTop: s.sp(4.5) }}>
+            <Text style={label}>Date</Text>
+            <Text style={{ fontSize: s.smallFontSize }}>{today}</Text>
           </View>
+        </View>
 
-          {/* Main content – 65% */}
-          <View
-            style={{
-              width: "65%",
-              paddingHorizontal: s.marginPt,
-              paddingTop: s.marginPt,
-            }}
-          >
-            {htmlToPdfNodes(coverLetter, s)}
-          </View>
+        {/* ── Letter body ───────────────────────────────────── */}
+        <View style={{ flex: 1, paddingHorizontal: s.marginPt }}>
+          {htmlToPdfNodes(coverLetter, s)}
         </View>
       </Page>
     </Document>

@@ -1,7 +1,8 @@
 /**
  * Tech Sidebar Cover Letter Template
  * Adapted from TechSidebarTemplate resume
- * Features a colored sidebar with contact info and main content area
+ * Solid full-height sidebar (name, headline, contact details, date) beside
+ * the letter body.
  */
 
 import React from "react";
@@ -24,8 +25,6 @@ export const TechSidebarCoverLetter: React.FC<CoverLetterRendererProps> = ({
 }) => {
   const {
     primaryColor,
-    secondaryColor,
-    accentColor,
     textColor,
     backgroundColor,
     textSize,
@@ -57,7 +56,7 @@ export const TechSidebarCoverLetter: React.FC<CoverLetterRendererProps> = ({
 
   return (
     <div
-      className={`cover-letter-content relative flex h-full flex-col overflow-hidden ${spaceClass}`}
+      className={`cover-letter-content relative flex h-full overflow-hidden ${spaceClass}`}
       style={{
         fontFamily: fontFamily,
         color: textColor,
@@ -70,81 +69,56 @@ export const TechSidebarCoverLetter: React.FC<CoverLetterRendererProps> = ({
         width={widthPx}
         height={heightPx}
       />
-      <div className="relative z-1 flex flex-1 flex-col">
-        {/* Header with colored background */}
-        <div className={marginClass} style={{ backgroundColor: primaryColor }}>
-          <h1 className={`mb-1 ${nameSize} font-bold text-white`}>
-            {h?.name || "[Your Name]"}
-          </h1>
-          {h?.headline && (
-            <h2 className={`${textSize} text-white`}>{h.headline}</h2>
-          )}
-        </div>
-
-        {/* Two-column layout */}
-        <div className="flex flex-1">
-          {/* Left Sidebar - 35% */}
-          <div
-            className="h-full w-[35%] space-y-6 p-6"
-            style={{ backgroundColor: secondaryColor + "1a" }}
-          >
-            {/* Contact Information */}
-            <section>
-              <h2
-                className={`mb-3 ${textSize} font-bold uppercase`}
-                style={{ color: primaryColor }}
+      {/* Solid sidebar */}
+      <aside
+        className={`relative z-1 w-[32%] shrink-0 ${marginClass} px-6 text-white`}
+        style={{ backgroundColor: primaryColor }}
+      >
+        <h1 className={`${nameSize} leading-tight font-bold`}>
+          {h?.name || "[Your Name]"}
+        </h1>
+        {h?.headline && (
+          <p className={`${metaSize} mt-1 text-white/80`}>{h.headline}</p>
+        )}
+        <div className="mt-3 mb-3 h-px w-8 bg-white/50" />
+        <dl className="space-y-1.5">
+          {contactItems.map((item) => (
+            <div key={item.label}>
+              <dt
+                className={`${metaSize} font-semibold tracking-wide text-white/70 uppercase`}
               >
-                Contact
-              </h2>
-              <div className="space-y-2">
-                {contactItems.map((item) => (
-                  <div key={item.label}>
-                    <div
-                      className={`${metaSize} font-bold`}
-                      style={{ color: accentColor }}
-                    >
-                      {item.label}
-                    </div>
-                    {item.link ? (
-                      <a
-                        href={item.value ?? undefined}
-                        className={`${metaSize} break-all hover:underline`}
-                      >
-                        {item.value}
-                      </a>
-                    ) : (
-                      <div className={`${metaSize} break-all`}>
-                        {item.value}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* Date */}
-            <section>
-              <div
-                className={`${metaSize} font-bold`}
-                style={{ color: accentColor }}
-              >
-                Date
-              </div>
-              <div className={metaSize}>{today}</div>
-            </section>
+                {item.label}
+              </dt>
+              <dd className={`${metaSize} break-all`}>
+                {item.link ? (
+                  <a href={item.value ?? undefined} className="hover:underline">
+                    {item.value}
+                  </a>
+                ) : (
+                  item.value
+                )}
+              </dd>
+            </div>
+          ))}
+          <div className="pt-1.5">
+            <dt
+              className={`${metaSize} font-semibold tracking-wide text-white/70 uppercase`}
+            >
+              Date
+            </dt>
+            <dd className={metaSize}>{today}</dd>
           </div>
+        </dl>
+      </aside>
 
-          {/* Right Main Content - 65% */}
-          <div className={`w-[65%] ${marginClass}`}>
-            {/* Cover Letter Content */}
-            <CoverLetterBody
-              content={coverLetter}
-              editable={editable}
-              onChange={onChange}
-              className={`${textSize} ${lineHeight}`}
-            />
-          </div>
-        </div>
+      {/* Letter body */}
+      <div className={`relative z-1 min-w-0 flex-1 ${marginClass}`}>
+        <CoverLetterBody
+          content={coverLetter}
+          editable={editable}
+          onChange={onChange}
+          className={`${textSize} ${lineHeight}`}
+        />
       </div>
     </div>
   );

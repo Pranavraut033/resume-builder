@@ -3,11 +3,9 @@
  * Export all cover letter template components and renderer
  */
 
-export { ModernMinimalCoverLetter } from "./ModernMinimalCoverLetter";
 export { TechSidebarCoverLetter } from "./TechSidebarCoverLetter";
 export { BusinessProfessionalCoverLetter } from "./BusinessProfessionalCoverLetter";
-export { ElegantTimelineCoverLetter } from "./ElegantTimelineCoverLetter";
+export { CompactModernCoverLetter } from "./CompactModernCoverLetter";
 export { CreativeModernCoverLetter } from "./CreativeModernCoverLetter";
-export { BJetProfessionalCoverLetter } from "./BJetProfessionalCoverLetter";
 
 export { CoverLetterRenderer } from "./CoverLetterRenderer";

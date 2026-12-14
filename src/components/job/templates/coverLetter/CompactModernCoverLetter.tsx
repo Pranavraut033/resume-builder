@@ -30,6 +30,7 @@ export const CompactModernCoverLetter: React.FC<CoverLetterRendererProps> = ({
     backgroundColor,
     textSize,
     metaSize,
+    nameSize,
     fontFamily,
     dateFormat,
     marginClass,
@@ -44,15 +45,14 @@ export const CompactModernCoverLetter: React.FC<CoverLetterRendererProps> = ({
     customization.marginSize
   );
 
+  const h = resume?.header;
   const contactParts = [
-    resume?.header?.email,
-    resume?.header?.phone,
-    resume?.header?.location,
-  ].filter(Boolean);
-  const linkParts = [
-    resume?.header?.linkedin,
-    resume?.header?.github,
-    resume?.header?.website,
+    h?.email,
+    h?.phone,
+    h?.location,
+    h?.linkedin,
+    h?.github,
+    h?.website,
   ].filter(Boolean);
 
   return (
@@ -71,23 +71,23 @@ export const CompactModernCoverLetter: React.FC<CoverLetterRendererProps> = ({
         height={heightPx}
       />
       <div className="relative z-1">
-        {/* Header */}
+        {/* Letterhead: name left, contacts right on the same line */}
         <header
-          className="mb-4 border-b pb-2"
+          className="mb-4 flex items-end justify-between gap-4 border-b-[0.75pt] pb-1.5"
           style={{ borderColor: secondaryColor }}
         >
           <h1
-            className="mb-1 text-2xl font-bold"
+            className={`shrink-0 ${nameSize} leading-tight font-bold`}
             style={{ color: primaryColor }}
           >
-            {resume?.header?.name || "[Your Name]"}
+            {h?.name || "[Your Name]"}
           </h1>
-          <div className={metaSize} style={{ color: secondaryColor }}>
-            {contactParts.join(" | ")}
-          </div>
-          {linkParts.length > 0 && (
-            <div className={metaSize} style={{ color: secondaryColor }}>
-              {linkParts.join(" | ")}
+          {contactParts.length > 0 && (
+            <div
+              className={`${metaSize} max-w-[60%] text-right`}
+              style={{ color: secondaryColor }}
+            >
+              {contactParts.join("  |  ")}
             </div>
           )}
         </header>

@@ -27,8 +27,14 @@ export const BusinessProfessionalCoverLetterPDF: React.FC<
   const h = resume.header;
   const today = formatCoverLetterDate(jobDetails, s.dateFormat);
 
-  const contactParts = [h.email, h.phone, h.location].filter(Boolean);
-  const linkParts = [h.linkedin, h.github, h.website].filter(Boolean);
+  const contactParts = [
+    h.email,
+    h.phone,
+    h.location,
+    h.linkedin,
+    h.github,
+    h.website,
+  ].filter(Boolean);
 
   return (
     <Document>
@@ -43,12 +49,12 @@ export const BusinessProfessionalCoverLetterPDF: React.FC<
         }}
       >
         <BackgroundPdf styles={s} />
-        {/* ── Name + divider ───────────────────────────────── */}
+        {/* ── Letterhead: centred name, one contact line, hairline rule ── */}
         <View
           style={{
-            marginBottom: s.sp(24),
-            paddingBottom: s.sp(18),
-            borderBottomWidth: 1,
+            marginBottom: s.sp(18),
+            paddingBottom: s.sp(9),
+            borderBottomWidth: 0.5,
             borderBottomColor: s.secondaryColor,
           }}
         >
@@ -57,14 +63,12 @@ export const BusinessProfessionalCoverLetterPDF: React.FC<
               fontSize: s.nameFontSize,
               fontWeight: 700,
               color: s.primaryColor,
-              marginBottom: s.sp(6),
+              marginBottom: s.sp(3),
               textAlign: "center",
             }}
           >
             {h.name}
           </Text>
-
-          {/* Contact rows (centered, like the preview) */}
           {contactParts.length > 0 && (
             <Text
               style={{
@@ -73,19 +77,7 @@ export const BusinessProfessionalCoverLetterPDF: React.FC<
                 textAlign: "center",
               }}
             >
-              {contactParts.join("  •  ")}
-            </Text>
-          )}
-          {linkParts.length > 0 && (
-            <Text
-              style={{
-                fontSize: s.smallFontSize,
-                color: s.secondaryColor,
-                marginTop: s.sp(3),
-                textAlign: "center",
-              }}
-            >
-              {linkParts.join("  •  ")}
+              {contactParts.join("  ·  ")}
             </Text>
           )}
         </View>
@@ -95,7 +87,7 @@ export const BusinessProfessionalCoverLetterPDF: React.FC<
           style={{
             fontSize: s.fontSize,
             color: s.secondaryColor,
-            marginBottom: s.sp(18),
+            marginBottom: s.sp(12),
           }}
         >
           {today}

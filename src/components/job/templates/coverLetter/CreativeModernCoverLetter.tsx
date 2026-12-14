@@ -45,6 +45,10 @@ export const CreativeModernCoverLetter: React.FC<CoverLetterRendererProps> = ({
     customization.marginSize
   );
 
+  const h = resume?.header;
+  const contactParts = [h?.email, h?.phone, h?.location].filter(Boolean);
+  const linkParts = [h?.linkedin, h?.github, h?.website].filter(Boolean);
+
   return (
     <div
       className={`cover-letter-content ${marginClass} relative overflow-hidden ${spaceClass}`}
@@ -70,62 +74,34 @@ export const CreativeModernCoverLetter: React.FC<CoverLetterRendererProps> = ({
       {/* Content (the page margin from the root clears the stripe) */}
       <div className="relative z-1">
         {/* Header with creative styling */}
-        <header className="mb-8">
+        <header className="mb-6">
           <h1
             className={`mb-1 ${nameSize} font-bold`}
             style={{ color: primaryColor }}
           >
-            {resume?.header?.name || "[Your Name]"}
+            {h?.name || "[Your Name]"}
           </h1>
           <div
-            className="mb-4 h-1 w-[54pt]"
+            className="mb-3 h-[3pt] w-[54pt]"
             style={{ backgroundColor: accentColor }}
           />
-          <div
-            className={`${metaSize} space-y-1`}
-            style={{ color: secondaryColor }}
-          >
-            <div className="flex flex-wrap gap-4">
-              {resume?.header?.email && <span>✉ {resume.header.email}</span>}
-              {resume?.header?.phone && <span>📞 {resume.header.phone}</span>}
-              {resume?.header?.location && (
-                <span>📍 {resume.header.location}</span>
-              )}
+          {contactParts.length > 0 && (
+            <div className={metaSize} style={{ color: secondaryColor }}>
+              {contactParts.join("  •  ")}
             </div>
-            <div className="flex flex-wrap gap-4">
-              {resume?.header?.linkedin && (
-                <a
-                  href={resume.header.linkedin}
-                  className="hover:underline"
-                  style={{ color: accentColor }}
-                >
-                  {resume.header.linkedin}
-                </a>
-              )}
-              {resume?.header?.github && (
-                <a
-                  href={resume.header.github}
-                  className="hover:underline"
-                  style={{ color: accentColor }}
-                >
-                  {resume.header.github}
-                </a>
-              )}
-              {resume?.header?.website && (
-                <a
-                  href={resume.header.website}
-                  className="hover:underline"
-                  style={{ color: accentColor }}
-                >
-                  {resume.header.website}
-                </a>
-              )}
+          )}
+          {linkParts.length > 0 && (
+            <div
+              className={`${metaSize} mt-0.5`}
+              style={{ color: accentColor }}
+            >
+              {linkParts.join("  •  ")}
             </div>
-          </div>
+          )}
         </header>
 
         {/* Date */}
-        <div className={`${textSize} mb-6`} style={{ color: secondaryColor }}>
+        <div className={`${textSize} mb-4`} style={{ color: secondaryColor }}>
           {today}
         </div>
 

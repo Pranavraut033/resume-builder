@@ -1,6 +1,7 @@
 /**
  * Compact Modern – Cover Letter PDF Template
- * Mirrors CompactModernCoverLetter.tsx: dense, ATS-friendly, pipe-joined contact line.
+ * Mirrors CompactModernCoverLetter.tsx: dense, ATS-friendly — name and a
+ * pipe-joined contact line share one row over a thin rule.
  */
 
 import { Document, Page, Text, View } from "@react-pdf/renderer";
@@ -29,8 +30,14 @@ export const CompactModernCoverLetterPDF: React.FC<CoverLetterPDFProps> = ({
   const h = resume.header;
   const today = formatCoverLetterDate(jobDetails, s.dateFormat);
 
-  const contactParts = [h.email, h.phone, h.location].filter(Boolean);
-  const linkParts = [h.linkedin, h.github, h.website].filter(Boolean);
+  const contactParts = [
+    h.email,
+    h.phone,
+    h.location,
+    h.linkedin,
+    h.github,
+    h.website,
+  ].filter(Boolean);
 
   return (
     <Document>
@@ -45,37 +52,38 @@ export const CompactModernCoverLetterPDF: React.FC<CoverLetterPDFProps> = ({
         }}
       >
         <BackgroundPdf styles={s} />
-        {/* ── Header ───────────────────────────────────────── */}
+        {/* ── Letterhead: name left, contacts right on the same line ── */}
         <View
           style={{
-            borderBottomWidth: 1,
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "flex-end",
+            borderBottomWidth: 0.75,
             borderBottomColor: s.secondaryColor,
-            paddingBottom: s.sp(6),
+            paddingBottom: s.sp(4.5),
             marginBottom: s.sp(12),
           }}
         >
           <Text
             style={{
-              fontSize: s.nameFontSize * 0.85,
+              fontSize: s.nameFontSize,
               fontWeight: 700,
               color: s.primaryColor,
-              marginBottom: s.sp(3),
+              marginRight: s.sp(12),
             }}
           >
             {h.name}
           </Text>
           {contactParts.length > 0 && (
             <Text
-              style={{ fontSize: s.smallFontSize, color: s.secondaryColor }}
+              style={{
+                fontSize: s.smallFontSize,
+                color: s.secondaryColor,
+                textAlign: "right",
+                maxWidth: "60%",
+              }}
             >
               {contactParts.join("  |  ")}
-            </Text>
-          )}
-          {linkParts.length > 0 && (
-            <Text
-              style={{ fontSize: s.smallFontSize, color: s.secondaryColor }}
-            >
-              {linkParts.join("  |  ")}
             </Text>
           )}
         </View>

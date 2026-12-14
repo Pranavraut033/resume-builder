@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TemplateConfig } from "@/components/job-v2/engine/types";
+import {
+  AVAILABLE_COVER_LETTER_TEMPLATES,
+  AVAILABLE_TEMPLATES,
+  LEGACY_COVER_LETTER_ALIASES,
+  LEGACY_TEMPLATE_ALIASES,
+} from "@/types/customization";
+
 import type {
   TemplateType,
   SanitizedCustomization,
@@ -18,6 +25,9 @@ vi.mock("@/lib/pdf/resolveStyles", () => ({
 
 const mockTemplateConfig: Partial<Record<TemplateType, TemplateConfig>> = {
   "modern-minimal": { columns: 1, heading: "underline" },
+  "compact-modern": { columns: 1, heading: "plain" },
+  "tech-sidebar": { columns: 2, heading: "uppercase" },
+  "european-modern": { columns: 2, heading: "rule-above" },
 };
 vi.mock("@/components/job-v2/engine/templates", () => ({
   TEMPLATE_CONFIG: mockTemplateConfig,
@@ -32,22 +42,8 @@ function markerComponent(name: string) {
 vi.mock("@/lib/pdf/PDFTemplateEngine", () => ({
   PDFTemplateEngine: markerComponent("PDFTemplateEngine"),
 }));
-vi.mock("@/lib/pdf/templates/ModernMinimalPDF", () => ({
-  ModernMinimalPDF: markerComponent("ModernMinimalPDF"),
-}));
-vi.mock("@/lib/pdf/templates/ModernMinimalCoverLetterPDF", () => ({
-  ModernMinimalCoverLetterPDF: markerComponent("ModernMinimalCoverLetterPDF"),
-}));
 vi.mock("@/lib/pdf/templates/TechSidebarCoverLetterPDF", () => ({
   TechSidebarCoverLetterPDF: markerComponent("TechSidebarCoverLetterPDF"),
-}));
-vi.mock("@/lib/pdf/templates/AcademicSerifCoverLetterPDF", () => ({
-  AcademicSerifCoverLetterPDF: markerComponent("AcademicSerifCoverLetterPDF"),
-}));
-vi.mock("@/lib/pdf/templates/BJetProfessionalCoverLetterPDF", () => ({
-  BJetProfessionalCoverLetterPDF: markerComponent(
-    "BJetProfessionalCoverLetterPDF"
-  ),
 }));
 vi.mock("@/lib/pdf/templates/BusinessProfessionalCoverLetterPDF", () => ({
   BusinessProfessionalCoverLetterPDF: markerComponent(
@@ -60,32 +56,44 @@ vi.mock("@/lib/pdf/templates/CompactModernCoverLetterPDF", () => ({
 vi.mock("@/lib/pdf/templates/CreativeModernCoverLetterPDF", () => ({
   CreativeModernCoverLetterPDF: markerComponent("CreativeModernCoverLetterPDF"),
 }));
-vi.mock("@/lib/pdf/templates/ElegantTimelineCoverLetterPDF", () => ({
-  ElegantTimelineCoverLetterPDF: markerComponent(
-    "ElegantTimelineCoverLetterPDF"
-  ),
-}));
-vi.mock("@/lib/pdf/templates/TwoToneCoverLetterPDF", () => ({
-  TwoToneCoverLetterPDF: markerComponent("TwoToneCoverLetterPDF"),
-}));
 
-const { generateCoverLetterPDF, generateResumePDF } =
+const { COVER_LETTER_TEMPLATE_MAP, generateCoverLetterPDF, generateResumePDF } =
   await import("@/lib/pdfExport");
 const { PDFTemplateEngine } = await import("@/lib/pdf/PDFTemplateEngine");
-const { ModernMinimalPDF } =
-  await import("@/lib/pdf/templates/ModernMinimalPDF");
-const { ModernMinimalCoverLetterPDF } =
-  await import("@/lib/pdf/templates/ModernMinimalCoverLetterPDF");
 const { TechSidebarCoverLetterPDF } =
   await import("@/lib/pdf/templates/TechSidebarCoverLetterPDF");
-const { AcademicSerifCoverLetterPDF } =
-  await import("@/lib/pdf/templates/AcademicSerifCoverLetterPDF");
+const { BusinessProfessionalCoverLetterPDF } =
+  await import("@/lib/pdf/templates/BusinessProfessionalCoverLetterPDF");
+const { CompactModernCoverLetterPDF } =
+  await import("@/lib/pdf/templates/CompactModernCoverLetterPDF");
+const { CreativeModernCoverLetterPDF } =
+  await import("@/lib/pdf/templates/CreativeModernCoverLetterPDF");
 
 const resume = {} as ResumeJSON;
 const blob = new Blob(["fake"]);
 
 function customization(template: string, coverLetterTemplate?: string) {
-  return { template, coverLetterTemplate } as unknown as SanitizedCustomization;
+  return {
+    template,
+    coverLetterTemplate: coverLetterTemplate ?? null,
+  } as unknown as SanitizedCustomization;
+}
+
+type RenderedEl = {
+  type: unknown;
+  props: { config: TemplateConfig; styles: { fontFamily: string } };
+};
+const renderedAt = (i = 0) => pdf.mock.calls[i][0] as RenderedEl;
+
+async function coverLetterFor(template: string, coverLetterTemplate?: string) {
+  pdf.mockClear();
+  await generateCoverLetterPDF(
+    "cover letter text",
+    resume,
+    customization(template, coverLetterTemplate),
+    "c.pdf"
+  );
+  return renderedAt().type;
 }
 
 beforeEach(() => {
@@ -111,15 +119,24 @@ describe("generateResumePDF", () => {
     expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1);
   });
 
-  it("falls back to ModernMinimalPDF for a template missing from TEMPLATE_CONFIG", async () => {
+  it("renders an unknown template id through the engine with the default config", async () => {
     await generateResumePDF(resume, customization("not-a-template"), "r.pdf");
 
-    const el = pdf.mock.calls[0][0] as {
-      type: unknown;
-      props: { styles: { fontFamily: string } };
-    };
-    expect(el.type).toBe(ModernMinimalPDF);
+    const el = renderedAt();
+    expect(el.type).toBe(PDFTemplateEngine);
+    expect(el.props.config).toBe(mockTemplateConfig["modern-minimal"]);
   });
+
+  it.each(Object.entries(LEGACY_TEMPLATE_ALIASES))(
+    "renders retired id %s with %s's config",
+    async (legacy, target) => {
+      await generateResumePDF(resume, customization(legacy), "r.pdf");
+
+      const el = renderedAt();
+      expect(el.type).toBe(PDFTemplateEngine);
+      expect(el.props.config).toBe(mockTemplateConfig[target]);
+    }
+  );
 
   it("retries with Helvetica when the first render throws a RangeError", async () => {
     toBlob
@@ -186,41 +203,58 @@ describe("generateCoverLetterPDF", () => {
     expect(el.type).toBe(TechSidebarCoverLetterPDF);
   });
 
-  it("aliases euro-sidebar to TechSidebarCoverLetterPDF when no coverLetterTemplate is set, matching the DOM preview's legacy alias", async () => {
-    // CoverLetterRenderer.tsx aliases "euro-sidebar" to TechSidebarCoverLetter
-    // for the on-screen preview when no coverLetterTemplate is set (no
-    // dedicated component exists yet). Without the matching entry here,
-    // COVER_LETTER_TEMPLATE_MAP's `?? ModernMinimalCoverLetterPDF` fallback
-    // would silently export a different template than what was previewed.
-    await generateCoverLetterPDF(
-      "cover letter text",
-      resume,
-      customization("euro-sidebar"),
-      "c.pdf"
+  it("keeps the sidebar letter for euro-sidebar rows with no coverLetterTemplate", async () => {
+    expect(await coverLetterFor("euro-sidebar")).toBe(
+      TechSidebarCoverLetterPDF
     );
-
-    const el = pdf.mock.calls[0][0] as {
-      type: unknown;
-      props: { styles: { fontFamily: string } };
-    };
-    expect(el.type).toBe(TechSidebarCoverLetterPDF);
   });
 
-  it("prefers an explicit coverLetterTemplate over the resume template, including for euro-sidebar", async () => {
-    // coverLetterTemplate wins regardless of what the resume template is set
-    // to — proves the new field decouples the cover letter from the resume.
-    await generateCoverLetterPDF(
-      "cover letter text",
-      resume,
-      customization("euro-sidebar", "academic-serif"),
-      "c.pdf"
+  it("prefers an explicit coverLetterTemplate over the resume template", async () => {
+    expect(await coverLetterFor("tech-sidebar", "creative-modern")).toBe(
+      CreativeModernCoverLetterPDF
     );
+  });
 
-    const el = pdf.mock.calls[0][0] as {
-      type: unknown;
-      props: { styles: { fontFamily: string } };
-    };
-    expect(el.type).toBe(AcademicSerifCoverLetterPDF);
+  it.each([
+    ["academic-serif", BusinessProfessionalCoverLetterPDF],
+    ["elegant-timeline", BusinessProfessionalCoverLetterPDF],
+    ["modern-minimal", CompactModernCoverLetterPDF],
+    ["bjet-professional", CompactModernCoverLetterPDF],
+    ["two-tone", CreativeModernCoverLetterPDF],
+  ])(
+    "maps a stored retired coverLetterTemplate %s to its survivor",
+    async (stored, expected) => {
+      expect(await coverLetterFor("tech-sidebar", stored)).toBe(expected);
+    }
+  );
+
+  it.each([
+    ["business-professional", BusinessProfessionalCoverLetterPDF], // classic
+    ["compact-modern", CompactModernCoverLetterPDF], // compact
+    ["swiss-grid", CompactModernCoverLetterPDF], // structured
+    ["modern-minimal", CompactModernCoverLetterPDF], // modern
+    ["tech-sidebar", TechSidebarCoverLetterPDF], // modern, own sidebar letter
+    ["bold-band", CreativeModernCoverLetterPDF], // expressive
+  ])(
+    "defaults %s's cover letter by its category",
+    async (template, expected) => {
+      expect(await coverLetterFor(template)).toBe(expected);
+    }
+  );
+
+  it("resolves every resume id (live and retired) to one of the 4 cover letters", async () => {
+    const survivors = new Set(Object.values(COVER_LETTER_TEMPLATE_MAP));
+    expect(survivors.size).toBe(4);
+    expect(AVAILABLE_COVER_LETTER_TEMPLATES).toHaveLength(4);
+    const ids = [
+      ...AVAILABLE_TEMPLATES.map((t) => t.id),
+      ...Object.keys(LEGACY_TEMPLATE_ALIASES),
+      ...Object.keys(LEGACY_COVER_LETTER_ALIASES),
+      "not-a-template",
+    ];
+    for (const id of ids) {
+      expect(survivors.has((await coverLetterFor(id)) as never)).toBe(true);
+    }
   });
 
   it("threads jobDetails through to the template so it can pick a region-appropriate date format", async () => {
@@ -240,19 +274,10 @@ describe("generateCoverLetterPDF", () => {
     expect(el.props.jobDetails).toBe(jobDetails);
   });
 
-  it("falls back to ModernMinimalCoverLetterPDF for an unmapped template", async () => {
-    await generateCoverLetterPDF(
-      "cover letter text",
-      resume,
-      customization("not-a-template"),
-      "c.pdf"
+  it("defaults an unknown template id to the Compact letter", async () => {
+    expect(await coverLetterFor("not-a-template")).toBe(
+      CompactModernCoverLetterPDF
     );
-
-    const el = pdf.mock.calls[0][0] as {
-      type: unknown;
-      props: { styles: { fontFamily: string } };
-    };
-    expect(el.type).toBe(ModernMinimalCoverLetterPDF);
   });
 
   it("retries with Helvetica when the first render throws a RangeError", async () => {

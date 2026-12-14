@@ -70,7 +70,7 @@ export const CreativeModernCoverLetterPDF: React.FC<CoverLetterPDFProps> = ({
         {/* ── Main content ─────────────────────────────────── */}
         <View style={{ flex: 1, paddingHorizontal: s.marginPt }}>
           {/* Header */}
-          <View style={{ marginBottom: s.sp(24) }}>
+          <View style={{ marginBottom: s.sp(18) }}>
             <Text
               style={{
                 fontSize: s.nameFontSize,
@@ -88,7 +88,7 @@ export const CreativeModernCoverLetterPDF: React.FC<CoverLetterPDFProps> = ({
                 height: 3,
                 width: 54,
                 backgroundColor: s.accentColor,
-                marginBottom: s.sp(12),
+                marginBottom: s.sp(9),
               }}
             />
 
@@ -104,7 +104,7 @@ export const CreativeModernCoverLetterPDF: React.FC<CoverLetterPDFProps> = ({
                 style={{
                   fontSize: s.smallFontSize,
                   color: s.accentColor,
-                  marginTop: s.sp(3),
+                  marginTop: s.sp(1.5),
                 }}
               >
                 {linkParts.join("  •  ")}
@@ -117,7 +117,7 @@ export const CreativeModernCoverLetterPDF: React.FC<CoverLetterPDFProps> = ({
             style={{
               fontSize: s.fontSize,
               color: s.secondaryColor,
-              marginBottom: s.sp(18),
+              marginBottom: s.sp(12),
             }}
           >
             {today}

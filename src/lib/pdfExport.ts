@@ -1,7 +1,12 @@
 import React from "react";
 
 import { TEMPLATE_CONFIG } from "@/components/job-v2/engine/templates";
-import { SanitizedCustomization } from "@/types/customization";
+import {
+  CoverLetterTemplateType,
+  resolveCoverLetterTemplate,
+  resolveTemplateId,
+  SanitizedCustomization,
+} from "@/types/customization";
 import { JobDetailsJSON, ResumeJSON } from "@/types/resume";
 
 import { PDFTemplateEngine } from "./pdf/PDFTemplateEngine";
@@ -9,18 +14,10 @@ import {
   ResolvedPDFStyles,
   resolvePDFCustomization,
 } from "./pdf/resolveStyles";
-import { AcademicSerifCoverLetterPDF } from "./pdf/templates/AcademicSerifCoverLetterPDF";
-import { BJetProfessionalCoverLetterPDF } from "./pdf/templates/BJetProfessionalCoverLetterPDF";
 import { BusinessProfessionalCoverLetterPDF } from "./pdf/templates/BusinessProfessionalCoverLetterPDF";
 import { CompactModernCoverLetterPDF } from "./pdf/templates/CompactModernCoverLetterPDF";
 import { CreativeModernCoverLetterPDF } from "./pdf/templates/CreativeModernCoverLetterPDF";
-import { ElegantTimelineCoverLetterPDF } from "./pdf/templates/ElegantTimelineCoverLetterPDF";
-import { ModernMinimalCoverLetterPDF } from "./pdf/templates/ModernMinimalCoverLetterPDF";
-import { ModernMinimalPDF } from "./pdf/templates/ModernMinimalPDF";
 import { TechSidebarCoverLetterPDF } from "./pdf/templates/TechSidebarCoverLetterPDF";
-import { TwoToneCoverLetterPDF } from "./pdf/templates/TwoToneCoverLetterPDF";
-
-import type { TemplateType } from "@/types/customization";
 
 /**
  * True for react-pdf's font-store `Error` when a `fontFamily` string was
@@ -37,32 +34,21 @@ function isUnregisteredFontError(err: unknown): boolean {
 // without hardcoding a second copy of this list — see
 // tests/lib/pdf/backgroundFullBleed.test.ts.
 export const COVER_LETTER_TEMPLATE_MAP: Record<
-  string,
+  CoverLetterTemplateType,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   React.ComponentType<any>
 > = {
-  "modern-minimal": ModernMinimalCoverLetterPDF,
   "business-professional": BusinessProfessionalCoverLetterPDF,
+  "compact-modern": CompactModernCoverLetterPDF,
   "tech-sidebar": TechSidebarCoverLetterPDF,
   "creative-modern": CreativeModernCoverLetterPDF,
-  "elegant-timeline": ElegantTimelineCoverLetterPDF,
-  "bjet-professional": BJetProfessionalCoverLetterPDF,
-  "compact-modern": CompactModernCoverLetterPDF,
-  "two-tone": TwoToneCoverLetterPDF,
-  "academic-serif": AcademicSerifCoverLetterPDF,
-  // No dedicated cover-letter PDF template yet for "euro-sidebar" — reuse
-  // tech-sidebar, matching the DOM preview's alias
-  // (CoverLetterRenderer.tsx), so export doesn't silently fall back to
-  // Modern Minimal and mismatch what the user was previewing.
-  "euro-sidebar": TechSidebarCoverLetterPDF,
 };
 
 /**
  * Generates a template-specific vector PDF via @react-pdf/renderer and triggers
  * a browser download. Must be called from a client context (browser / Tauri).
  *
- * Uses the new unified PDF template engine if a config exists in TEMPLATE_CONFIG,
- * otherwise falls back to legacy per-template components.
+ * Retired/unknown template ids resolve through `resolveTemplateId` first.
  */
 export async function buildResumePdfBlob(
   resume: ResumeJSON,
@@ -72,29 +58,18 @@ export async function buildResumePdfBlob(
   const { pdf } = await import("@react-pdf/renderer");
 
   const styles = resolvePDFCustomization(customization);
-  const templateId = customization.template as TemplateType;
-  const config = TEMPLATE_CONFIG[templateId];
+  const config =
+    TEMPLATE_CONFIG[resolveTemplateId(customization.template)] ??
+    TEMPLATE_CONFIG["modern-minimal"]!;
 
   const renderBlob = (pdfStyles: ResolvedPDFStyles): Promise<Blob> => {
+    // PDFTemplateEngine renders its own <Document>; pdf() wants that type.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let el: any;
-
-    if (config) {
-      // Use new unified PDF engine
-      el = React.createElement(PDFTemplateEngine, {
-        resume,
-        styles: pdfStyles,
-        config,
-      });
-    } else {
-      // All templates have configs; this only fires for a corrupt/unknown
-      // `template` value — fall back to the legacy Modern Minimal component.
-      el = React.createElement(ModernMinimalPDF, {
-        resume,
-        styles: pdfStyles,
-      });
-    }
-
+    const el: any = React.createElement(PDFTemplateEngine, {
+      resume,
+      styles: pdfStyles,
+      config,
+    });
     return pdf(el).toBlob();
   };
 
@@ -156,21 +131,9 @@ export async function buildCoverLetterPdfBlob(
   const { pdf } = await import("@react-pdf/renderer");
 
   const styles = resolvePDFCustomization(customization, { fit: false });
-  // Mirrors CoverLetterRenderer.tsx's resolution: prefer the dedicated
-  // cover-letter template, falling back to the legacy euro-sidebar alias
-  // (for old rows with no coverLetterTemplate set) and then the resume
-  // template itself.
-  const legacyEuroSidebarFallback =
-    customization.template === "euro-sidebar" &&
-    !customization.coverLetterTemplate
-      ? "tech-sidebar"
-      : null;
-  const resolvedTemplate =
-    customization.coverLetterTemplate ??
-    legacyEuroSidebarFallback ??
-    customization.template;
+  // Same resolution as CoverLetterRenderer.tsx.
   const TemplateComponent =
-    COVER_LETTER_TEMPLATE_MAP[resolvedTemplate] ?? ModernMinimalCoverLetterPDF;
+    COVER_LETTER_TEMPLATE_MAP[resolveCoverLetterTemplate(customization)];
 
   const renderBlob = (pdfStyles: ResolvedPDFStyles): Promise<Blob> => {
     const el = React.createElement(TemplateComponent, {

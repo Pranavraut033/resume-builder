@@ -45,10 +45,14 @@ export const BusinessProfessionalCoverLetter: React.FC<
     customization.pageFormat,
     customization.marginSize
   );
-  const linkParts = [
-    resume?.header?.linkedin,
-    resume?.header?.github,
-    resume?.header?.website,
+  const h = resume?.header;
+  const contactParts = [
+    h?.email,
+    h?.phone,
+    h?.location,
+    h?.linkedin,
+    h?.github,
+    h?.website,
   ].filter(Boolean);
 
   return (
@@ -67,40 +71,26 @@ export const BusinessProfessionalCoverLetter: React.FC<
         height={heightPx}
       />
       <div className="relative z-1">
-        {/* Header - Centered */}
+        {/* Letterhead: centred name, one contact line, hairline rule */}
         <header
-          className="mb-8 border-b pb-6 text-center"
+          className="mb-6 border-b-[0.5pt] pb-3 text-center"
           style={{ borderColor: secondaryColor }}
         >
           <h1
-            className={`mb-2 font-serif ${nameSize} font-bold`}
+            className={`mb-1 ${nameSize} font-bold`}
             style={{ color: primaryColor }}
           >
-            {resume?.header?.name || "[Your Name]"}
+            {h?.name || "[Your Name]"}
           </h1>
-          <div
-            className={`${metaSize} space-y-1`}
-            style={{ color: secondaryColor }}
-          >
-            <div className="flex justify-center gap-3">
-              {resume?.header?.email && <span>{resume.header.email}</span>}
-              {resume?.header?.phone && <span>•</span>}
-              {resume?.header?.phone && <span>{resume.header.phone}</span>}
+          {contactParts.length > 0 && (
+            <div className={metaSize} style={{ color: secondaryColor }}>
+              {contactParts.join("  ·  ")}
             </div>
-            <div className="flex justify-center gap-3">
-              {resume?.header?.location && (
-                <span>{resume.header.location}</span>
-              )}
-              {resume?.header?.location && linkParts.length > 0 && (
-                <span>•</span>
-              )}
-              {linkParts.length > 0 && <span>{linkParts.join("  •  ")}</span>}
-            </div>
-          </div>
+          )}
         </header>
 
         {/* Date */}
-        <div className={`${textSize} mb-6`} style={{ color: secondaryColor }}>
+        <div className={`${textSize} mb-4`} style={{ color: secondaryColor }}>
           {today}
         </div>
 

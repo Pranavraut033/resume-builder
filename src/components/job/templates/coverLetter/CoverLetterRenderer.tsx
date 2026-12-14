@@ -8,19 +8,15 @@ import React from "react";
 import { simpleI32HashString, toStableJsonString } from "@/lib";
 import {
   CoverLetterTemplateType,
+  resolveCoverLetterTemplate,
   SanitizedCustomization,
 } from "@/types/customization";
 import { JobDetailsJSON, ResumeJSON } from "@/types/resume";
 
-import { AcademicSerifCoverLetter } from "./AcademicSerifCoverLetter";
-import { BJetProfessionalCoverLetter } from "./BJetProfessionalCoverLetter";
 import { BusinessProfessionalCoverLetter } from "./BusinessProfessionalCoverLetter";
 import { CompactModernCoverLetter } from "./CompactModernCoverLetter";
 import { CreativeModernCoverLetter } from "./CreativeModernCoverLetter";
-import { ElegantTimelineCoverLetter } from "./ElegantTimelineCoverLetter";
-import { ModernMinimalCoverLetter } from "./ModernMinimalCoverLetter";
 import { TechSidebarCoverLetter } from "./TechSidebarCoverLetter";
-import { TwoToneCoverLetter } from "./TwoToneCoverLetter";
 
 export interface CoverLetterRendererProps {
   coverLetter: string;
@@ -31,6 +27,16 @@ export interface CoverLetterRendererProps {
   onChange?: (html: string) => void;
 }
 
+const templateComponents: Record<
+  CoverLetterTemplateType,
+  React.ComponentType<CoverLetterRendererProps>
+> = {
+  "business-professional": BusinessProfessionalCoverLetter,
+  "compact-modern": CompactModernCoverLetter,
+  "tech-sidebar": TechSidebarCoverLetter,
+  "creative-modern": CreativeModernCoverLetter,
+};
+
 export const CoverLetterRenderer: React.FC<CoverLetterRendererProps> = ({
   coverLetter,
   resume,
@@ -39,38 +45,8 @@ export const CoverLetterRenderer: React.FC<CoverLetterRendererProps> = ({
   editable,
   onChange,
 }) => {
-  // No dedicated cover-letter component exists for "euro-sidebar" — it was
-  // (and still is, for old rows with no coverLetterTemplate set) aliased to
-  // its nearest structural sibling, TechSidebarCoverLetter. Resolved as an
-  // explicit pre-check since "euro-sidebar" isn't a CoverLetterTemplateType.
-  const legacyEuroSidebarFallback: CoverLetterTemplateType | null =
-    customization.template === "euro-sidebar" &&
-    !customization.coverLetterTemplate
-      ? "tech-sidebar"
-      : null;
-
-  const template = (customization.coverLetterTemplate ??
-    legacyEuroSidebarFallback ??
-    customization.template) as CoverLetterTemplateType;
-
-  const templateComponents: Record<
-    CoverLetterTemplateType,
-    React.ComponentType<CoverLetterRendererProps>
-  > = {
-    "modern-minimal": ModernMinimalCoverLetter,
-    "tech-sidebar": TechSidebarCoverLetter,
-    "business-professional": BusinessProfessionalCoverLetter,
-    "elegant-timeline": ElegantTimelineCoverLetter,
-    "creative-modern": CreativeModernCoverLetter,
-    "bjet-professional": BJetProfessionalCoverLetter,
-    "compact-modern": CompactModernCoverLetter,
-    "two-tone": TwoToneCoverLetter,
-    "academic-serif": AcademicSerifCoverLetter,
-  };
-
-  // Fallback to a default template if not found
   const TemplateComponent =
-    templateComponents[template] || templateComponents["modern-minimal"];
+    templateComponents[resolveCoverLetterTemplate(customization)];
 
   const rerenderHash = simpleI32HashString(toStableJsonString(customization));
 
