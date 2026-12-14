@@ -268,6 +268,18 @@ jobs:
           $config = @{ bundle = @{ windows = @{ certificateThumbprint = $cert.Thumbprint; digestAlgorithm = "sha256" } } }
           $config | ConvertTo-Json -Depth 5 -Compress | Set-Content -Path windows-signing.conf.json -Encoding utf8
 
+      # Intel runners: Spotlight and XProtect scan the freshly mounted DMG,
+      # so bundle_dmg.sh's `hdiutil detach` times out ("timeout for
+      # DiskArbitration expired") and image creation takes ~20 min. Stop both
+      # before bundling (actions/runner-images#7522).
+      - name: Stop Spotlight and XProtect (macOS Intel)
+        if: matrix.arch == 'x86_64'
+        run: |
+          sudo mdutil -a -i off || true
+          sudo pkill -9 XProtect || true
+          # Bounded: launchd may respawn it, and an unbounded wait would hang the job.
+          for _ in $(seq 20); do pgrep XProtect >/dev/null || break; sleep 3; done
+
       - name: Build and publish Tauri app
         uses: tauri-apps/tauri-action@v0
         env:
