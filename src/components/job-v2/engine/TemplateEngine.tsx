@@ -128,7 +128,7 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
   // and the real rendered columns below — they must agree exactly, or
   // measured heights don't match what actually renders (see plan 1a).
   const outerPadX = marginPx; // page edge → column text
-  const gutterX = marginPx * 0.6; // between the two columns
+  const gutterX = marginPx * 0.35; // between the two columns
   const colWidthPx = (ratio: number) => ratio * widthPx;
   const [ratio0, ratio1] = config.columnRatio ?? [0.35, 0.65];
 
@@ -158,6 +158,11 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
         return "";
       case "accent-rule":
         return "border-b-2 pb-1";
+      case "accent-lead":
+        return "";
+      // "gutter" only lays out as a gutter in a single-column template (see
+      // `gutterActive`); everywhere else it falls back to "rule-above".
+      case "gutter":
       case "rule-above":
         return "border-t pt-2 uppercase tracking-widest";
       case "boxed":
@@ -172,6 +177,10 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
     : {};
 
   const isHeadingCentered = config.headingAlign === "center";
+
+  // "gutter" headings only mean something in a single-column template; a
+  // 2-column template (or a sidebar heading) falls back to "rule-above".
+  const gutterActive = config.columns === 1 && config.heading === "gutter";
 
   // `columnIndex` picks `headingSidebar` over `heading` for column-0
   // sections of a 2-column template (e.g. creative-modern's bordered
@@ -194,7 +203,38 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
       config.columns === 2 && columnIndex === 0
         ? config.headingSidebar
         : config.heading;
-    const resolvedStyle = override?.headingStyle ?? baseStyle;
+    const requestedStyle = override?.headingStyle ?? baseStyle;
+    // Gutter label: secondary (meta) size, bold, uppercase, letter-spaced,
+    // heading colour, wrapping between words only. Lives in the left 22%
+    // column built by `gutterBlock`; the rule above is drawn there too.
+    if (gutterActive) {
+      return (
+        <h2
+          className={`${metaSize} group/heading mt-0 flex flex-col items-start font-bold tracking-wide uppercase`}
+          style={{ color: override?.color ?? primaryColor }}
+        >
+          <span>{instance.title}</span>
+          {canAdd && (
+            <button
+              onClick={() =>
+                isListSection(instance.id) && edit.addItem(instance.id)
+              }
+              aria-label={`Add ${instance.title} entry`}
+              className="text-agent-on-surface-variant hover:bg-agent-primary-container hover:text-agent-on-primary-container -mx-2 rounded-full px-2 py-1 text-xs font-medium normal-case opacity-0 transition-all duration-150 group-hover/heading:opacity-100"
+            >
+              + Add
+            </button>
+          )}
+        </h2>
+      );
+    }
+    // Outside a single-column template "gutter" falls back to "rule-above".
+    const resolvedStyle =
+      requestedStyle === "gutter" ? "rule-above" : requestedStyle;
+    const isAccentLead = resolvedStyle === "accent-lead";
+    const headingColor = isSolidSidebarColumn
+      ? theme.backgroundColor
+      : (override?.color ?? primaryColor);
     const borderColor = isSolidSidebarColumn
       ? theme.backgroundColor + "60"
       : resolvedStyle === "accent-rule"
@@ -208,14 +248,44 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
       <h2
         className={`${headingSize} group/heading mt-0 mb-1.5 flex items-center gap-2 font-semibold ${isHeadingCentered ? "justify-center text-center" : "justify-between"} ${headingClassFor(resolvedStyle)}`}
         style={{
-          color: isSolidSidebarColumn
-            ? theme.backgroundColor
-            : (override?.color ?? primaryColor),
+          color: headingColor,
           borderColor,
           ...headingStyle,
         }}
       >
-        <span>{instance.title}</span>
+        {isAccentLead ? (
+          <>
+            <span
+              style={{
+                color: isSolidSidebarColumn
+                  ? theme.backgroundColor
+                  : theme.textColor,
+              }}
+            >
+              <span
+                style={{
+                  color: isSolidSidebarColumn
+                    ? theme.backgroundColor
+                    : theme.accentColor,
+                }}
+              >
+                {instance.title.slice(0, 3)}
+              </span>
+              {instance.title.slice(3)}
+            </span>
+            <span
+              aria-hidden
+              className="h-px flex-1"
+              style={{
+                backgroundColor: isSolidSidebarColumn
+                  ? theme.backgroundColor + "60"
+                  : theme.textColor + "33",
+              }}
+            />
+          </>
+        ) : (
+          <span>{instance.title}</span>
+        )}
         {canAdd && (
           <button
             onClick={() =>
@@ -230,6 +300,34 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
       </h2>
     );
   };
+
+  // Gutter layout (single column): a section's first block is the label in a
+  // 22% left column beside the content in the other 78%, under a full-width
+  // hairline — one paginator block, so a label is never orphaned. Later
+  // blocks of the section carry no label and are indented by the gutter.
+  const gutterBlock = (
+    isNewSection: boolean,
+    instance: SectionInstance | undefined,
+    content: React.ReactNode
+  ) =>
+    isNewSection ? (
+      <div
+        className="border-t pt-2"
+        style={{
+          borderTopWidth: "0.5pt",
+          borderColor: theme.textColor + "55",
+        }}
+      >
+        <div className="flex">
+          <div className="w-[22%] shrink-0 pr-2">
+            {sectionHeadingNode(instance, 0)}
+          </div>
+          <div className="w-[78%] min-w-0">{content}</div>
+        </div>
+      </div>
+    ) : (
+      <div className="pl-[22%]">{content}</div>
+    );
 
   // A `sidebarFill: "solid"` sidebar (tech-sidebar) inverts to light-on-dark
   // via `color: sidebarTextColor` on the column's own div below, which only
@@ -340,7 +438,12 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
 
   const sortableIds = [...col0Blocks, ...col1Blocks]
     .filter((b) => isListSection(b.sectionKey) && b.itemIndex !== undefined)
-    .map((b) => `${b.sectionKey}-${b.itemIndex}`);
+    .flatMap((b) => [
+      `${b.sectionKey}-${b.itemIndex}`,
+      ...(b.pair?.secondIndex !== undefined
+        ? [`${b.sectionKey}-${b.pair.secondIndex}`]
+        : []),
+    ]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
@@ -376,6 +479,7 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
   const isBoxed = headerVariant === "boxed";
   const isSplit = headerVariant === "split";
   const isOverline = headerVariant === "overline";
+  const isPhotoRight = headerVariant === "photo-right";
   const isFilled = isBand || isGradient;
 
   const headerNameColor =
@@ -384,24 +488,41 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
     isFilled || isSplit ? theme.backgroundColor : theme.accentColor;
   const headerContactColor = isFilled ? theme.backgroundColor : secondaryColor;
 
-  // Header → first section is 24px (18pt) for every variant. Variants with a
-  // rule (bottom border / left bar) split it 12px padding + 12px margin
-  // (9pt + 9pt); the rest are all margin, filled keeps its inner bottom pad.
+  // Header → first section is 16px (12pt) for every variant. Variants with a
+  // bottom rule (centered, underline) split it 8px padding + 8px margin
+  // (6pt + 6pt, PDF `sp(6)` + `sp(6)`); the rest are all margin. Overline
+  // draws no rule — the PDF never did.
   const isBottomRuled =
     !isFilled &&
     !isLeftAccent &&
     !isPlain &&
     !isBoxed &&
     !isSplit &&
-    !isMinimal;
+    !isMinimal &&
+    !isPhotoRight &&
+    !isOverline;
+  // Filled/split padding derives from the page margin, the same formula as
+  // the PDF (`marginPt * 0.6` top/sides + `* 0.3` bottom for filled, `* 0.5`
+  // for each split block). Full literal class strings so Tailwind sees them.
+  const marginKey =
+    customization.marginSize === "narrow" || customization.marginSize === "wide"
+      ? customization.marginSize
+      : "normal";
+  const filledPadClass = {
+    narrow: "px-page-fill-narrow pt-page-fill-narrow pb-page-fill-end-narrow",
+    normal: "px-page-fill-normal pt-page-fill-normal pb-page-fill-end-normal",
+    wide: "px-page-fill-wide pt-page-fill-wide pb-page-fill-end-wide",
+  }[marginKey];
+  const splitPadClass = {
+    narrow: "p-page-split-narrow",
+    normal: "p-page-split-normal",
+    wide: "p-page-split-wide",
+  }[marginKey];
   const headerWrapperClassName = [
-    isBottomRuled || isLeftAccent
-      ? "mb-3 pb-3"
-      : isFilled
-        ? "mb-6 pb-3"
-        : "mb-6",
+    isBottomRuled || isPhotoRight ? "mb-2 pb-2" : "mb-4",
+    isPhotoRight && "border-b",
     isCentered && "text-center",
-    isFilled && "px-6 pt-6 rounded-md",
+    isFilled && `${filledPadClass} rounded-md`,
     isLeftAccent && "border-l-4 pl-4",
     isBoxed && "rounded-md border p-4",
     isSplit && "overflow-hidden rounded-md",
@@ -420,7 +541,9 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
   const photoDataUrl = resume.header.photoDataUrl;
   const photoShape = config.photoShape;
   const photoFrameStyle = config.photoFrame;
-  const photoSizePx = 80;
+  // photo-right is a 4:5 portrait box (96x120px = 72x90pt); the corner radius
+  // follows its short side.
+  const photoSizePx = isPhotoRight ? 96 : 80;
   const photoFrameColor = isFilled ? theme.backgroundColor : primaryColor;
   const photoStyle = photoDomStyle(
     photoShape,
@@ -432,12 +555,14 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
   // in the header's corner (below) so the editor header wraps exactly like
   // the export, where there is no placeholder.
   const photoNode = photoDataUrl && (
-    <div className={`relative shrink-0 ${isCentered ? "mb-3" : ""}`}>
+    <div className="relative shrink-0">
       {/* eslint-disable-next-line @next/next/no-img-element -- ponytail: photoDataUrl is a base64 data: URL, not a next/image-optimizable remote asset */}
       <img
         src={photoDataUrl}
         alt=""
-        className="h-20 w-20 object-cover"
+        className={
+          isPhotoRight ? "h-30 w-24 object-cover" : "h-20 w-20 object-cover"
+        }
         style={photoStyle}
       />
       {edit.editable && (
@@ -557,6 +682,41 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
     contactField("dateOfBirth", "Date of birth"),
   ].filter((i): i is { key: string; node: React.ReactNode } => i !== null);
 
+  // photo-right: labelled details table instead of the "•" contact row —
+  // right-aligned meta-size labels in a fixed 75px (56pt) column, body-size
+  // values. Same fields/links as the contact row (`contactField`), plus a row
+  // only when it has a value (or the editor is open).
+  const detailRows = (
+    [
+      ["Email", contactField("email", "email@example.com")],
+      ["Phone", contactField("phone", "Phone")],
+      ["Location", contactField("location", "Location")],
+      ["Website", contactField("website", "Website URL", true)],
+      ["LinkedIn", contactField("linkedin", "LinkedIn URL", true)],
+      ["GitHub", contactField("github", "GitHub URL", true)],
+      ["Nationality", contactField("nationality", "Nationality")],
+      ["Born", contactField("dateOfBirth", "Date of birth")],
+      ["Work auth.", contactField("workAuthorization", "Work authorization")],
+    ] as [string, ReturnType<typeof contactField>][]
+  ).filter(
+    (r): r is [string, { key: string; node: React.ReactNode }] => r[1] !== null
+  );
+  const detailsTableNode = (
+    <div className={`${lineHeight} mt-1 flex flex-col`}>
+      {detailRows.map(([label, field]) => (
+        <div key={field.key} className="flex items-baseline gap-2">
+          <span
+            className={`w-[75px] shrink-0 text-right ${metaSize}`}
+            style={{ color: secondaryColor }}
+          >
+            {label}
+          </span>
+          <span className={`min-w-0 break-all ${textSize}`}>{field.node}</span>
+        </div>
+      ))}
+    </div>
+  );
+
   const contactBlockNode = (
     <div
       className={`flex flex-wrap items-baseline ${metaSize} ${lineHeight} ${isCentered ? "justify-center" : ""}`}
@@ -575,13 +735,29 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
     </div>
   );
 
+  // "split" contact block: one item per line, no "•" separators; items wrap
+  // at word boundaries (the PDF does the same, truncating only if one item
+  // is wider than the block).
+  const splitContactBlockNode = (
+    <div
+      className={`flex flex-col items-start ${metaSize} ${lineHeight}`}
+      style={{ color: headerContactColor }}
+    >
+      {contactItems.map((item) => (
+        <span key={item.key} className="min-w-0 break-words">
+          {item.node}
+        </span>
+      ))}
+    </div>
+  );
+
   const headerNode = headerHidden ? null : (
     <header
       className={`group/header relative ${headerWrapperClassName}`}
       style={{
         borderColor: isLeftAccent
           ? theme.accentColor
-          : isBoxed
+          : isBoxed || isPhotoRight
             ? secondaryColor + "40"
             : primaryColor,
         ...(isBand ? { backgroundColor: primaryColor } : {}),
@@ -595,26 +771,32 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
       {photoUpload}
       {isSplit ? (
         <div className="flex flex-wrap">
+          {/* Photo sits in the filled name block so the contact column keeps
+              its full width for long emails/URLs — PDF mirrors this. */}
           <div
-            className="flex w-3/5 flex-col justify-center px-5 py-4"
+            className={`flex w-11/20 items-center gap-4 ${splitPadClass}`}
             style={{ backgroundColor: primaryColor }}
           >
-            {nameNode}
-            {headlineNode}
+            {photoNode}
+            <div className="flex min-w-0 flex-1 flex-col justify-center">
+              {nameNode}
+              {headlineNode}
+            </div>
           </div>
           <div
-            className="flex w-2/5 items-center gap-4 px-5 py-4"
+            className={`flex w-9/20 items-center ${splitPadClass}`}
             style={{ backgroundColor: theme.accentColor + "1a" }}
           >
-            <div className="min-w-0 flex-1">{contactBlockNode}</div>
-            {photoNode}
+            <div className="min-w-0 flex-1">{splitContactBlockNode}</div>
           </div>
         </div>
       ) : (
+        // Centered: the photo sits beside the centered stack (not above it),
+        // same row as every other variant — PDF mirrors this. photo-right:
+        // left stack (flex-1) + photo at the top-right, no rule/fill.
         <div
-          className={`flex gap-4 ${isCentered ? "flex-col items-center" : "items-start justify-between"}`}
+          className={`flex gap-4 ${isCentered ? "items-center" : "items-start justify-between"}`}
         >
-          {isCentered && photoNode}
           <div className="min-w-0 flex-1">
             {isOverline ? (
               <>
@@ -633,9 +815,9 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
                 style={{ borderColor: secondaryColor + "40" }}
               />
             )}
-            {contactBlockNode}
+            {isPhotoRight ? detailsTableNode : contactBlockNode}
           </div>
-          {!isCentered && photoNode}
+          {photoNode}
         </div>
       )}
     </header>
@@ -661,6 +843,58 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
       // Rule between consecutive sections (academic-serif) — never above the
       // first heading rendered on a page, so pages never open with a stray line.
       const showDivider = config.sectionDivider && isNewSection && i !== 0;
+      const itemControls = (
+        itemIndex: number,
+        node: React.ReactNode
+      ): React.ReactNode => (
+        <EditableItem
+          id={`${block.sectionKey}-${itemIndex}`}
+          label={
+            instanceFor(block.sectionKey, instances)?.title ?? block.sectionKey
+          }
+          onDelete={() =>
+            edit.removeItem(
+              block.sectionKey as Parameters<typeof edit.removeItem>[0],
+              itemIndex
+            )
+          }
+        >
+          {node}
+        </EditableItem>
+      );
+      const body =
+        reorderable && block.pair ? (
+          // Credits two-up: each cell is its own sortable item.
+          <div className="grid grid-cols-2 gap-x-4">
+            <div className="min-w-0">
+              {itemControls(block.itemIndex as number, block.pair.first)}
+            </div>
+            {block.pair.second !== undefined &&
+              block.pair.secondIndex !== undefined && (
+                <div className="min-w-0">
+                  {itemControls(block.pair.secondIndex, block.pair.second)}
+                </div>
+              )}
+          </div>
+        ) : reorderable ? (
+          <EditableItem
+            id={`${block.sectionKey}-${block.itemIndex}`}
+            label={
+              instanceFor(block.sectionKey, instances)?.title ??
+              block.sectionKey
+            }
+            onDelete={() =>
+              edit.removeItem(
+                block.sectionKey as Parameters<typeof edit.removeItem>[0],
+                block.itemIndex as number
+              )
+            }
+          >
+            {block.node}
+          </EditableItem>
+        ) : (
+          block.node
+        );
 
       return (
         <div
@@ -673,29 +907,21 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
               style={{ borderColor: secondaryColor + "30" }}
             />
           )}
-          {isNewSection &&
-            sectionHeadingNode(
+          {gutterActive ? (
+            gutterBlock(
+              isNewSection,
               instanceFor(block.sectionKey, instances),
-              columnIndex
-            )}
-          {reorderable ? (
-            <EditableItem
-              id={`${block.sectionKey}-${block.itemIndex}`}
-              label={
-                instanceFor(block.sectionKey, instances)?.title ??
-                block.sectionKey
-              }
-              onDelete={() =>
-                edit.removeItem(
-                  block.sectionKey as Parameters<typeof edit.removeItem>[0],
-                  block.itemIndex as number
-                )
-              }
-            >
-              {block.node}
-            </EditableItem>
+              body
+            )
           ) : (
-            block.node
+            <>
+              {isNewSection &&
+                sectionHeadingNode(
+                  instanceFor(block.sectionKey, instances),
+                  columnIndex
+                )}
+              {body}
+            </>
           )}
         </div>
       );
@@ -741,12 +967,22 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
               {config.sectionDivider && isNewSection && i !== 0 && (
                 <hr className="mb-4" />
               )}
-              {isNewSection &&
-                sectionHeadingNode(
+              {gutterActive ? (
+                gutterBlock(
+                  isNewSection,
                   instanceFor(block.sectionKey, col0Instances),
-                  0
-                )}
-              {block.node}
+                  block.node
+                )
+              ) : (
+                <>
+                  {isNewSection &&
+                    sectionHeadingNode(
+                      instanceFor(block.sectionKey, col0Instances),
+                      0
+                    )}
+                  {block.node}
+                </>
+              )}
             </div>
           );
         })}
@@ -865,8 +1101,8 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
     // uninterrupted by it. Note: `headerHeight` below is still measured at
     // full page width (see `headerMeasurement`) even when the header
     // actually renders inside the narrower main column for `headerSpan:
-    // "main"` — that's an intentionally conservative reserve (see report),
-    // not a pagination/measurement change, which is Cluster 1's file.
+    // "main"`. That under-reserves: the narrower column wraps the header
+    // taller than measured, so page 0's main column can overflow slightly.
     const sidebarRight = config.sidebarSide === "right";
     // Page 0 under a full-width header: the header wrapper already supplies
     // the top margin, so the columns start flush.

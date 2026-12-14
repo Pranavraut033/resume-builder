@@ -6,6 +6,7 @@ import type {
   EntryStyle,
   HeaderStyle,
   HeadingStyle,
+  LanguageStyle,
   PhotoFrame,
   PhotoShape,
   SkillStyle,
@@ -28,6 +29,11 @@ export type Block = {
    * the head). Carries no `itemIndex` (not a drag/sortable item) and pads
    * itself, so the block before it gets no bottom margin. */
   continuation?: boolean;
+  /** A credits two-up block: two items side by side in one paginator block.
+   * `node` is the whole grid (used by the measurement pass and read-only
+   * view); the editable view re-wraps each cell in its own `EditableItem`,
+   * keyed by `itemIndex` (first) and `secondIndex` (second, if any). */
+  pair?: { first: ReactNode; second?: ReactNode; secondIndex?: number };
 };
 
 /** Resolved Tailwind-class/color bag a section builder needs to render. */
@@ -106,6 +112,8 @@ export type TemplateConfig = {
   nameWeight?: "light" | "normal" | "bold";
   /** Whether a rule renders between consecutive sections (single-column only). Defaults to false. */
   sectionDivider?: boolean;
+  /** Languages proficiency: plain text, or 5 level dots + text. Defaults to "text". */
+  languageStyle?: LanguageStyle;
 };
 
 /** Fields every template needs a concrete value for — see `resolveTemplateConfig()`. */
@@ -124,7 +132,8 @@ type ResolvedFields =
   | "nameWeight"
   | "sectionDivider"
   | "headingAlign"
-  | "headingSidebar";
+  | "headingSidebar"
+  | "languageStyle";
 
 /** `TemplateConfig` with every knob that has a default resolved to a concrete value — see `resolveTemplateConfig()` in `templates.ts`. */
 export type ResolvedTemplateConfig = TemplateConfig &

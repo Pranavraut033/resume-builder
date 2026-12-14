@@ -1,5 +1,7 @@
 "use client";
 
+import { Fragment } from "react";
+
 import {
   DateFormat,
   formatDateRange,
@@ -32,8 +34,22 @@ export function EditableDateRange({
 }: EditableDateRangeProps) {
   const { editable } = useInlineEdit();
 
+  // Each half stays on one line, so a narrow date column (entryStyle
+  // "date-column") wraps only after the separator: "Jan 2019 -" / "Jun 2020",
+  // never "Jan 2019 - Jun" / "2020". Mirror: `noBreakHalves` in pdf/sections.
   if (!editable) {
-    return <>{formatDateRange(startDate, endDate, dateFormat)}</>;
+    return (
+      <>
+        {formatDateRange(startDate, endDate, dateFormat)
+          .split(" - ")
+          .map((half, i) => (
+            <Fragment key={i}>
+              {i > 0 && " - "}
+              <span className="whitespace-nowrap">{half}</span>
+            </Fragment>
+          ))}
+      </>
+    );
   }
 
   const valid = isValidDateRange(startDate, endDate);
@@ -47,7 +63,9 @@ export function EditableDateRange({
         placeholder="Start"
         renderDisplay={(v) =>
           v ? (
-            formatMonthYear(v, dateFormat)
+            <span className="whitespace-nowrap">
+              {formatMonthYear(v, dateFormat)}
+            </span>
           ) : (
             <span className="italic opacity-50">Start</span>
           )
@@ -61,7 +79,9 @@ export function EditableDateRange({
         placeholder="Present"
         renderDisplay={(v) =>
           v ? (
-            formatMonthYear(v, dateFormat)
+            <span className="whitespace-nowrap">
+              {formatMonthYear(v, dateFormat)}
+            </span>
           ) : (
             <span className="italic opacity-50">Present</span>
           )

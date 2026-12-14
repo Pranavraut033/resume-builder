@@ -30,14 +30,14 @@ const SMALL_SIZE_PT: Record<string, number> = {
   large: 10,
 };
 const HEADING_SIZE_PT: Record<string, number> = {
-  small: 12,
-  medium: 13.5,
-  large: 15,
+  small: 11,
+  medium: 12,
+  large: 13,
 };
 const NAME_SIZE_PT: Record<string, number> = {
-  small: 20,
-  medium: 24,
-  large: 28,
+  small: 18,
+  medium: 22,
+  large: 26,
 };
 const MARGIN_PT: Record<string, number> = { narrow: 24, normal: 36, wide: 48 };
 const LINE_HEIGHT: Record<string, number> = {
@@ -204,8 +204,8 @@ export function resolvePDFCustomization(
     fontFamily,
     fontSize: (FONT_SIZE_PT[sizeKey] ?? 10) * fitScale,
     smallFontSize: (SMALL_SIZE_PT[sizeKey] ?? 9) * fitScale,
-    headingFontSize: (HEADING_SIZE_PT[sizeKey] ?? 13.5) * fitScale,
-    nameFontSize: (NAME_SIZE_PT[sizeKey] ?? 24) * fitScale,
+    headingFontSize: (HEADING_SIZE_PT[sizeKey] ?? 12) * fitScale,
+    nameFontSize: (NAME_SIZE_PT[sizeKey] ?? 22) * fitScale,
     // `lineHeight` is a unitless ratio (CSS `line-height` multiplier), not a
     // point value — multiplying it by `fitScale` produced a quadratic
     // leading shrink (font size *and* line height both shrinking) that

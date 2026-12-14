@@ -2,9 +2,16 @@ import { Link, Text, View } from "@react-pdf/renderer";
 import React from "react";
 
 import { bulletGlyph } from "@/components/job-v2/engine/bulletGlyph";
+import { creditsTwoUp } from "@/components/job-v2/engine/credits";
+import {
+  skillBlockSlices,
+  skillColumnsPerRow,
+  skillGridStacked,
+} from "@/components/job-v2/engine/skillLayout";
 import { ResolvedTemplateConfig } from "@/components/job-v2/engine/types";
 import { formatDateRange } from "@/lib/date";
-import { isHtml } from "@/lib/htmlUtils";
+import { isHtml, htmlToPlainText } from "@/lib/htmlUtils";
+import { parseLanguageLevel } from "@/lib/languageLevel";
 import { HeadingStyle } from "@/types/customization";
 import { ResumeJSON, Skill } from "@/types/resume";
 
@@ -104,6 +111,115 @@ function bulletList(
         </View>
       ))}
     </View>
+  );
+}
+
+/** Year shown in a credits row's left column: the end year, else the start year.
+ * Mirror: `creditsYear` in engine/sections.tsx. */
+function creditsYear(
+  startDate: string | null | undefined,
+  endDate: string | null | undefined
+): string {
+  const match = /^(\d{4})/.exec(endDate || startDate || "");
+  return match ? match[1] : "";
+}
+
+type CreditsItem = {
+  title: string;
+  venue: string;
+  year: string;
+  /** Description, rich text flattened to plain text so it stays on the row's line. */
+  trailing?: string | null;
+};
+
+/** One `entryStyle: "credits"` row: `Year │ **Title** — venue  description`. The
+ * year is a fixed 36pt meta-size column in the secondary colour. Mirror:
+ * `creditsRow` in engine/sections.tsx. */
+function PdfCreditsRow({
+  item,
+  s,
+}: {
+  item: CreditsItem;
+  s: ResolvedPDFStyles;
+}) {
+  const trailing = item.trailing
+    ? isHtml(item.trailing)
+      ? htmlToPlainText(item.trailing)
+      : item.trailing
+    : "";
+  return (
+    <View style={{ flexDirection: "row", columnGap: s.sp(6) }}>
+      <Text
+        style={{
+          width: 36,
+          flexShrink: 0,
+          fontSize: s.smallFontSize,
+          color: s.secondaryColor,
+        }}
+      >
+        {item.year}
+      </Text>
+      <View
+        style={{
+          flex: 1,
+          paddingLeft: s.sp(6),
+          borderLeftWidth: 0.75,
+          borderLeftColor: borderTint(s.secondaryColor, "40"),
+        }}
+      >
+        <Text style={{ fontSize: s.fontSize, color: s.textColor }}>
+          <Text style={{ fontWeight: 700 }}>{item.title}</Text>
+          {item.venue ? (
+            <Text style={{ color: s.secondaryColor }}>
+              {" — "}
+              {item.venue}
+            </Text>
+          ) : null}
+          {trailing ? (
+            <Text style={{ color: s.secondaryColor, lineHeight: s.lineHeight }}>
+              {" "}
+              {trailing}
+            </Text>
+          ) : null}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+/** All rows of a credits list. Uses the same `creditsTwoUp` as the DOM engine:
+ * when true, rows flow 2 per line; each line is one `wrap={false}` unit (the
+ * DOM paginator block). Mirror: `withCreditsTwoUp` in engine/sections.tsx. */
+function renderCreditsRows(
+  s: ResolvedPDFStyles,
+  items: CreditsItem[]
+): React.ReactNode {
+  const perLine = creditsTwoUp(items) ? 2 : 1;
+  const lines: CreditsItem[][] = [];
+  for (let i = 0; i < items.length; i += perLine) {
+    lines.push(items.slice(i, i + perLine));
+  }
+  return (
+    <>
+      {lines.map((line, i) => (
+        <View
+          key={i}
+          wrap={false}
+          style={{
+            marginTop: i > 0 ? s.sp(6) : 0,
+            flexDirection: "row",
+            columnGap: 12,
+          }}
+        >
+          {line.map((item, k) => (
+            <View key={k} style={{ flex: 1, minWidth: 0 }}>
+              <PdfCreditsRow item={item} s={s} />
+            </View>
+          ))}
+          {perLine === 2 && line.length === 1 && <View style={{ flex: 1 }} />}
+        </View>
+      ))}
+    </>
   );
 }
 
@@ -213,7 +329,7 @@ function railBox(
     ? {
         position: "relative",
         paddingLeft: s.sp(10),
-        paddingBottom: last ? 0 : s.sp(10),
+        paddingBottom: last ? 0 : s.sp(6), // DOM `pb-2`
         borderLeftWidth: s.sp(2),
         borderLeftColor: s.accentColor,
       }
@@ -237,22 +353,32 @@ function railDot(s: ResolvedPDFStyles, timeline: boolean) {
   );
 }
 
-/** Left date column + ruled body, shared by every date-column entry. */
+/** Keeps each half of a "Start - End" range on one line, so a narrow date
+ * column wraps only after the separator ("Jan 2019 -" / "Jun 2020"). Mirror
+ * of the DOM `EditableDateRange`'s per-half `whitespace-nowrap`. */
+const noBreakHalves = (range: string) =>
+  range
+    .split(" - ")
+    .map((half) => half.replace(/ /g, "\u00A0"))
+    .join(" - ");
+
+/** Left date column (fixed 72pt = DOM `w-24`) + ruled body, shared by every
+ * date-column entry. */
 function dateColumnEntry(
   s: ResolvedPDFStyles,
   last: boolean,
-  date: React.ReactNode,
+  date: string | null,
   body: React.ReactNode
 ) {
   return (
     <View
       style={{
         flexDirection: "row",
-        paddingBottom: last ? 0 : s.sp(10),
+        paddingBottom: last ? 0 : s.sp(6), // DOM `pb-2`
         gap: s.sp(8),
       }}
     >
-      <View style={{ width: "22%" }}>
+      <View style={{ width: s.sp(72), flexShrink: 0 }}>
         {date ? (
           <Text
             style={{
@@ -261,7 +387,7 @@ function dateColumnEntry(
               textAlign: "right",
             }}
           >
-            {date}
+            {noBreakHalves(date)}
           </Text>
         ) : null}
       </View>
@@ -341,7 +467,9 @@ export function groupSkills(skills: Skill[]): SkillGroup[] {
 
 export type PDFSectionBuilderArgs = {
   resume: ResumeJSON;
-  instance: { id: string; title: string };
+  /** `column` is the resolved column from `buildSections` (0 = sidebar in a
+   * 2-column template); optional so ad-hoc callers can omit it. */
+  instance: { id: string; title: string; column?: 0 | 1 };
   styles: ResolvedPDFStyles;
   config: ResolvedTemplateConfig;
 };
@@ -350,117 +478,158 @@ export type PDFSectionBuilder = (
   args: PDFSectionBuilderArgs
 ) => React.ReactNode;
 
-/** One label/value row for `entryStyle: "table"` (bjet-professional) —
- * react-pdf mirror of the DOM `TableRow` in engine/sections.tsx.
- *
- * `fontSize`/`sp` are optional (defaulting to the pre-fitScale literals) so
- * the `pdfSkills` "table" skillStyle branch — which also calls this — keeps
- * compiling/working unchanged; it's Cluster B's job to thread `s.smallFontSize`/
- * `s.sp` through its own call sites when it touches that file. */
-function PdfTableRow({
-  label,
+/** One page-break unit of a `entryStyle: "table"` (bjet-professional) or
+ * `"label-column"` (europass-classic) entry — react-pdf mirror of the DOM
+ * `TableUnit` in engine/sections.tsx; see it for the layout. Used as
+ * `splitEntry`'s `wrap` so bullets may break across pages: `head` carries
+ * the title row/dates and top padding, `final` the bottom border/padding.
+ * DOM ↔ PDF units: `p-1` = sp(3), `px-2` = sp(6), `pl-3` = sp(9), `w-20` =
+ * sp(60), `min-w-[10.5em]` = 10.5 × meta size. */
+function PdfTableUnit({
+  s,
+  variant,
+  head,
+  final,
+  title,
+  dates,
+  label = "Details",
   children,
-  accentColor,
-  borderColor,
-  isLast = false,
-  fontSize = 8,
-  sp = (n: number) => n,
-  variant = "boxed",
 }: {
-  label: string;
-  children: React.ReactNode;
-  accentColor: string;
-  borderColor: string;
-  isLast?: boolean;
-  fontSize?: number;
-  sp?: (n: number) => number;
-  /** "boxed" (default) is the original bjet-professional look: bordered
-   * rows, accent-tinted label cell. "label" (europass-classic) drops the
-   * per-row border and label tint and right-aligns the label — each row's
-   * own right border stands in for one continuous divider for the whole
-   * entry, since rows stack with no gap between them. */
-  variant?: "boxed" | "label";
+  s: ResolvedPDFStyles;
+  variant: "boxed" | "label";
+  head: boolean;
+  final: boolean;
+  title: React.ReactNode;
+  dates: string | null;
+  label?: string;
+  /** Body; omit for an entry with no description/bullets. */
+  children?: React.ReactNode;
 }) {
-  // No label (e.g. an uncategorized skills group) — skip the label column
-  // entirely instead of reserving its width for a blank cell.
-  if (!label) {
-    const rowStyle =
-      variant === "boxed"
-        ? {
-            flexDirection: "row" as const,
-            borderBottomWidth: isLast ? 0 : 1,
-            borderBottomColor: borderColor,
-          }
-        : { flexDirection: "row" as const };
-    return (
-      <View style={rowStyle}>
-        <View style={{ flex: 1, padding: sp(6) }}>{children}</View>
-      </View>
-    );
-  }
+  const borderColor = borderTint(s.secondaryColor, "40");
+  const padY = {
+    paddingTop: head ? s.sp(3) : 0,
+    paddingBottom: final ? s.sp(3) : 0,
+  };
   if (variant === "label") {
     return (
-      <View style={{ flexDirection: "row" as const }}>
+      <View style={{ flexDirection: "row" }}>
         <View
           style={{
-            width: 82.5,
-            borderRightWidth: 1,
-            borderRightColor: borderColor,
-            padding: sp(6),
+            width: "22%",
+            minWidth: s.smallFontSize * 10.5,
+            flexShrink: 0,
+            paddingHorizontal: s.sp(6),
+            backgroundColor: withAlpha(s.secondaryColor, "14"),
+            ...padY,
           }}
         >
-          <Text style={{ fontSize, fontWeight: 700, textAlign: "right" }}>
-            {label}
-          </Text>
+          {head && dates ? (
+            <Text
+              style={{
+                fontSize: s.smallFontSize,
+                color: s.textColor,
+                textAlign: "right",
+              }}
+            >
+              {dates}
+            </Text>
+          ) : null}
         </View>
-        <View style={{ flex: 1, padding: sp(6) }}>{children}</View>
+        <View style={{ flex: 1, paddingLeft: s.sp(9), ...padY }}>
+          {head ? title : null}
+          {children}
+        </View>
       </View>
     );
   }
+  const tint = withAlpha(s.accentColor, "20");
   return (
     <View
       style={{
-        flexDirection: "row" as const,
-        borderBottomWidth: isLast ? 0 : 1,
-        borderBottomColor: borderColor,
+        borderColor,
+        borderLeftWidth: 1,
+        borderRightWidth: 1,
+        borderTopWidth: head ? 1 : 0,
+        borderBottomWidth: final ? 1 : 0,
       }}
     >
-      <View
-        style={{
-          width: 82.5,
-          backgroundColor: accentColor,
-          borderRightWidth: 1,
-          borderRightColor: borderColor,
-          padding: sp(6),
-        }}
-      >
-        <Text style={{ fontSize, fontWeight: 700 }}>{label}</Text>
-      </View>
-      <View style={{ flex: 1, padding: sp(6) }}>{children}</View>
+      {head ? (
+        <View
+          style={{
+            flexDirection: "row",
+            backgroundColor: tint,
+            borderBottomWidth: children ? 1 : 0,
+            borderBottomColor: borderColor,
+          }}
+        >
+          <View style={{ flex: 1, padding: s.sp(3) }}>{title}</View>
+          {dates ? (
+            <View
+              style={{
+                flexShrink: 0,
+                borderLeftWidth: 1,
+                borderLeftColor: borderColor,
+                padding: s.sp(3),
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: s.smallFontSize,
+                  color: s.secondaryColor,
+                  textAlign: "right",
+                }}
+              >
+                {dates}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {children ? (
+        <View style={{ flexDirection: "row" }}>
+          <View
+            style={{
+              width: s.sp(60),
+              flexShrink: 0,
+              backgroundColor: tint,
+              borderRightWidth: 1,
+              borderRightColor: borderColor,
+              paddingHorizontal: s.sp(3),
+              ...padY,
+            }}
+          >
+            {head ? (
+              <Text
+                style={{
+                  fontSize: s.smallFontSize,
+                  fontWeight: 700,
+                  color: s.textColor,
+                }}
+              >
+                {label}
+              </Text>
+            ) : null}
+          </View>
+          <View style={{ flex: 1, paddingHorizontal: s.sp(3), ...padY }}>
+            {children}
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
 
-/** Bordered box wrapping a run of `PdfTableRow`s. Entry-to-entry spacing is
- * owned by `entries()`, not this wrapper.
- * `variant="label"` (europass-classic) drops the outer box border — the
- * single vertical divider comes from `PdfTableRow`'s own right border. */
-function PdfTableEntry({
-  children,
-  borderColor,
-  variant = "boxed",
-}: {
-  children: React.ReactNode;
-  borderColor: string;
-  variant?: "boxed" | "label";
-}) {
-  if (variant === "label") {
-    return <View>{children}</View>;
-  }
+/** "Lead — sub" title line of a `PdfTableUnit` head. Mirror: `tableTitle`. */
+function pdfTableTitle(
+  s: ResolvedPDFStyles,
+  lead: React.ReactNode,
+  sub?: string
+): React.ReactNode {
   return (
-    <View wrap={false} style={{ borderWidth: 1, borderColor }}>
-      {children}
-    </View>
+    <Text style={{ fontSize: s.fontSize, color: s.textColor }}>
+      <Text style={{ fontWeight: 700, color: s.accentColor }}>{lead}</Text>
+      {sub ? ` — ${sub}` : ""}
+    </Text>
   );
 }
 
@@ -509,7 +678,7 @@ function pdfDateNode({
 }
 
 /** Date node for a title+date row: shrink-proof, with a gap from the title,
- * but only in row mode (multi-column stacks the date under the title). */
+ * but only in row mode (a 2-column sidebar stacks the date under the title). */
 function rowDate(
   s: ResolvedPDFStyles,
   config: ResolvedTemplateConfig,
@@ -528,6 +697,56 @@ function rowDate(
   });
 }
 
+/** Secondary line of a timeline / marker head: "Company · dates" on one
+ * line (role + this = a 2-line head). `dateStyle: "badge"` swaps the " · "
+ * for the tinted pill (a row View — nested Text can't pad). Mirror of the DOM
+ * `metaWithDate` in engine/sections.tsx. */
+function pdfMetaWithDate(
+  s: ResolvedPDFStyles,
+  config: ResolvedTemplateConfig,
+  lead: React.ReactNode,
+  date: string
+) {
+  if (config.dateStyle === "badge" && date) {
+    return (
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          columnGap: s.sp(6), // DOM `gap-x-2`
+        }}
+      >
+        <Text style={{ fontSize: s.smallFontSize, color: s.secondaryColor }}>
+          {lead}
+        </Text>
+        {pdfDateNode({
+          children: date,
+          dateStyle: "badge",
+          primaryColor: s.primaryColor,
+          secondaryColor: s.secondaryColor,
+          smallFontSize: s.smallFontSize,
+          sp: s.sp,
+        })}
+      </View>
+    );
+  }
+  return (
+    <Text style={{ fontSize: s.smallFontSize, color: s.secondaryColor }}>
+      {lead}
+      {date ? ` · ${date}` : ""}
+    </Text>
+  );
+}
+
+/** Stack the title block over the date only in a 2-column template's
+ * sidebar (column 0); the main column fits one row. Mirror of the DOM
+ * `isStackedHead`. */
+const isStackedHead = (
+  config: ResolvedTemplateConfig,
+  column: 0 | 1 | undefined
+) => config.columns > 1 && column === 0;
+
 // ── PDF Section Builders ────────────────────────────────────────────────────
 // Mirror of DOM section builders, but emit react-pdf Views/Texts instead of DOM nodes.
 // Each builder handles one section type and is parameterized by instance.title.
@@ -539,15 +758,20 @@ const pdfSummary: PDFSectionBuilder = ({ resume, styles: s, config }) => {
   );
 };
 
-const pdfExperience: PDFSectionBuilder = ({ resume, styles: s, config }) => {
+const pdfExperience: PDFSectionBuilder = ({
+  resume,
+  styles: s,
+  config,
+  instance,
+}) => {
   const { fontSize, smallFontSize, accentColor, dateFormat } = s;
   const entryStyle = config.entryStyle;
-  const isMultiColumn = config.columns > 1;
+  const stackedHead = isStackedHead(config, instance.column);
   if (resume.experience.length === 0) return null;
   const range = (exp: (typeof resume.experience)[number]) =>
     formatDateRange(exp.startDate, exp.endDate, dateFormat);
 
-  if (entryStyle === "compact") {
+  if (entryStyle === "compact" || entryStyle === "credits") {
     return entries(resume.experience, s, (exp) =>
       splitEntry(
         exp.achievements,
@@ -588,7 +812,7 @@ const pdfExperience: PDFSectionBuilder = ({ resume, styles: s, config }) => {
       s,
       (exp, _i, last) => {
         const description = richBlock(exp.description, s, {
-          marginTop: s.sp(2),
+          marginTop: s.sp(1.5), // DOM `mt-0.5`
           marginBottom: exp.achievements.length > 0 ? s.sp(3) : 0,
         });
         if (entryStyle === "date-column") {
@@ -628,26 +852,10 @@ const pdfExperience: PDFSectionBuilder = ({ resume, styles: s, config }) => {
           fontSize,
           (bullets) => (
             <>
-              {timeline ? (
-                <Text
-                  style={{
-                    fontSize: smallFontSize,
-                    color: s.secondaryColor,
-                    marginBottom: s.sp(2),
-                  }}
-                >
-                  {range(exp)}
-                </Text>
-              ) : null}
               <Text style={{ fontSize, fontWeight: 700, color: accentColor }}>
                 {exp.role}
               </Text>
-              <Text
-                style={{ fontSize: smallFontSize, color: s.secondaryColor }}
-              >
-                {exp.company}
-                {entryStyle === "marker" ? ` · ${range(exp)}` : ""}
-              </Text>
+              {pdfMetaWithDate(s, config, exp.company, range(exp))}
               {description}
               {bullets}
             </>
@@ -665,58 +873,36 @@ const pdfExperience: PDFSectionBuilder = ({ resume, styles: s, config }) => {
   }
 
   if (entryStyle === "table" || entryStyle === "label-column") {
-    const borderColor = borderTint(s.secondaryColor, "40");
-    const tint = withAlpha(accentColor, "20");
     const variant = entryStyle === "label-column" ? "label" : "boxed";
-    return entries(resume.experience, s, (exp) => (
-      <PdfTableEntry borderColor={borderColor} variant={variant}>
-        <PdfTableRow
-          label="Company"
-          accentColor={tint}
-          borderColor={borderColor}
-          fontSize={smallFontSize}
-          sp={s.sp}
-          variant={variant}
-        >
-          <Text style={{ fontSize: smallFontSize }}>{exp.company}</Text>
-        </PdfTableRow>
-        <PdfTableRow
-          label="Role"
-          accentColor={tint}
-          borderColor={borderColor}
-          fontSize={smallFontSize}
-          sp={s.sp}
-          variant={variant}
-        >
-          <Text style={{ fontSize: smallFontSize }}>{exp.role}</Text>
-        </PdfTableRow>
-        <PdfTableRow
-          label="Duration"
-          accentColor={tint}
-          borderColor={borderColor}
-          fontSize={smallFontSize}
-          sp={s.sp}
-          variant={variant}
-        >
-          <Text style={{ fontSize: smallFontSize }}>{range(exp)}</Text>
-        </PdfTableRow>
-        <PdfTableRow
-          label="Details"
-          accentColor={tint}
-          borderColor={borderColor}
-          isLast
-          fontSize={smallFontSize}
-          sp={s.sp}
-          variant={variant}
-        >
-          {richBlock(exp.description, s, {
-            fontSize: smallFontSize,
-            marginBottom: exp.achievements.length > 0 ? s.sp(2) : 0,
-          })}
-          {bulletList(exp.achievements, s, config, smallFontSize)}
-        </PdfTableRow>
-      </PdfTableEntry>
-    ));
+    return entries(resume.experience, s, (exp) => {
+      const hasBody = !!exp.description || exp.achievements.length > 0;
+      return splitEntry(
+        exp.achievements,
+        s,
+        config,
+        fontSize,
+        (bullets) => (
+          <>
+            {richBlock(exp.description, s, {
+              marginBottom: exp.achievements.length > 0 ? s.sp(3) : 0,
+            })}
+            {bullets}
+          </>
+        ),
+        (body, { head, final }) => (
+          <PdfTableUnit
+            s={s}
+            variant={variant}
+            head={head}
+            final={final}
+            title={pdfTableTitle(s, exp.role, exp.company)}
+            dates={range(exp)}
+          >
+            {hasBody ? body : undefined}
+          </PdfTableUnit>
+        )
+      );
+    });
   }
 
   return entries(resume.experience, s, (exp) =>
@@ -729,20 +915,19 @@ const pdfExperience: PDFSectionBuilder = ({ resume, styles: s, config }) => {
         <>
           <View
             style={{
-              flexDirection: isMultiColumn ? "column" : "row",
-              justifyContent: isMultiColumn ? undefined : "space-between",
+              flexDirection: stackedHead ? "column" : "row",
+              justifyContent: stackedHead ? undefined : "space-between",
               alignItems: "flex-start",
-              gap: isMultiColumn ? s.sp(6) : undefined, // DOM `flex-col gap-2`
-              marginBottom: s.sp(2),
+              marginBottom: s.sp(1.5), // DOM `mb-0.5`
             }}
           >
             {/* `flex: 1` only makes sense in row mode, to push the date to
-                the right edge. In column mode (isMultiColumn) it sets
+                the right edge. In column mode (stackedHead) it sets
                 flexBasis: 0 on a column-direction child with no explicit
                 height, which react-pdf's Yoga layout collapses to zero
                 height — the date node then renders at the same y as this
                 block instead of below it. */}
-            <View style={isMultiColumn ? undefined : { flex: 1 }}>
+            <View style={stackedHead ? undefined : { flex: 1 }}>
               <Text style={{ fontSize, fontWeight: 700, color: accentColor }}>
                 {exp.role}
               </Text>
@@ -752,7 +937,7 @@ const pdfExperience: PDFSectionBuilder = ({ resume, styles: s, config }) => {
                 {exp.company}
               </Text>
             </View>
-            {rowDate(s, config, range(exp), isMultiColumn)}
+            {rowDate(s, config, range(exp), stackedHead)}
           </View>
           {richBlock(exp.description, s, {
             justify: config.justifyText,
@@ -793,6 +978,18 @@ const pdfProjects: PDFSectionBuilder = ({ resume, styles: s, config }) => {
       </Text>
     ) : null;
 
+  if (entryStyle === "credits") {
+    return renderCreditsRows(
+      s,
+      resume.projects.map((proj) => ({
+        title: proj.name,
+        venue: proj.technologies.join(", "),
+        year: creditsYear(proj.startDate, proj.endDate),
+        trailing: proj.description,
+      }))
+    );
+  }
+
   if (entryStyle === "compact") {
     return entries(resume.projects, s, (proj) => (
       <View>
@@ -825,7 +1022,7 @@ const pdfProjects: PDFSectionBuilder = ({ resume, styles: s, config }) => {
       s,
       (proj, _i, last) => {
         const description = richBlock(proj.description, s, {
-          marginTop: s.sp(2),
+          marginTop: s.sp(1.5), // DOM `mt-0.5`
           marginBottom: proj.technologies.length > 0 ? s.sp(3) : 0,
         });
         if (entryStyle === "date-column") {
@@ -844,16 +1041,16 @@ const pdfProjects: PDFSectionBuilder = ({ resume, styles: s, config }) => {
           );
         }
         const timeline = entryStyle === "timeline";
+        // Row View so a badge's padding takes space (DOM `flex`).
         const dateLine = hasDates(proj) ? (
-          <Text
+          <View
             style={{
-              fontSize: smallFontSize,
-              color: s.secondaryColor,
-              marginBottom: timeline ? s.sp(2) : 0,
+              flexDirection: "row",
+              marginBottom: timeline ? s.sp(1.5) : 0, // DOM `mb-0.5`
             }}
           >
-            {range(proj)}
-          </Text>
+            {rowDate(s, config, range(proj), true)}
+          </View>
         ) : null;
         return (
           <View style={railBox(s, timeline, last)}>
@@ -874,52 +1071,31 @@ const pdfProjects: PDFSectionBuilder = ({ resume, styles: s, config }) => {
   }
 
   if (entryStyle === "table" || entryStyle === "label-column") {
-    const borderColor = borderTint(s.secondaryColor, "40");
-    const tint = withAlpha(accentColor, "20");
     const variant = entryStyle === "label-column" ? "label" : "boxed";
     return entries(resume.projects, s, (proj) => (
-      <PdfTableEntry borderColor={borderColor} variant={variant}>
-        <PdfTableRow
-          label="Project"
-          accentColor={tint}
-          borderColor={borderColor}
-          fontSize={smallFontSize}
-          sp={s.sp}
-          variant={variant}
-        >
-          <Text style={{ fontSize: smallFontSize }}>
+      <PdfTableUnit
+        s={s}
+        variant={variant}
+        head
+        final
+        title={pdfTableTitle(
+          s,
+          <>
             {proj.name}
             {link(proj)}
-          </Text>
-        </PdfTableRow>
-        <PdfTableRow
-          label="Duration"
-          accentColor={tint}
-          borderColor={borderColor}
-          fontSize={smallFontSize}
-          sp={s.sp}
-          variant={variant}
-        >
-          <Text style={{ fontSize: smallFontSize }}>
-            {hasDates(proj) ? range(proj) : "—"}
-          </Text>
-        </PdfTableRow>
-        <PdfTableRow
-          label="Details"
-          accentColor={tint}
-          borderColor={borderColor}
-          isLast
-          fontSize={smallFontSize}
-          sp={s.sp}
-          variant={variant}
-        >
-          {richBlock(proj.description, s, {
-            fontSize: smallFontSize,
-            marginBottom: proj.technologies.length > 0 ? s.sp(2) : 0,
-          })}
-          {tech(proj)}
-        </PdfTableRow>
-      </PdfTableEntry>
+          </>
+        )}
+        dates={hasDates(proj) ? range(proj) : null}
+      >
+        {proj.description || proj.technologies.length > 0 ? (
+          <>
+            {richBlock(proj.description, s, {
+              marginBottom: proj.technologies.length > 0 ? s.sp(3) : 0,
+            })}
+            {tech(proj)}
+          </>
+        ) : undefined}
+      </PdfTableUnit>
     ));
   }
 
@@ -944,16 +1120,36 @@ const pdfProjects: PDFSectionBuilder = ({ resume, styles: s, config }) => {
   ));
 };
 
-/** Styles whose PDF section is a single atomic block (mirrors
- * `SINGLE_BLOCK_SKILL_STYLES` in `engine/sections.tsx`) — `table`
- * renders as one View so `SectionGroup` can't split them mid-box,
- * and `inline` is one flowing paragraph. `chips`/`list`/`grid`/`columns` instead
- * return an ARRAY of per-group nodes (not wrapped in one Fragment) so
- * `SectionGroup` (Cluster A) can split a long skills list across pages. */
-const pdfSkills: PDFSectionBuilder = ({ resume, styles: s, config }) => {
+/** Skills, one unbreakable View per pagination unit from `skillBlockSlices`
+ * (shared with the DOM engine, so each unit is one DOM paginator block): the
+ * whole section for `inline`/`table`, one row of N categories for `columns`,
+ * one category for `chips`/`list`/`grid`. Multi-unit styles return an ARRAY
+ * of nodes (not one Fragment) so `SectionGroup` can split a long skills list
+ * across pages; units after the first carry the DOM's 6pt `mb-2` block gap as
+ * marginTop, never marginBottom (see the section-gap note in
+ * PDFTemplateEngine.tsx). */
+const pdfSkills: PDFSectionBuilder = ({
+  resume,
+  instance,
+  styles: s,
+  config,
+}) => {
   if (resume.skills.length === 0) return null;
   const groups = groupSkills(resume.skills);
+  const column = instance.column;
+  const units = skillBlockSlices(groups, config, column);
   const headingStyle = skillsHeadingStyle(config);
+  const unitGap = (ui: number) => ({ marginTop: ui > 0 ? s.sp(6) : 0 });
+  const proseStyle = {
+    fontSize: s.smallFontSize,
+    lineHeight: s.lineHeight,
+    color: s.textColor,
+  };
+  const runInLabelStyle = {
+    fontWeight: 700,
+    color: s.primaryColor,
+    ...pdfSkillLabelStyle(headingStyle),
+  };
 
   const skillLabel = (category: string) => (
     <View style={{ marginBottom: s.sp(2) }}>
@@ -980,13 +1176,33 @@ const pdfSkills: PDFSectionBuilder = ({ resume, styles: s, config }) => {
     </View>
   );
 
+  /** Comma-separated names; primary skills bold. */
+  const names = (skills: Skill[]) =>
+    skills.map((skill, si) => (
+      <Text key={si}>
+        {si > 0 ? ", " : ""}
+        {skill.tier === "primary" ? (
+          <Text style={{ fontWeight: 700 }}>{skill.name}</Text>
+        ) : (
+          skill.name
+        )}
+      </Text>
+    ));
+
+  /** Label above the comma list (list, columns cells, grid in a sidebar). */
+  const stacked = (group: SkillGroup) => (
+    <View>
+      {group.category ? skillLabel(group.category) : null}
+      <Text style={proseStyle}>{names(group.skills)}</Text>
+    </View>
+  );
+
   if (config.skillStyle === "chips") {
     // One unbreakable node per category (DOM: one paginator block per
     // category) so a long chip list can start on the current page instead
-    // of jumping whole to the next one. marginTop, not marginBottom — see
-    // the section-gap note in PDFTemplateEngine.tsx.
+    // of jumping whole to the next one.
     return groups.map((group, gi) => (
-      <View key={gi} wrap={false} style={{ marginTop: gi > 0 ? s.sp(6) : 0 }}>
+      <View key={gi} wrap={false} style={unitGap(gi)}>
         {group.category ? skillLabel(group.category) : null}
         <View
           style={{
@@ -1015,93 +1231,87 @@ const pdfSkills: PDFSectionBuilder = ({ resume, styles: s, config }) => {
     ));
   }
 
-  if (config.skillStyle === "list") {
-    return groups.map((group, gi) => (
-      <View key={gi} wrap={false} style={{ marginBottom: s.sp(6) }}>
-        {group.category ? skillLabel(group.category) : null}
-        <Text
-          style={{
-            fontSize: s.smallFontSize,
-            lineHeight: s.lineHeight,
-            color: s.textColor,
-          }}
-        >
-          {group.skills.map((skill, si) => (
-            <Text key={si}>
-              {si > 0 ? ", " : ""}
-              {skill.tier === "primary" ? (
-                <Text style={{ fontWeight: 700 }}>{skill.name}</Text>
-              ) : (
-                skill.name
-              )}
-            </Text>
-          ))}
-        </Text>
+  if (config.skillStyle === "inline") {
+    // Run-in "Label: a, b, c", one prose line per category, 3pt apart (DOM
+    // `gap-1`); the whole section is one unit.
+    return (
+      <View wrap={false}>
+        {groups.map((group, gi) => (
+          <Text
+            key={gi}
+            style={{ ...proseStyle, marginTop: gi > 0 ? s.sp(3) : 0 }}
+          >
+            {group.category ? (
+              <Text style={runInLabelStyle}>{`${group.category}:`}</Text>
+            ) : null}
+            {group.category ? " " : ""}
+            {names(group.skills)}
+          </Text>
+        ))}
+      </View>
+    );
+  }
+
+  if (config.skillStyle === "grid" && !skillGridStacked(config, column)) {
+    // Label | value row: 25% label column (DOM `w-1/4 pr-2`), value wraps.
+    // The label takes the body leading too so both first lines share a
+    // baseline. No category → the value spans the row.
+    return units.map((unit, ui) => (
+      <View key={ui} wrap={false} style={unitGap(ui)}>
+        {unit.map((group, gi) => (
+          <View key={gi} style={{ flexDirection: "row" }}>
+            {group.category ? (
+              <View
+                style={{ width: "25%", flexShrink: 0, paddingRight: s.sp(6) }}
+              >
+                <Text style={{ ...proseStyle, ...runInLabelStyle }}>
+                  {group.category}
+                </Text>
+              </View>
+            ) : null}
+            <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0 }}>
+              <Text style={proseStyle}>{names(group.skills)}</Text>
+            </View>
+          </View>
+        ))}
       </View>
     ));
   }
 
-  if (config.skillStyle === "grid") {
-    return groups.map((group, gi) => (
-      <View key={gi} wrap={false} style={{ marginBottom: s.sp(6) }}>
-        {group.category ? skillLabel(group.category) : null}
-        <Text
-          style={{
-            fontSize: s.smallFontSize,
-            lineHeight: s.lineHeight,
-            color: s.textColor,
-          }}
-        >
-          {group.skills.map((skill, si) => (
-            <Text key={si}>
-              {si > 0 ? ", " : ""}
-              {skill.tier === "primary" ? (
-                <Text style={{ fontWeight: 700 }}>{skill.name}</Text>
-              ) : (
-                skill.name
-              )}
-            </Text>
-          ))}
-        </Text>
+  if (config.skillStyle === "columns") {
+    // One row of N equal cells per unit (DOM `grid grid-cols-N gap-x-4`);
+    // a short last row keeps its empty cells so widths stay 1/N.
+    const perRow = skillColumnsPerRow(config, column);
+    return units.map((unit, ui) => (
+      <View
+        key={ui}
+        wrap={false}
+        style={{ ...unitGap(ui), flexDirection: "row", columnGap: s.sp(12) }}
+      >
+        {Array.from({ length: perRow }, (_, ci) => (
+          <View key={ci} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0 }}>
+            {unit[ci] ? stacked(unit[ci]) : null}
+          </View>
+        ))}
       </View>
     ));
   }
 
-  // "columns" and "inline" now share the same label-above-content shape as
-  // list/grid — the side-by-side label column and the inline-paragraph flow
-  // both got replaced by the subheading treatment.
-  if (config.skillStyle === "columns" || config.skillStyle === "inline") {
-    return groups.map((group, gi) => (
-      <View key={gi} wrap={false} style={{ marginBottom: s.sp(6) }}>
-        {group.category ? skillLabel(group.category) : null}
-        <Text
-          style={{
-            fontSize: s.smallFontSize,
-            lineHeight: s.lineHeight,
-            color: s.textColor,
-          }}
-        >
-          {group.skills.map((skill, si) => (
-            <Text key={si}>
-              {si > 0 ? ", " : ""}
-              {skill.tier === "primary" ? (
-                <Text style={{ fontWeight: 700 }}>{skill.name}</Text>
-              ) : (
-                skill.name
-              )}
-            </Text>
-          ))}
-        </Text>
+  if (config.skillStyle === "list" || config.skillStyle === "grid") {
+    // "list", and "grid" in a sidebar: stacked label above the list.
+    return units.map((unit, ui) => (
+      <View key={ui} wrap={false} style={unitGap(ui)}>
+        {unit.map((group, gi) => (
+          <React.Fragment key={gi}>{stacked(group)}</React.Fragment>
+        ))}
       </View>
     ));
   }
 
   // config.skillStyle === "table" (bjet-professional): two ROWS per
-  // category — a coloured label bar, then the skills underneath — instead
-  // of the label|content two-COLUMN layout `PdfTableRow` uses for every
-  // other "table" entryStyle field. Deliberately bespoke, not `PdfTableRow`,
-  // so Company/Role/Duration/Details elsewhere keep their side-by-side
-  // layout untouched.
+  // category — a coloured label bar, then the skills underneath
+  // — deliberately bespoke, not `PdfTableUnit` (the "table" entryStyle's
+  // entry box), so the two stay independent.
   const borderColor = borderTint(s.secondaryColor, "40");
   const tint = withAlpha(s.accentColor, "20");
   return (
@@ -1147,10 +1357,15 @@ const pdfSkills: PDFSectionBuilder = ({ resume, styles: s, config }) => {
   );
 };
 
-const pdfEducation: PDFSectionBuilder = ({ resume, styles: s, config }) => {
+const pdfEducation: PDFSectionBuilder = ({
+  resume,
+  styles: s,
+  config,
+  instance,
+}) => {
   const { fontSize, smallFontSize, accentColor, dateFormat } = s;
   const entryStyle = config.entryStyle;
-  const isMultiColumn = config.columns > 1;
+  const stackedHead = isStackedHead(config, instance.column);
   if (resume.education.length === 0) return null;
   type Edu = (typeof resume.education)[number];
   const range = (e: Edu) => formatDateRange(e.startDate, e.endDate, dateFormat);
@@ -1162,7 +1377,7 @@ const pdfEducation: PDFSectionBuilder = ({ resume, styles: s, config }) => {
       </Text>
     ) : null;
 
-  if (entryStyle === "compact") {
+  if (entryStyle === "compact" || entryStyle === "credits") {
     return entries(resume.education, s, (edu) => (
       <View>
         <Text style={{ fontSize, color: s.textColor }}>
@@ -1212,24 +1427,10 @@ const pdfEducation: PDFSectionBuilder = ({ resume, styles: s, config }) => {
         return (
           <View style={railBox(s, timeline, last)}>
             {railDot(s, timeline)}
-            {timeline ? (
-              <Text
-                style={{
-                  fontSize: smallFontSize,
-                  color: s.secondaryColor,
-                  marginBottom: s.sp(2),
-                }}
-              >
-                {range(edu)}
-              </Text>
-            ) : null}
             <Text style={{ fontSize, fontWeight: 700, color: accentColor }}>
               {degree(edu)}
             </Text>
-            <Text style={{ fontSize: smallFontSize, color: s.secondaryColor }}>
-              {edu.institution}
-              {entryStyle === "marker" ? ` · ${range(edu)}` : ""}
-            </Text>
+            {pdfMetaWithDate(s, config, edu.institution, range(edu))}
             {gpaLine(edu)}
           </View>
         );
@@ -1239,56 +1440,18 @@ const pdfEducation: PDFSectionBuilder = ({ resume, styles: s, config }) => {
   }
 
   if (entryStyle === "table" || entryStyle === "label-column") {
-    const borderColor = borderTint(s.secondaryColor, "40");
-    const tint = withAlpha(accentColor, "20");
     const variant = entryStyle === "label-column" ? "label" : "boxed";
     return entries(resume.education, s, (edu) => (
-      <PdfTableEntry borderColor={borderColor} variant={variant}>
-        <PdfTableRow
-          label="Institution"
-          accentColor={tint}
-          borderColor={borderColor}
-          fontSize={smallFontSize}
-          sp={s.sp}
-          variant={variant}
-        >
-          <Text style={{ fontSize: smallFontSize }}>{edu.institution}</Text>
-        </PdfTableRow>
-        <PdfTableRow
-          label="Degree"
-          accentColor={tint}
-          borderColor={borderColor}
-          fontSize={smallFontSize}
-          sp={s.sp}
-          variant={variant}
-        >
-          <Text style={{ fontSize: smallFontSize }}>{degree(edu)}</Text>
-        </PdfTableRow>
-        <PdfTableRow
-          label="Duration"
-          accentColor={tint}
-          borderColor={borderColor}
-          isLast={!edu.gpa}
-          fontSize={smallFontSize}
-          sp={s.sp}
-          variant={variant}
-        >
-          <Text style={{ fontSize: smallFontSize }}>{range(edu)}</Text>
-        </PdfTableRow>
-        {edu.gpa ? (
-          <PdfTableRow
-            label="GPA"
-            accentColor={tint}
-            borderColor={borderColor}
-            isLast
-            fontSize={smallFontSize}
-            sp={s.sp}
-            variant={variant}
-          >
-            <Text style={{ fontSize: smallFontSize }}>{edu.gpa}</Text>
-          </PdfTableRow>
-        ) : null}
-      </PdfTableEntry>
+      <PdfTableUnit
+        s={s}
+        variant={variant}
+        head
+        final
+        title={pdfTableTitle(s, degree(edu), edu.institution)}
+        dates={range(edu)}
+      >
+        {gpaLine(edu) ?? undefined}
+      </PdfTableUnit>
     ));
   }
 
@@ -1296,15 +1459,14 @@ const pdfEducation: PDFSectionBuilder = ({ resume, styles: s, config }) => {
     <View>
       <View
         style={{
-          flexDirection: isMultiColumn ? "column" : "row",
-          justifyContent: isMultiColumn ? undefined : "space-between",
+          flexDirection: stackedHead ? "column" : "row",
+          justifyContent: stackedHead ? undefined : "space-between",
           alignItems: "flex-start",
-          gap: isMultiColumn ? s.sp(6) : undefined, // DOM `flex-col gap-2`
         }}
       >
         {/* See pdfExperience's identical comment above — `flex: 1` only
                 belongs in row mode. */}
-        <View style={isMultiColumn ? undefined : { flex: 1 }}>
+        <View style={stackedHead ? undefined : { flex: 1 }}>
           <Text style={{ fontSize, fontWeight: 700, color: accentColor }}>
             {degree(edu)}
           </Text>
@@ -1312,7 +1474,7 @@ const pdfEducation: PDFSectionBuilder = ({ resume, styles: s, config }) => {
             {edu.institution}
           </Text>
         </View>
-        {rowDate(s, config, range(edu), isMultiColumn)}
+        {rowDate(s, config, range(edu), stackedHead)}
       </View>
       {gpaLine(edu)}
     </View>
@@ -1376,42 +1538,113 @@ const pdfPublications: PDFSectionBuilder = ({ resume, styles: s }) => {
   ));
 };
 
-const pdfLanguages: PDFSectionBuilder = ({ resume, styles: s }) => {
+const pdfLanguages: PDFSectionBuilder = ({ resume, styles: s, config }) => {
   const langs = resume.languages ?? [];
   if (langs.length === 0) return null;
+  const dotsStyle = config.languageStyle === "dots";
   return (
     <View
-      style={{
-        flexDirection: "row",
-        flexWrap: "wrap",
-        columnGap: s.sp(12),
-        rowGap: s.sp(3),
-      }}
+      style={
+        dotsStyle
+          ? { flexDirection: "column", rowGap: s.sp(3) }
+          : {
+              flexDirection: "row",
+              flexWrap: "wrap",
+              columnGap: s.sp(12),
+              rowGap: s.sp(3),
+            }
+      }
     >
-      {langs.map((l, i) => (
-        <Text
-          key={i}
-          style={{
-            fontSize: s.fontSize,
-            lineHeight: s.lineHeight,
-            color: s.textColor,
-          }}
-        >
-          {l.proficiency?.trim() ? `${l.name} (${l.proficiency})` : l.name}
-        </Text>
-      ))}
+      {langs.map((l, i) => {
+        const level = dotsStyle
+          ? parseLanguageLevel(l.proficiency ?? "")
+          : null;
+        // Unparseable proficiency renders exactly like the "text" style.
+        if (level === null) {
+          return (
+            <Text
+              key={i}
+              style={{
+                fontSize: s.fontSize,
+                lineHeight: s.lineHeight,
+                color: s.textColor,
+              }}
+            >
+              {l.proficiency?.trim() ? `${l.name} (${l.proficiency})` : l.name}
+            </Text>
+          );
+        }
+        return (
+          <View
+            key={i}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              columnGap: s.sp(6),
+            }}
+          >
+            <Text
+              style={{
+                fontSize: s.fontSize,
+                lineHeight: s.lineHeight,
+                color: s.textColor,
+              }}
+            >
+              {l.name}
+            </Text>
+            <View style={{ flexDirection: "row", columnGap: s.sp(3) }}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <View
+                  key={n}
+                  style={{
+                    width: s.sp(4.5),
+                    height: s.sp(4.5),
+                    borderRadius: s.sp(2.25),
+                    backgroundColor:
+                      n <= level
+                        ? s.accentColor
+                        : withAlpha(s.accentColor, "30"),
+                  }}
+                />
+              ))}
+            </View>
+            <Text
+              style={{ fontSize: s.smallFontSize, color: s.secondaryColor }}
+            >
+              {l.proficiency}
+            </Text>
+          </View>
+        );
+      })}
     </View>
   );
 };
 
-const pdfVolunteer: PDFSectionBuilder = ({ resume, styles: s, config }) => {
+const pdfVolunteer: PDFSectionBuilder = ({
+  resume,
+  styles: s,
+  config,
+  instance,
+}) => {
   const { fontSize, smallFontSize, accentColor, dateFormat } = s;
   const entryStyle = config.entryStyle;
-  const isMultiColumn = config.columns > 1;
+  const stackedHead = isStackedHead(config, instance.column);
   const vols = resume.volunteer ?? [];
   if (vols.length === 0) return null;
   type Vol = (typeof vols)[number];
   const range = (v: Vol) => formatDateRange(v.startDate, v.endDate, dateFormat);
+
+  if (entryStyle === "credits") {
+    return renderCreditsRows(
+      s,
+      vols.map((v) => ({
+        title: v.role,
+        venue: v.organization,
+        year: creditsYear(v.startDate, v.endDate),
+        trailing: v.description,
+      }))
+    );
+  }
 
   if (entryStyle === "compact") {
     return entries(vols, s, (v) => (
@@ -1440,7 +1673,7 @@ const pdfVolunteer: PDFSectionBuilder = ({ resume, styles: s, config }) => {
       s,
       (v, _i, last) => {
         const description = richBlock(v.description, s, {
-          marginTop: s.sp(2),
+          marginTop: s.sp(1.5), // DOM `mt-0.5`
         });
         if (entryStyle === "date-column") {
           return dateColumnEntry(
@@ -1464,24 +1697,10 @@ const pdfVolunteer: PDFSectionBuilder = ({ resume, styles: s, config }) => {
         return (
           <View style={railBox(s, timeline, last)}>
             {railDot(s, timeline)}
-            {timeline ? (
-              <Text
-                style={{
-                  fontSize: smallFontSize,
-                  color: s.secondaryColor,
-                  marginBottom: s.sp(2),
-                }}
-              >
-                {range(v)}
-              </Text>
-            ) : null}
             <Text style={{ fontSize, fontWeight: 700, color: accentColor }}>
               {v.role}
             </Text>
-            <Text style={{ fontSize: smallFontSize, color: s.secondaryColor }}>
-              {v.organization}
-              {entryStyle === "marker" ? ` · ${range(v)}` : ""}
-            </Text>
+            {pdfMetaWithDate(s, config, v.organization, range(v))}
             {description}
           </View>
         );
@@ -1491,56 +1710,18 @@ const pdfVolunteer: PDFSectionBuilder = ({ resume, styles: s, config }) => {
   }
 
   if (entryStyle === "table" || entryStyle === "label-column") {
-    const borderColor = borderTint(s.secondaryColor, "40");
-    const tint = withAlpha(accentColor, "20");
     const variant = entryStyle === "label-column" ? "label" : "boxed";
     return entries(vols, s, (v) => (
-      <PdfTableEntry borderColor={borderColor} variant={variant}>
-        <PdfTableRow
-          label="Organization"
-          accentColor={tint}
-          borderColor={borderColor}
-          fontSize={smallFontSize}
-          sp={s.sp}
-          variant={variant}
-        >
-          <Text style={{ fontSize: smallFontSize }}>{v.organization}</Text>
-        </PdfTableRow>
-        <PdfTableRow
-          label="Role"
-          accentColor={tint}
-          borderColor={borderColor}
-          fontSize={smallFontSize}
-          sp={s.sp}
-          variant={variant}
-        >
-          <Text style={{ fontSize: smallFontSize }}>{v.role}</Text>
-        </PdfTableRow>
-        <PdfTableRow
-          label="Duration"
-          accentColor={tint}
-          borderColor={borderColor}
-          isLast={!v.description}
-          fontSize={smallFontSize}
-          sp={s.sp}
-          variant={variant}
-        >
-          <Text style={{ fontSize: smallFontSize }}>{range(v)}</Text>
-        </PdfTableRow>
-        {v.description ? (
-          <PdfTableRow
-            label="Details"
-            accentColor={tint}
-            borderColor={borderColor}
-            isLast
-            fontSize={smallFontSize}
-            sp={s.sp}
-            variant={variant}
-          >
-            {rich(v.description, s, { fontSize: smallFontSize })}
-          </PdfTableRow>
-        ) : null}
-      </PdfTableEntry>
+      <PdfTableUnit
+        s={s}
+        variant={variant}
+        head
+        final
+        title={pdfTableTitle(s, v.role, v.organization)}
+        dates={range(v)}
+      >
+        {v.description ? <View>{rich(v.description, s)}</View> : undefined}
+      </PdfTableUnit>
     ));
   }
 
@@ -1548,15 +1729,14 @@ const pdfVolunteer: PDFSectionBuilder = ({ resume, styles: s, config }) => {
     <View>
       <View
         style={{
-          flexDirection: isMultiColumn ? "column" : "row",
-          justifyContent: isMultiColumn ? undefined : "space-between",
+          flexDirection: stackedHead ? "column" : "row",
+          justifyContent: stackedHead ? undefined : "space-between",
           alignItems: "flex-start",
-          gap: isMultiColumn ? s.sp(6) : undefined, // DOM `flex-col gap-2`
         }}
       >
         {/* See pdfExperience's identical comment above — `flex: 1` only
                 belongs in row mode. */}
-        <View style={isMultiColumn ? undefined : { flex: 1 }}>
+        <View style={stackedHead ? undefined : { flex: 1 }}>
           <Text style={{ fontSize, fontWeight: 700, color: accentColor }}>
             {v.role}
           </Text>
@@ -1564,7 +1744,7 @@ const pdfVolunteer: PDFSectionBuilder = ({ resume, styles: s, config }) => {
             {v.organization}
           </Text>
         </View>
-        {rowDate(s, config, range(v), isMultiColumn)}
+        {rowDate(s, config, range(v), stackedHead)}
       </View>
       {richBlock(v.description, s, { justify: config.justifyText })}
     </View>

@@ -21,31 +21,68 @@ export type TemplateType =
   | "compact-modern"
   | "two-tone"
   | "academic-serif"
-  | "euro-sidebar"
   | "european-modern"
   | "europass-classic"
-  | "french-elegant"
   | "executive-classic"
   | "swiss-grid"
   | "bold-band"
-  | "ats-clean";
+  | "split-column"
+  | "accent-modern"
+  | "portfolio"
+  | "lebenslauf"
+  | "infographic";
 
 /**
  * Cover-letter templates, independent of `TemplateType` (the resume's
- * template). Only the 9 ids with a dedicated cover-letter component (see
- * CoverLetterRenderer.tsx's import list) — notably excludes "euro-sidebar"
- * and the three newer resume-only templates, none of which have one.
+ * template). One per distinct letterhead; the ids are shared with the resume
+ * template each letterhead first belonged to, so stored rows keep working.
  */
 export type CoverLetterTemplateType =
-  | "modern-minimal"
-  | "tech-sidebar"
   | "business-professional"
-  | "elegant-timeline"
-  | "creative-modern"
-  | "bjet-professional"
   | "compact-modern"
-  | "two-tone"
-  | "academic-serif";
+  | "tech-sidebar"
+  | "creative-modern";
+
+/** Abstract picker groups — deliberately not profession names. */
+export type TemplateCategory =
+  | "classic"
+  | "compact"
+  | "structured"
+  | "modern"
+  | "expressive";
+
+/** Picker order, labels and one-liners. */
+export const TEMPLATE_CATEGORIES: Array<{
+  id: TemplateCategory;
+  label: string;
+  blurb: string;
+}> = [
+  {
+    id: "classic",
+    label: "Classic",
+    blurb: "Traditional, serif-leaning, safe with recruiters",
+  },
+  {
+    id: "compact",
+    label: "Compact",
+    blurb: "The most content per page, ATS-first",
+  },
+  {
+    id: "structured",
+    label: "Structured",
+    blurb: "Grids, gutters, labelled rows",
+  },
+  {
+    id: "modern",
+    label: "Modern",
+    blurb: "Clean contemporary two-column layouts",
+  },
+  {
+    id: "expressive",
+    label: "Expressive",
+    blurb: "Colour, bands, visual emphasis",
+  },
+];
 
 export type PageFormat = "letter" | "a4";
 export type FontSize = "small" | "medium" | "large";
@@ -99,11 +136,13 @@ export type Template = {
   colors?: ThemeColors;
   /** Page background pattern applied when this template is selected. */
   background?: BackgroundId;
+  category: TemplateCategory;
 };
 
 export const AVAILABLE_TEMPLATES: Array<Template> = [
   {
     id: "modern-minimal",
+    category: "modern",
     name: "Modern Minimal",
     description:
       "Borderless two-column layout with skill chips and pill-style date badges",
@@ -114,6 +153,7 @@ export const AVAILABLE_TEMPLATES: Array<Template> = [
   },
   {
     id: "tech-sidebar",
+    category: "modern",
     name: "Tech Sidebar",
     description:
       "Full-height dark sidebar rail with a plain bullet skills list",
@@ -128,16 +168,18 @@ export const AVAILABLE_TEMPLATES: Array<Template> = [
   },
   {
     id: "creative-modern",
+    category: "expressive",
     name: "Creative Modern",
     description:
       "Diagonal gradient header over a right-hand accent sidebar with dot-marker entries",
     fontFamily: "Montserrat",
-    features: ["Gradient header", "Right sidebar", "Dot-marker timeline"],
+    features: ["Gradient header", "Right sidebar", "Skill chips"],
     bestFor: "Creative roles, startups, design-focused companies",
     colors: ["#7c3aed", "#64748b", "#ec4899", "#1f2937", "#ffffff"],
   },
   {
     id: "two-tone",
+    category: "expressive",
     name: "Two-Tone",
     description: "Split colour-block header with a tinted two-column body",
     fontFamily: "Poppins",
@@ -147,30 +189,35 @@ export const AVAILABLE_TEMPLATES: Array<Template> = [
   },
   {
     id: "business-professional",
-    name: "Business Professional",
+    category: "classic",
+    name: "Ivy Classic",
     description:
-      "Left-aligned header with a right-side photo, uppercase rules, and justified body text",
+      "Harvard/Ivy-League career-office format: serif type, name over a full rule, centered capital section titles, dates flush right and a run-in Skills & Interests block.",
     fontFamily: "Gelasio",
     features: [
-      "Left-aligned header",
-      "Justified text",
-      "Traditional structure",
+      "Serif typography",
+      "Centered section titles",
+      "Run-in skill lines",
     ],
-    bestFor: "Corporate positions, management roles, traditional industries",
+    bestFor:
+      "Finance, law, consulting, graduate programs and other traditional applications",
     colors: ["#334155", "#64748b", "#334155", "#1e293b", "#ffffff"],
   },
   {
     id: "academic-serif",
+    category: "classic",
     name: "Academic",
     description:
-      "Centered small-caps serif headings, justified text, and rules between sections",
+      "Academic CV with small-caps serif headings and a year column down the left, so long lists of positions, talks and papers stay easy to scan.",
     fontFamily: "Merriweather",
-    features: ["Serif typography", "Small-caps headings", "Section dividers"],
-    bestFor: "Academics, researchers, education, legal roles",
+    features: ["Year column", "Small-caps serif headings", "Justified text"],
+    bestFor:
+      "Researchers, academics, PhD and postdoc applications, teaching roles",
     colors: ["#7c2d12", "#57534e", "#7c2d12", "#292524", "#ffffff"],
   },
   {
     id: "elegant-timeline",
+    category: "classic",
     name: "Elegant Timeline",
     description:
       "Fully centered layout with a light-weight name and a connecting timeline rail",
@@ -181,9 +228,10 @@ export const AVAILABLE_TEMPLATES: Array<Template> = [
   },
   {
     id: "bjet-professional",
+    category: "structured",
     name: "BJet Professional",
     description:
-      "Boxed header over bordered label/value entry tables, CV-style",
+      "Bordered table CV with a boxed header: each entry is a compact one-row head (role, company, dates) over its bullets.",
     fontFamily: "Playfair Display",
     features: ["Bordered entry tables", "Boxed header", "Structured CV format"],
     bestFor: "Senior positions, executive roles, premium applications",
@@ -191,30 +239,23 @@ export const AVAILABLE_TEMPLATES: Array<Template> = [
   },
   {
     id: "compact-modern",
-    name: "Compact",
-    description: "Dense single-column layout with tight one-line entries",
+    category: "compact",
+    name: "ATS Compact",
+    description:
+      "Jake's-Resume style single column: centered name, small-caps ruled headings, one-line entries and 'Category: skills' rows. The densest layout.",
     fontFamily: "Inter",
-    features: ["Compact entries", "Space-efficient", "ATS-friendly"],
-    bestFor: "Experienced candidates with lots to fit, ATS submissions",
+    features: [
+      "One-line entries",
+      "Small-caps ruled headings",
+      "Category skill rows",
+    ],
+    bestFor:
+      "Applying through job portals, engineering and analyst roles, anyone fitting a lot onto one page",
     colors: ["#1f2937", "#4b5563", "#1f2937", "#111827", "#ffffff"],
   },
   {
-    id: "euro-sidebar",
-    name: "Euro Sidebar",
-    description:
-      "Full-height solid sidebar with a banded name header, circular photo, and a stacked skills/languages list — European CV format",
-    fontFamily: "Inter",
-    features: [
-      "Full-height solid sidebar",
-      "Banded name header",
-      "Stacked skills & languages",
-    ],
-    bestFor:
-      "European/German-style CVs, roles expecting a photo, multilingual candidates",
-    colors: ["#2c5f8a", "#5b6b79", "#2c5f8a", "#26303a", "#ffffff"],
-  },
-  {
     id: "european-modern",
+    category: "modern",
     name: "European Modern",
     description:
       "Light-tint sidebar with a circular photo and summary up top, a small overline headline above a light-weight name, and a dotted date-rail for experience and education entries",
@@ -231,9 +272,10 @@ export const AVAILABLE_TEMPLATES: Array<Template> = [
   },
   {
     id: "europass-classic",
+    category: "structured",
     name: "Europass Classic",
     description:
-      "Single-column official Europass CV layout — bold small-caps section headings, a right-aligned label column ('Dates', 'Employer', 'Position') against a single divider, and a square framed photo",
+      "Europass-style CV with dates in a grey label column beside each entry, small-caps section titles and a category skill table.",
     fontFamily: "Arial",
     features: [
       "Official Europass-style layout",
@@ -245,46 +287,35 @@ export const AVAILABLE_TEMPLATES: Array<Template> = [
     colors: ["#111111", "#555555", "#111111", "#111111", "#ffffff"],
   },
   {
-    id: "french-elegant",
-    name: "French Elegant",
-    description:
-      "Minimalist taupe sidebar with a serif-accented centered header, boxed section headings, and a plain date-rail for experience entries — a Parisian, editorial CV look",
-    fontFamily: "Cormorant Garamond",
-    features: [
-      "Centered serif header",
-      "Boxed section headings",
-      "Taupe sidebar with skills & interests",
-    ],
-    bestFor:
-      "Design, communications, and creative-industry roles wanting an elegant, minimalist CV",
-    colors: ["#3a3a3a", "#8a8a8a", "#6b5b4f", "#2b2b2b", "#ffffff"],
-  },
-  {
     id: "executive-classic",
+    category: "classic",
     name: "Executive Classic",
     description:
-      "Traditional serif single column with an accent-bar header, underlined section titles and a labeled skill list",
+      "Leadership resume with an accent-bar header, bold bar section titles and a three-across core-competencies grid.",
     fontFamily: "Libre Baskerville",
     features: [
       "Accent-bar header",
-      "Underlined section titles",
-      "Labeled skill list",
+      "Core-competencies grid",
+      "Bold bar headings",
     ],
-    bestFor: "Directors, executives, finance, law, consulting",
+    bestFor:
+      "Directors, executives and senior leaders with a long track record",
     colors: ["#1e3a5f", "#4b5563", "#7c5e2f", "#111827", "#ffffff"],
   },
   {
     id: "swiss-grid",
+    category: "structured",
     name: "Swiss Grid",
     description:
-      "Typographic single column with a ruled-off date column, hairline section rules and a light display name",
+      "International Typographic style: section labels in a left grid column, hairline rules, a light oversized name and one red accent.",
     fontFamily: "Work Sans",
-    features: ["Date column", "Hairline section rules", "Light display name"],
-    bestFor: "Designers, architects, product roles",
+    features: ["Label gutter grid", "Hairline rules", "Light display name"],
+    bestFor: "Design-minded applicants who want a precise, grid-built page",
     colors: ["#111111", "#525252", "#e11d48", "#171717", "#ffffff"],
   },
   {
     id: "bold-band",
+    category: "expressive",
     name: "Bold Band",
     description:
       "Single column with a full-width colour band header, accent-marker entries, skill chips and date badges",
@@ -299,50 +330,162 @@ export const AVAILABLE_TEMPLATES: Array<Template> = [
     colors: ["#0f766e", "#475569", "#b45309", "#1f2937", "#ffffff"],
   },
   {
-    id: "ats-clean",
-    name: "ATS Clean",
+    id: "split-column",
+    category: "compact",
+    name: "Split Column",
     description:
-      "Dense, parser-friendly single column with compact one-line entries, accent-rule headings and a categorized skill grid",
-    fontFamily: "Roboto",
+      "Deedy-style asymmetric two columns: a thin oversized name, a narrow column for education and skills, and a wide one for dense one-line experience.",
+    fontFamily: "Source Sans Pro",
     features: [
-      "Compact entries",
-      "Accent-rule headings",
-      "Categorized skill grid",
+      "Asymmetric two columns",
+      "Thin display name",
+      "One-line entries",
     ],
-    bestFor: "High-volume applications, large-company ATS portals, engineers",
-    colors: ["#1f2937", "#4b5563", "#2563eb", "#111827", "#ffffff"],
+    bestFor:
+      "Students and early-career engineers fitting projects and skills onto one page",
+    colors: ["#374151", "#6b7280", "#2563eb", "#1f2937", "#ffffff"],
   },
-];
-
-const COVER_LETTER_TEMPLATE_IDS: CoverLetterTemplateType[] = [
-  "modern-minimal",
-  "tech-sidebar",
-  "business-professional",
-  "elegant-timeline",
-  "creative-modern",
-  "bjet-professional",
-  "compact-modern",
-  "two-tone",
-  "academic-serif",
+  {
+    id: "accent-modern",
+    category: "compact",
+    name: "Accent",
+    description:
+      "Awesome-CV inspired: a light centered name, section titles whose first letters carry the accent colour, and a clean skill table.",
+    fontFamily: "Roboto",
+    features: ["Accent-lead headings", "Light centered name", "Skill table"],
+    bestFor: "Tech, product and design roles that want polish without columns",
+    colors: ["#333333", "#5d5d5d", "#dc3522", "#333333", "#ffffff"],
+  },
+  {
+    id: "portfolio",
+    category: "expressive",
+    name: "Portfolio",
+    description:
+      "Credits-list layout: projects and other work as compact year | title | venue rows, two to a line when short, under a split header.",
+    fontFamily: "IBM Plex Sans",
+    features: ["Credits-list entries", "Split header", "Run-in skills"],
+    bestFor:
+      "Anyone whose work is a list of projects, clients, shows or publications",
+    colors: ["#111827", "#6b7280", "#0d9488", "#111827", "#ffffff"],
+  },
+  {
+    id: "lebenslauf",
+    category: "structured",
+    name: "Lebenslauf",
+    description:
+      "German tabular CV: a personal-details table beside a portrait photo, then dates in a left column against each entry.",
+    fontFamily: "Open Sans",
+    features: ["Personal-details table", "Portrait photo", "Date column"],
+    bestFor:
+      "Applications in Germany, Austria and Switzerland, and other roles expecting a photo",
+    colors: ["#1f3a5f", "#5b6670", "#1f3a5f", "#22272e", "#ffffff"],
+  },
+  {
+    id: "infographic",
+    category: "expressive",
+    name: "Infographic",
+    description:
+      "Visual layout with a solid right sidebar, a colour band header, a timeline rail and language-level dots. The text stays real and readable.",
+    fontFamily: "Poppins",
+    features: ["Solid right sidebar", "Timeline rail", "Language dots"],
+    bestFor: "Networking, direct outreach and creative or client-facing roles",
+    colors: ["#1e3a8a", "#64748b", "#f59e0b", "#1f2937", "#ffffff"],
+  },
 ];
 
 export const AVAILABLE_COVER_LETTER_TEMPLATES: Array<{
   id: CoverLetterTemplateType;
   name: string;
-}> = COVER_LETTER_TEMPLATE_IDS.map((id) => ({
-  id,
-  name: AVAILABLE_TEMPLATES.find((t) => t.id === id)!.name,
-}));
+}> = [
+  { id: "business-professional", name: "Classic" },
+  { id: "compact-modern", name: "Compact" },
+  { id: "tech-sidebar", name: "Sidebar" },
+  { id: "creative-modern", name: "Accent" },
+];
 
 export const VALID_COVER_LETTER_TEMPLATE_IDS = new Set(
   AVAILABLE_COVER_LETTER_TEMPLATES.map((t) => t.id)
 );
 
-export const AVAILABLE_FONTS = ALL_FONT_NAMES;
+/** Retired resume template ids → the template that replaced them. */
+export const LEGACY_TEMPLATE_ALIASES: Record<string, TemplateType> = {
+  "ats-clean": "compact-modern",
+  "euro-sidebar": "tech-sidebar",
+  "french-elegant": "european-modern",
+};
 
-const VALID_TEMPLATE_IDS = new Set(
+/** Retired cover-letter ids → the letterhead that absorbed them. */
+export const LEGACY_COVER_LETTER_ALIASES: Record<
+  string,
+  CoverLetterTemplateType
+> = {
+  "academic-serif": "business-professional",
+  "elegant-timeline": "business-professional",
+  "modern-minimal": "compact-modern",
+  "bjet-professional": "compact-modern",
+  "two-tone": "creative-modern",
+  "euro-sidebar": "tech-sidebar",
+};
+
+/** Cover letter used when `coverLetterTemplate` is null. */
+export const CATEGORY_COVER_LETTER: Record<
+  TemplateCategory,
+  CoverLetterTemplateType
+> = {
+  classic: "business-professional",
+  compact: "compact-modern",
+  structured: "compact-modern",
+  modern: "compact-modern",
+  expressive: "creative-modern",
+};
+
+const VALID_TEMPLATE_IDS = new Set<string>(
   AVAILABLE_TEMPLATES.map((template) => template.id)
 );
+
+/** Any stored id → a live template id. Unknown ids fall back to the default. */
+export function resolveTemplateId(id: string | null | undefined): TemplateType {
+  const aliased = (id && LEGACY_TEMPLATE_ALIASES[id]) || id;
+  return aliased && VALID_TEMPLATE_IDS.has(aliased)
+    ? (aliased as TemplateType)
+    : (DEFAULT_CUSTOMIZATION.template as TemplateType);
+}
+
+/** A stored cover-letter id → a live one, or null when unset/unknown. */
+export function resolveCoverLetterId(
+  id: string | null | undefined
+): CoverLetterTemplateType | null {
+  if (!id) return null;
+  const aliased = LEGACY_COVER_LETTER_ALIASES[id] ?? id;
+  return VALID_COVER_LETTER_TEMPLATE_IDS.has(aliased as CoverLetterTemplateType)
+    ? (aliased as CoverLetterTemplateType)
+    : null;
+}
+
+export function templateCategory(id: string | null | undefined) {
+  const resolved = resolveTemplateId(id);
+  return AVAILABLE_TEMPLATES.find((t) => t.id === resolved)!.category;
+}
+
+/** The cover letter that renders: the explicit pick, else the resume
+ * template's category default (tech-sidebar keeps its own sidebar letter). */
+export function resolveCoverLetterTemplate({
+  template,
+  coverLetterTemplate,
+}: Pick<
+  SanitizedCustomization,
+  "template" | "coverLetterTemplate"
+>): CoverLetterTemplateType {
+  const explicit = resolveCoverLetterId(coverLetterTemplate);
+  if (explicit) return explicit;
+  const resumeId = resolveTemplateId(template);
+  return resumeId === "tech-sidebar"
+    ? "tech-sidebar"
+    : CATEGORY_COVER_LETTER[templateCategory(resumeId)];
+}
+
+export const AVAILABLE_FONTS = ALL_FONT_NAMES;
+
 // Legacy names stay valid so old rows still load (mapped at render time).
 export const VALID_FONT_FAMILIES = new Set([
   ...AVAILABLE_FONTS,
@@ -371,21 +514,36 @@ function validateColors(colors: ThemeColors) {
   }
 }
 
-export function validateCustomization({
-  template,
-  fontSize,
-  pageFormat,
-  fontFamily,
-  colors,
-  marginSize,
-  lineHeight,
-  background,
-  dateFormat,
-  themeJson,
-  fitToPage,
-  coverLetterTemplate,
-}: SanitizedCustomization) {
-  if (template && !VALID_TEMPLATE_IDS.has(template as TemplateType)) {
+/**
+ * Throws on an invalid value. Retired template / cover-letter ids are
+ * rewritten in place to their replacement rather than rejected, so rows saved
+ * before a merge keep saving.
+ */
+export function validateCustomization(c: SanitizedCustomization) {
+  if (c.template && LEGACY_TEMPLATE_ALIASES[c.template]) {
+    c.template = LEGACY_TEMPLATE_ALIASES[c.template];
+  }
+  if (c.coverLetterTemplate) {
+    c.coverLetterTemplate =
+      LEGACY_COVER_LETTER_ALIASES[c.coverLetterTemplate] ??
+      c.coverLetterTemplate;
+  }
+  const {
+    template,
+    fontSize,
+    pageFormat,
+    fontFamily,
+    colors,
+    marginSize,
+    lineHeight,
+    background,
+    dateFormat,
+    themeJson,
+    fitToPage,
+    coverLetterTemplate,
+  } = c;
+
+  if (template && !VALID_TEMPLATE_IDS.has(template)) {
     throw new Error("Invalid template selected.");
   }
 
@@ -551,7 +709,13 @@ export type HeadingStyle =
   | "plain"
   | "accent-rule"
   | "rule-above"
-  | "boxed";
+  | "boxed"
+  // Awesome-CV style: first 3 characters in the accent colour, then a thin
+  // full-width rule on the same row.
+  | "accent-lead"
+  // Swiss style: label in a left 22% gutter, content beside it. Template-level
+  // only (single column); never a valid per-section override.
+  | "gutter";
 
 /** Header block layout — how name/headline/contacts are arranged. */
 export type HeaderStyle =
@@ -564,7 +728,9 @@ export type HeaderStyle =
   | "gradient"
   | "boxed"
   | "split"
-  | "overline";
+  | "overline"
+  // Left stack (name/headline/contacts) with the photo top-right; no rule/fill.
+  | "photo-right";
 
 /** How dated entries (experience/education/projects/volunteer) render. */
 export type EntryStyle =
@@ -574,7 +740,12 @@ export type EntryStyle =
   | "marker"
   | "table"
   | "date-column"
-  | "label-column";
+  | "label-column"
+  // Portfolio credits list: `Year │ Title — venue` one row per item.
+  | "credits";
+
+/** How the languages section renders proficiency. */
+export type LanguageStyle = "text" | "dots";
 
 /** Profile photo corner treatment. */
 export type PhotoShape = "circle" | "squircle" | "square";
@@ -654,6 +825,11 @@ function validateThemeConfig(theme: ThemeConfig) {
   }
   if (!VALID_MARGIN_SIZES.includes(theme.spacing.margin)) {
     throw new Error("Invalid theme margin size.");
+  }
+  for (const override of Object.values(theme.perSection ?? {})) {
+    if (override?.headingStyle === "gutter") {
+      throw new Error("Invalid theme heading style: gutter is template-only.");
+    }
   }
 }
 

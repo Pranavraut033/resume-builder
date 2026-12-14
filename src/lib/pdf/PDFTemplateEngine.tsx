@@ -58,6 +58,7 @@ function ContactLine({
   lineHeight,
   centered,
   width,
+  stacked,
 }: {
   header: ResumeJSON["header"];
   color: string;
@@ -67,6 +68,8 @@ function ContactLine({
   centered?: boolean;
   /** Available width in pt; URL labels longer than this are shortened. */
   width: number;
+  /** One item per line, no "•" separators (the "split" header's block). */
+  stacked?: boolean;
 }) {
   const items: { label: string; href?: string }[] = [
     header.email
@@ -98,6 +101,29 @@ function ContactLine({
   ].filter((i): i is { label: string; href?: string } => i !== null);
 
   const textStyle = { fontSize, lineHeight, color, maxWidth: "100%" } as const;
+  if (stacked) {
+    // Plain text wraps at spaces; only links/emails (unbreakable) are
+    // shortened when wider than the block.
+    return (
+      <View style={{ alignSelf: "stretch", flexDirection: "column" }}>
+        {items.map((item, i) =>
+          item.href ? (
+            <Link
+              key={i}
+              src={item.href}
+              style={{ ...textStyle, textDecoration: "none" }}
+            >
+              {fitLabel(item.label, width, fontSize)}
+            </Link>
+          ) : (
+            <Text key={i} style={textStyle}>
+              {item.label}
+            </Text>
+          )
+        )}
+      </View>
+    );
+  }
   return (
     <View
       style={{
@@ -130,6 +156,86 @@ function ContactLine({
           )}
         </React.Fragment>
       ))}
+    </View>
+  );
+}
+
+/**
+ * `header: "photo-right"` details: right-aligned meta-size labels in a fixed
+ * 56pt column, body-size values, a row only when the field has a value.
+ * Mirror: `detailsTableNode` in TemplateEngine.tsx.
+ */
+function DetailsTable({
+  header,
+  s,
+  width,
+}: {
+  header: ResumeJSON["header"];
+  s: ResolvedPDFStyles;
+  /** Available width for a value, in pt; long URL labels are shortened. */
+  width: number;
+}) {
+  const url = (v: string) => ({
+    label: stripProtocol(v),
+    href: withProtocol(v),
+  });
+  const rows: [string, { label: string; href?: string } | null][] = [
+    [
+      "Email",
+      header.email
+        ? { label: header.email, href: `mailto:${header.email}` }
+        : null,
+    ],
+    ["Phone", header.phone ? { label: header.phone } : null],
+    ["Location", header.location ? { label: header.location } : null],
+    ["Website", header.website ? url(header.website) : null],
+    ["LinkedIn", header.linkedin ? url(header.linkedin) : null],
+    ["GitHub", header.github ? url(header.github) : null],
+    ["Nationality", header.nationality ? { label: header.nationality } : null],
+    ["Born", header.dateOfBirth ? { label: header.dateOfBirth } : null],
+    [
+      "Work auth.",
+      header.workAuthorization ? { label: header.workAuthorization } : null,
+    ],
+  ];
+  const valueStyle = {
+    fontSize: s.fontSize,
+    lineHeight: s.lineHeight,
+    color: s.textColor,
+  } as const;
+  return (
+    <View style={{ marginTop: s.sp(3), alignSelf: "stretch" }}>
+      {rows.map(([label, value]) =>
+        value ? (
+          <View
+            key={label}
+            style={{ flexDirection: "row", columnGap: s.sp(6) }}
+          >
+            <Text
+              style={{
+                width: s.sp(56),
+                flexShrink: 0,
+                textAlign: "right",
+                fontSize: s.smallFontSize,
+                lineHeight: s.lineHeight,
+                color: s.secondaryColor,
+              }}
+            >
+              {label}
+            </Text>
+            {value.href ? (
+              <Link
+                src={value.href}
+                style={{ ...valueStyle, flex: 1, textDecoration: "none" }}
+              >
+                {fitLabel(value.label, width, s.fontSize)}
+              </Link>
+            ) : (
+              <Text style={{ ...valueStyle, flex: 1 }}>{value.label}</Text>
+            )}
+          </View>
+        ) : null
+      )}
     </View>
   );
 }
@@ -183,11 +289,17 @@ const SectionHeading = memo(function SectionHeading({
   const isSerif = headingStyle === "serif";
   const isPlain = headingStyle === "plain";
   const isAccentRule = headingStyle === "accent-rule";
-  const isRuleAbove = headingStyle === "rule-above";
+  // "gutter" lays out as a gutter only in a single-column main column (see
+  // `renderSection`); everywhere else it falls back to "rule-above".
+  const isRuleAbove =
+    headingStyle === "rule-above" || headingStyle === "gutter";
   const isBoxed = headingStyle === "boxed";
+  const isAccentLead = headingStyle === "accent-lead";
   // ponytail: @react-pdf has no reliable fontVariant: small-caps support, so
   // approximate it with an uppercase title at a slightly reduced size.
   const displayTitle = smallCaps ? title.toUpperCase() : title;
+  const capsFontSize = smallCaps ? headingFontSize - 1 : headingFontSize;
+  const capsSpacing = smallCaps ? 1 : 0;
 
   // Spec: `uppercase` and `serif` draw no rule (DOM wins).
   if (isUppercase) {
@@ -224,13 +336,14 @@ const SectionHeading = memo(function SectionHeading({
         <Text
           style={{
             fontFamily,
-            fontSize: headingFontSize,
+            fontSize: capsFontSize,
             fontWeight: 600,
+            letterSpacing: capsSpacing,
             textAlign,
             color: primaryColor,
           }}
         >
-          {title}
+          {displayTitle}
         </Text>
       </View>
     );
@@ -270,13 +383,14 @@ const SectionHeading = memo(function SectionHeading({
         <Text
           style={{
             fontFamily,
-            fontSize: headingFontSize,
+            fontSize: capsFontSize,
             fontWeight: 600,
+            letterSpacing: capsSpacing,
             textAlign,
             color: primaryColor,
           }}
         >
-          {title}
+          {displayTitle}
         </Text>
       </View>
     );
@@ -288,13 +402,14 @@ const SectionHeading = memo(function SectionHeading({
         <Text
           style={{
             fontFamily,
-            fontSize: headingFontSize,
+            fontSize: capsFontSize,
             fontWeight: 600,
+            letterSpacing: capsSpacing,
             textAlign,
             color: primaryColor,
           }}
         >
-          {title}
+          {displayTitle}
         </Text>
       </View>
     );
@@ -324,6 +439,47 @@ const SectionHeading = memo(function SectionHeading({
         >
           {title.toUpperCase()}
         </Text>
+      </View>
+    );
+  }
+
+  // First 3 characters in the accent colour, the rest in the text colour (the
+  // heading colour often equals the accent), then a thin full-width rule on
+  // the same row (DOM: flex-1, centred). A solid sidebar keeps its light
+  // heading colour for the remainder.
+  if (isAccentLead) {
+    const leadRestColor =
+      isSidebar && isSolidSidebar ? primaryColor : s.textColor;
+    return (
+      <View
+        style={{
+          marginTop: 0,
+          marginBottom: s.sp(4.5),
+          flexDirection: "row",
+          alignItems: "center",
+        }}
+      >
+        <Text
+          style={{
+            fontFamily,
+            fontSize: capsFontSize,
+            fontWeight: 600,
+            letterSpacing: capsSpacing,
+            textAlign,
+            color: leadRestColor,
+          }}
+        >
+          <Text style={{ color: accentColor }}>{displayTitle.slice(0, 3)}</Text>
+          {displayTitle.slice(3)}
+        </Text>
+        <View
+          style={{
+            flex: 1,
+            marginLeft: s.sp(6),
+            borderTopWidth: 0.75,
+            borderTopColor: sidebarBorderColor ?? borderTint(s.textColor, "33"),
+          }}
+        />
       </View>
     );
   }
@@ -371,17 +527,27 @@ const SectionHeading = memo(function SectionHeading({
       <Text
         style={{
           fontFamily,
-          fontSize: headingFontSize,
+          fontSize: capsFontSize,
           fontWeight: 600,
+          letterSpacing: capsSpacing,
           textAlign,
           color: primaryColor,
         }}
       >
-        {title}
+        {displayTitle}
       </Text>
     </View>
   );
 });
+
+/** Flattens nested Fragments (builders return `<>{entries()}</>`) into the
+ * section's top-level items — same as `SectionGroup`'s flatten. */
+const flattenNodes = (node: React.ReactNode): React.ReactNode[] =>
+  React.Children.toArray(node).flatMap((child) =>
+    React.isValidElement(child) && child.type === React.Fragment
+      ? flattenNodes((child.props as { children?: React.ReactNode }).children)
+      : [child]
+  );
 
 interface PDFTemplateEngineProps extends PDFTemplateProps {
   config: TemplateConfig;
@@ -433,7 +599,8 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
   const contactNode = (
     color: string,
     centered?: boolean,
-    width = contentWidthPt
+    width = contentWidthPt,
+    stacked?: boolean
   ) => (
     <ContactLine
       header={resume.header}
@@ -442,6 +609,7 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
       lineHeight={s.lineHeight}
       centered={centered}
       width={width}
+      stacked={stacked}
     />
   );
   const photoSizePt = s.sp(60);
@@ -463,6 +631,20 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
         width: photoSizePt,
         height: photoSizePt,
         borderRadius: photoRadius(photoShape, photoSizePt),
+        ...photoFrameBorder,
+      }}
+    />
+  ) : null;
+
+  // photo-right: 4:5 portrait (72x90pt); radius follows the short side.
+  const photoPortraitImage = resume.header.photoDataUrl ? (
+    // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's Image (not next/image's), no alt prop
+    <Image
+      src={resume.header.photoDataUrl}
+      style={{
+        width: s.sp(72),
+        height: s.sp(90),
+        borderRadius: photoRadius(photoShape, s.sp(72)),
         ...photoFrameBorder,
       }}
     />
@@ -642,14 +824,13 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
     ) : null;
 
   const headerNode = headerHidden ? null : isFilled ? (
-    // DOM's equivalent fill (`px-6 pt-6 rounded-md` on the filled header,
-    // see TemplateEngine.tsx) is asymmetric: top/side padding is double the
-    // bottom padding (`pb-3` vs `pt-6`/implicit `px-6`). PDF previously used
-    // a uniform `padding: marginPt * 0.6`, reading as extra bottom padding.
+    // Padding derives from the page margin — top/sides `marginPt * 0.6`,
+    // bottom `* 0.3`. DOM uses the same formula via the `page-fill-*` /
+    // `page-fill-end-*` spacing tokens (global.css, TemplateEngine.tsx).
     <View
       style={{
         position: "relative",
-        marginBottom: s.sp(18),
+        marginBottom: s.sp(12),
         borderRadius: 4,
         overflow: "hidden",
         paddingTop: marginPt * 0.6,
@@ -669,7 +850,7 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
   ) : headerStyle === "left-accent" ? (
     <View
       style={{
-        marginBottom: s.sp(18),
+        marginBottom: s.sp(12),
         paddingLeft: s.sp(10),
         borderLeftWidth: s.sp(4),
         borderLeftColor: s.accentColor,
@@ -682,52 +863,58 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
       {photoImage}
     </View>
   ) : headerStyle === "centered" ? (
-    // academic-serif — DOM's `border-b-2` rule (TemplateEngine.tsx:348-364)
-    // isn't excluded for "centered", so it gets the same bottom rule as the
-    // default/underline fallback below; PDF was missing it.
+    // academic-serif — bottom rule like the underline fallback, matching
+    // DOM's `isBottomRuled`. A photo sits beside the centered stack (not
+    // above it), mirroring TemplateEngine.tsx.
     <View
       style={{
-        marginBottom: s.sp(9),
-        paddingBottom: s.sp(9),
+        marginBottom: s.sp(6),
+        paddingBottom: s.sp(6),
         borderBottomWidth: 2,
         borderBottomColor: s.primaryColor,
+        flexDirection: "row",
         alignItems: "center",
+        gap: s.sp(10),
       }}
     >
-      {photoImage ? (
-        <View style={{ marginBottom: s.sp(6) }}>{photoImage}</View>
-      ) : null}
-      <Text
-        style={{
-          fontSize: nameFontSize,
-          lineHeight: 1.25,
-          fontWeight: nameFontWeight,
-          color: primaryColor,
-          marginBottom: s.sp(3),
-          textAlign: "center",
-        }}
-      >
-        {resume.header.name}
-      </Text>
-      {resume.header.headline ? (
+      <View style={{ flex: 1, alignItems: "center" }}>
         <Text
           style={{
-            lineHeight: s.lineHeight,
-            fontSize,
-            color: accentColor,
+            fontSize: nameFontSize,
+            lineHeight: 1.25,
+            fontWeight: nameFontWeight,
+            color: primaryColor,
             marginBottom: s.sp(3),
             textAlign: "center",
           }}
         >
-          {resume.header.headline}
+          {resume.header.name}
         </Text>
-      ) : null}
-      {contactNode(secondaryColor, true)}
+        {resume.header.headline ? (
+          <Text
+            style={{
+              lineHeight: s.lineHeight,
+              fontSize,
+              color: accentColor,
+              marginBottom: s.sp(3),
+              textAlign: "center",
+            }}
+          >
+            {resume.header.headline}
+          </Text>
+        ) : null}
+        {contactNode(
+          secondaryColor,
+          true,
+          photoImage ? contentWidthPt - photoSizePt - s.sp(10) : contentWidthPt
+        )}
+      </View>
+      {photoImage}
     </View>
   ) : headerStyle === "minimal" ? (
     <View
       style={{
-        marginBottom: s.sp(18),
+        marginBottom: s.sp(12),
         flexDirection: "row",
         alignItems: "center",
         gap: s.sp(10),
@@ -736,10 +923,64 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
       {minimalContent}
       {photoImage}
     </View>
+  ) : headerStyle === "photo-right" ? (
+    // German Lebenslauf: name + headline over a labelled details table, a
+    // 4:5 portrait photo top-right, thin rule underneath (6pt padding + 6pt
+    // margin like the other ruled headers). Without a photo the table takes
+    // the full width. Mirrors DOM's `isPhotoRight` (TemplateEngine.tsx).
+    <View
+      style={{
+        marginBottom: s.sp(6),
+        paddingBottom: s.sp(6),
+        borderBottomWidth: 0.75,
+        borderBottomColor: borderTint(secondaryColor, "40"),
+        flexDirection: "row",
+        alignItems: "flex-start",
+        justifyContent: "space-between",
+        gap: s.sp(10),
+      }}
+    >
+      <View style={{ flex: 1 }}>
+        <Text
+          style={{
+            fontSize: nameFontSize,
+            lineHeight: 1.25,
+            fontWeight: nameFontWeight,
+            color: primaryColor,
+            marginBottom: s.sp(3),
+          }}
+        >
+          {resume.header.name}
+        </Text>
+        {resume.header.headline ? (
+          <Text
+            style={{
+              lineHeight: s.lineHeight,
+              fontSize,
+              color: accentColor,
+              marginBottom: s.sp(3),
+            }}
+          >
+            {resume.header.headline}
+          </Text>
+        ) : null}
+        <DetailsTable
+          header={resume.header}
+          s={s}
+          width={
+            contentWidthPt -
+            s.sp(56) -
+            s.sp(6) -
+            (photoPortraitImage ? s.sp(72) + s.sp(10) : 0)
+          }
+        />
+      </View>
+      {photoPortraitImage}
+    </View>
   ) : headerStyle === "plain" ? (
     <View
       style={{
-        marginBottom: s.sp(18),
+        marginBottom: s.sp(12),
         flexDirection: "row",
         alignItems: "center",
         gap: s.sp(10),
@@ -754,7 +995,7 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
     // by a bottom rule.
     <View
       style={{
-        marginBottom: s.sp(18),
+        marginBottom: s.sp(12),
         borderWidth: 1,
         borderColor: borderTint(secondaryColor, "40"),
         borderRadius: 3,
@@ -798,18 +1039,18 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
       </View>
     </View>
   ) : headerStyle === "split" ? (
-    // two-tone: left ~60% solid primaryColor (name/headline in
-    // backgroundColor), right ~40% tinted accentColor for the contact stack
+    // two-tone: left ~55% solid primaryColor (name/headline in
+    // backgroundColor), right ~45% tinted accentColor for the contact stack
     // + photo. DOM's wrapper additionally carries a `pb-3` *outside* both
     // filled blocks (the shared `mb-5 pb-3` base class, see
     // TemplateEngine.tsx's `headerWrapperClassName`) — PDF had no equivalent,
     // so the two filled blocks visually ran right up against
-    // `marginBottom`. Spec: header → first section is exactly sp(18), so the
+    // `marginBottom`. Spec: header → first section is exactly sp(12), so the
     // outer bottom gap is folded into `marginBottom`. `overflow: hidden` +
     // radius 4 clips the inner colored blocks to the rounded corners.
     <View
       style={{
-        marginBottom: s.sp(18),
+        marginBottom: s.sp(12),
         flexDirection: "row",
         borderRadius: 4,
         overflow: "hidden",
@@ -817,38 +1058,43 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
     >
       <View
         style={{
-          width: "60%",
+          width: "55%",
           backgroundColor: s.primaryColor,
           padding: marginPt * 0.5,
-          justifyContent: "center",
+          flexDirection: "row",
+          alignItems: "center",
+          gap: s.sp(8),
         }}
       >
-        <Text
-          style={{
-            fontSize: nameFontSize,
-            lineHeight: 1.25,
-            fontWeight: nameFontWeight,
-            color: backgroundColor,
-            marginBottom: s.sp(3),
-          }}
-        >
-          {resume.header.name}
-        </Text>
-        {resume.header.headline ? (
+        {photoImage}
+        <View style={{ flex: 1, justifyContent: "center" }}>
           <Text
             style={{
-              lineHeight: s.lineHeight,
-              fontSize,
+              fontSize: nameFontSize,
+              lineHeight: 1.25,
+              fontWeight: nameFontWeight,
               color: backgroundColor,
+              marginBottom: s.sp(3),
             }}
           >
-            {resume.header.headline}
+            {resume.header.name}
           </Text>
-        ) : null}
+          {resume.header.headline ? (
+            <Text
+              style={{
+                lineHeight: s.lineHeight,
+                fontSize,
+                color: backgroundColor,
+              }}
+            >
+              {resume.header.headline}
+            </Text>
+          ) : null}
+        </View>
       </View>
       <View
         style={{
-          width: "40%",
+          width: "45%",
           backgroundColor: withAlpha(accentColor, "1a"),
           padding: marginPt * 0.5,
           flexDirection: "row",
@@ -860,22 +1106,19 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
           {contactNode(
             secondaryColor,
             false,
-            contentWidthPt * 0.4 -
-              marginPt -
-              (photoImage ? photoSizePt + s.sp(8) : 0)
+            contentWidthPt * 0.45 - marginPt,
+            true
           )}
         </View>
-        {photoImage}
       </View>
     </View>
   ) : headerStyle === "overline" ? (
     // european-modern: small letterspaced headline above a light-weight
     // name — mirrors DOM's `isOverline` flip of `{headlineNode}{nameNode}`
-    // (TemplateEngine.tsx).
+    // (TemplateEngine.tsx). No bottom rule in either engine.
     <View
       style={{
-        marginBottom: s.sp(9),
-        paddingBottom: s.sp(9),
+        marginBottom: s.sp(12),
         flexDirection: "row",
         alignItems: "center",
         gap: s.sp(10),
@@ -913,13 +1156,12 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
     </View>
   ) : (
     // Default/"underline" fallback (business-professional) — DOM's
-    // `headerWrapperClassName` (TemplateEngine.tsx:348-363) adds `border-b-2`
-    // to every header variant except filled/left-accent/plain/boxed/split,
-    // so this fallback needs the same bottom rule the PDF was missing.
+    // `isBottomRuled` (TemplateEngine.tsx) draws `border-b-2` for this and
+    // "centered" only; the 12pt gap splits 6pt padding + 6pt margin.
     <View
       style={{
-        marginBottom: s.sp(9),
-        paddingBottom: s.sp(9),
+        marginBottom: s.sp(6),
+        paddingBottom: s.sp(6),
         borderBottomWidth: 2,
         borderBottomColor: s.primaryColor,
         flexDirection: "row",
@@ -938,7 +1180,7 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
   // `styles` bag handed to both `SectionHeading` and the section builders
   // covers every color they draw from theme, plus `textColor` (below) for
   // section body text — most section `Text`s set `color` explicitly (e.g.
-  // `PdfTableRow`'s label in `pdf/sections.tsx`), so inheriting `color` from
+  // `PdfTableUnit`'s label in `pdf/sections.tsx`), so inheriting `color` from
   // the sidebar container alone isn't enough; `s.textColor` is the actual
   // remaining leak the old comment here (which referenced "Cluster 2" and a
   // nonexistent hardcoded-gray-literal issue) missed.
@@ -962,7 +1204,7 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
 
   // ── Helper: Render section with heading ──────────────────────────────────
   const renderSection = (
-    instance: { id: string; type: string; title: string },
+    instance: { id: string; type: string; title: string; column?: 0 | 1 },
     isSidebar = false,
     showDivider = false,
     first = false
@@ -980,6 +1222,48 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
     });
 
     if (!content) return null;
+
+    // Gutter layout (single column, main column only): label in a left 22%
+    // column beside the section's first item in the other 78%, under a
+    // hairline spanning the full width — one `wrap={false}` unit, like the
+    // DOM's single paginator block. Later items are indented by the gutter
+    // and carry no label.
+    if (config.columns === 1 && config.heading === "gutter" && !isSidebar) {
+      const [firstItem, ...restItems] = flattenNodes(content);
+      return (
+        <View key={instance.id} style={{ marginTop: first ? 0 : s.sectionGap }}>
+          <View
+            wrap={false}
+            style={{
+              borderTopWidth: 0.5,
+              borderTopColor: borderTint(s.textColor, "55"),
+              paddingTop: s.sp(6),
+              flexDirection: "row",
+            }}
+          >
+            <View style={{ width: "22%", paddingRight: s.sp(6) }}>
+              <Text
+                style={{
+                  fontFamily: s.fontFamily,
+                  fontSize: s.smallFontSize,
+                  fontWeight: 700,
+                  letterSpacing: 0.5,
+                  color: s.primaryColor,
+                }}
+              >
+                {instance.title.toUpperCase()}
+              </Text>
+            </View>
+            <View style={{ width: "78%" }}>{firstItem}</View>
+          </View>
+          {restItems.map((item, i) => (
+            <View key={i} style={{ paddingLeft: "22%" }}>
+              {item}
+            </View>
+          ))}
+        </View>
+      );
+    }
 
     const headingStyleForColumn =
       isSidebar && config.columns === 2
@@ -1096,7 +1380,7 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
   // uniform `marginPt * 0.7` for both, putting sidebar text ~11pt closer to
   // the page edge than the preview shows.
   const outerPadX = marginPt;
-  const gutterX = marginPt * 0.6;
+  const gutterX = marginPt * 0.35;
   // Vertical page margin (marginPt top/bottom on EVERY page) lives on the
   // `<Page>` itself, so the columns carry only horizontal padding.
 

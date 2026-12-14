@@ -105,25 +105,37 @@
   --font-agent-body: "Inter", sans-serif;
   --font-agent-label: "Inter", sans-serif;
   /* Document (resume/cover letter) type scale — px = pt / 0.75, mirrors the
-     PDF engine's pt sizes (body 9/10/11, meta body-1, heading 12/13.5/15,
-     name 20/24/28). Utilities: text-doc-body-md etc. */
+     PDF engine's pt sizes (body 9/10/11, meta body-1, heading 11/12/13,
+     name 18/22/26). Utilities: text-doc-body-md etc. */
   --text-doc-body-sm: 12px;
   --text-doc-body-md: 13.333px;
   --text-doc-body-lg: 14.667px;
   --text-doc-meta-sm: 10.667px;
   --text-doc-meta-md: 12px;
   --text-doc-meta-lg: 13.333px;
-  --text-doc-heading-sm: 16px;
-  --text-doc-heading-md: 18px;
-  --text-doc-heading-lg: 20px;
-  --text-doc-name-sm: 26.667px;
-  --text-doc-name-md: 32px;
-  --text-doc-name-lg: 37.333px;
+  --text-doc-heading-sm: 14.667px;
+  --text-doc-heading-md: 16px;
+  --text-doc-heading-lg: 17.333px;
+  --text-doc-name-sm: 24px;
+  --text-doc-name-md: 29.333px;
+  --text-doc-name-lg: 34.667px;
   /* Document page margins (24/36/48 pt) — fixed px so the Size preset's
      --spacing override (.doc-size-*) never scales them. Utility: p-page-*. */
   --spacing-page-narrow: 32px;
   --spacing-page-normal: 48px;
   --spacing-page-wide: 64px;
+  /* Filled (band/gradient) and split header padding, derived from the page
+     margin like the PDF engine: fill = margin × 0.6 (top/sides), fill-end =
+     margin × 0.3 (bottom), split = margin × 0.5. */
+  --spacing-page-fill-narrow: 19.2px;
+  --spacing-page-fill-normal: 28.8px;
+  --spacing-page-fill-wide: 38.4px;
+  --spacing-page-fill-end-narrow: 9.6px;
+  --spacing-page-fill-end-normal: 14.4px;
+  --spacing-page-fill-end-wide: 19.2px;
+  --spacing-page-split-narrow: 16px;
+  --spacing-page-split-normal: 24px;
+  --spacing-page-split-wide: 32px;
   /* Radius */
   --radius-agent: 0.5rem;
   --radius-agent-sm: 0.25rem;

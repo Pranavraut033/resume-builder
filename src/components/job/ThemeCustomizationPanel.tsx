@@ -26,11 +26,9 @@ import {
 } from "@/lib/documentSize";
 import { legacyToTheme } from "@/lib/theme/legacyToTheme";
 import {
-  TemplateType,
   AVAILABLE_COVER_LETTER_TEMPLATES,
   AVAILABLE_TEMPLATES,
   COLOR_PRESETS,
-  CoverLetterTemplateType,
   DEFAULT_CUSTOMIZATION,
   FontSize,
   HeadingStyle,
@@ -40,7 +38,8 @@ import {
   PerSectionOverride,
   Template,
   ThemeColors,
-  VALID_COVER_LETTER_TEMPLATE_IDS,
+  resolveCoverLetterTemplate,
+  resolveTemplateId,
   VALID_FONT_SIZES,
   VALID_MARGIN_SIZES,
   VALID_LETTER_SPACINGS,
@@ -61,6 +60,7 @@ const HEADING_STYLE_OPTIONS: { value: HeadingStyle; label: string }[] = [
   { value: "uppercase", label: "Uppercase" },
   { value: "bar", label: "Side bar" },
   { value: "serif", label: "Serif italic" },
+  { value: "accent-lead", label: "Accent lead" },
 ];
 const DEFAULT_HEADING_LABEL = "Default";
 
@@ -162,8 +162,8 @@ const ThemeCustomizationPanel: React.FC = () => {
   // (gradient header, split colour-block header) need an independent
   // accent-color picker — everywhere else accentColor is just a derived
   // shade of the primary color, so a second picker would be noise.
-  const rawTemplateConfig =
-    TEMPLATE_CONFIG[customization.template as TemplateType];
+  const templateId = resolveTemplateId(customization.template);
+  const rawTemplateConfig = TEMPLATE_CONFIG[templateId];
   const resolvedTemplateConfig = rawTemplateConfig
     ? resolveTemplateConfig(rawTemplateConfig)
     : null;
@@ -185,7 +185,7 @@ const ThemeCustomizationPanel: React.FC = () => {
   // the cover-letter template is cover-letter-only, so each tab resets just
   // its own.
   const currentTemplateMeta = AVAILABLE_TEMPLATES.find(
-    (t) => t.id === customization.template
+    (t) => t.id === templateId
   );
   const templateDefaultColors = currentTemplateMeta?.colors?.join(",");
   const templateDefaultBackground = currentTemplateMeta?.background ?? "none";
@@ -266,17 +266,21 @@ const ThemeCustomizationPanel: React.FC = () => {
   const primaryMatchesPreset = COLOR_PRESETS.some(
     (p) => p.colors[0].toLowerCase() === colorsTuple[0]?.toLowerCase()
   );
-  const coverLetterFallsBack =
-    customization.coverLetterTemplate == null &&
-    !VALID_COVER_LETTER_TEMPLATE_IDS.has(
-      customization.template as CoverLetterTemplateType
-    );
+  // What "Match resume" resolves to, so the option names the letterhead.
+  const matchResumeCoverLetter = AVAILABLE_COVER_LETTER_TEMPLATES.find(
+    (t) =>
+      t.id ===
+      resolveCoverLetterTemplate({
+        template: templateId,
+        coverLetterTemplate: null,
+      })
+  )!.name;
 
   return (
     <div className="relative flex flex-col gap-4 p-4">
       {/* Template selection */}
       <TemplateSelector
-        selectedTemplate={customization.template as TemplateType}
+        selectedTemplate={templateId}
         onSelectTemplate={(template: Template) =>
           updateCustomization({
             template: template.id,
@@ -290,23 +294,25 @@ const ThemeCustomizationPanel: React.FC = () => {
         }
       />
       {/* Cover-letter template — independent of the resume template above.
-          Only shown while customizing the cover letter; null (unset) falls
-          back to the resume template (see CoverLetterRenderer.tsx). */}
+          Only shown while customizing the cover letter; null (unset) picks
+          the resume template's category default (resolveCoverLetterTemplate). */}
       {!isResume && (
         <Card padding="sm">
           <h3 className="text-agent-on-surface mb-1 text-sm font-semibold">
             Cover Letter Template
           </h3>
           <p className="text-agent-on-surface-variant mb-3 text-xs">
-            Pick a template for the cover letter, or follow the resume template.
+            Pick a letterhead, or match the resume template&rsquo;s style.
           </p>
           <div className="flex flex-col gap-1.5">
             {[
-              { id: null, name: "Same as resume" },
+              { id: null, name: `Match resume (${matchResumeCoverLetter})` },
               ...AVAILABLE_COVER_LETTER_TEMPLATES,
             ].map((t) => {
               const isSelected =
-                (customization.coverLetterTemplate ?? null) === t.id;
+                (customization.coverLetterTemplate == null
+                  ? null
+                  : resolveCoverLetterTemplate(customization)) === t.id;
 
               return (
                 <button
@@ -327,11 +333,6 @@ const ThemeCustomizationPanel: React.FC = () => {
               );
             })}
           </div>
-          {coverLetterFallsBack && (
-            <p className="text-agent-on-surface-variant mt-2 text-xs">
-              Uses Modern Minimal
-            </p>
-          )}
         </Card>
       )}
 

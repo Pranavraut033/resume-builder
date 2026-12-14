@@ -6,8 +6,15 @@ import { LanguageField } from "@/components/job-v2/resume/LanguageField";
 import cn from "@/lib/cn";
 import { formatDateRange } from "@/lib/date";
 import { isHtml, htmlToPlainText } from "@/lib/htmlUtils";
+import { parseLanguageLevel } from "@/lib/languageLevel";
 
 import { bulletGlyph } from "./bulletGlyph";
+import { creditsTwoUp } from "./credits";
+import {
+  skillBlockSlices,
+  skillColumnsPerRow,
+  skillGridStacked,
+} from "./skillLayout";
 import {
   Block,
   DomSectionBuilder,
@@ -18,104 +25,190 @@ import {
 } from "./types";
 
 import type { HeadingStyle } from "@/types/customization";
-import type { Skill } from "@/types/resume";
+import type { ResumeJSON, Skill } from "@/types/resume";
 import type { ReactNode } from "react";
 
+/** Year shown in a credits row's left column: the end year, else the start year. */
+function creditsYear(
+  startDate: string | null | undefined,
+  endDate: string | null | undefined
+): string {
+  const match = /^(\d{4})/.exec(endDate || startDate || "");
+  return match ? match[1] : "";
+}
+
 /**
- * One label/value row for `entryStyle: "table"` (bjet-professional). A CSS
- * grid `<div>`, not a real `<table>`/`<tr>` — each entry block sits inside
- * EditableItem's wrapper `<div>` (TemplateEngine.tsx), so real table rows at
- * that nesting level would be invalid HTML and break contenteditable. Grid
- * also has a direct react-pdf equivalent (flexDirection: "row"), which a
- * real table does not.
+ * One `entryStyle: "credits"` row: `Year │ **Title** — venue  trailing`. The
+ * year sits in a fixed 48px (36pt) meta-size column in the secondary colour;
+ * venue and trailing text (description, edit-only date picker) follow the bold
+ * title in the secondary colour. Mirror: `PdfCreditsRow` in pdf/sections.tsx.
  */
-function TableRow({
-  label,
-  children,
-  accentColor,
-  borderColor,
-  last = false,
-  variant = "boxed",
+function creditsRow({
+  theme,
+  year,
+  title,
+  venue,
+  trailing,
+  hasTrailing,
 }: {
-  label: string;
-  children: ReactNode;
-  accentColor: string;
-  borderColor: string;
-  last?: boolean;
-  /** "boxed" (default) is the original bjet-professional look: bordered
-   * rows, accent-tinted label cell. "label" (europass-classic) drops the
-   * per-row border and label tint and right-aligns the label — each row's
-   * `border-r` on the label column stands in for one continuous divider
-   * for the whole entry, since rows stack with no gap between them. */
-  variant?: "boxed" | "label";
+  theme: ResolvedTheme;
+  year: string;
+  title: ReactNode;
+  venue?: ReactNode;
+  trailing?: ReactNode;
+  hasTrailing?: boolean;
 }) {
-  // No label (e.g. an uncategorized skills group) — skip the label column
-  // entirely instead of reserving its width for a blank cell.
-  if (!label) {
-    return (
-      <div
-        className={variant === "boxed" && !last ? "border-b" : ""}
-        style={variant === "boxed" ? { borderColor } : undefined}
-      >
-        <div className="p-2">{children}</div>
-      </div>
-    );
-  }
-  if (variant === "label") {
-    return (
-      <div className="grid grid-cols-[110px_1fr]">
-        <div
-          className="border-r p-2 text-right font-semibold"
-          style={{ borderColor }}
-        >
-          {label}
-        </div>
-        <div className="p-2">{children}</div>
-      </div>
-    );
-  }
   return (
-    <div
-      className={`grid grid-cols-[110px_1fr] ${last ? "" : "border-b"}`}
-      style={{ borderColor }}
-    >
-      <div
-        className="border-r p-2 font-semibold"
-        style={{ backgroundColor: accentColor, borderColor }}
+    <div className="flex gap-2">
+      <span
+        className={cn("w-12 shrink-0", theme.metaSize)}
+        style={{ color: theme.secondaryColor }}
       >
-        {label}
+        {year}
+      </span>
+      <div
+        className={cn("min-w-0 flex-1 border-l pl-2", theme.textSize)}
+        style={{ borderColor: theme.secondaryColor + "40" }}
+      >
+        <span className="font-semibold">{title}</span>
+        {venue && (
+          <span style={{ color: theme.secondaryColor }}>
+            {" — "}
+            {venue}
+          </span>
+        )}
+        {hasTrailing && (
+          <span
+            className={theme.lineHeight}
+            style={{ color: theme.secondaryColor }}
+          >
+            {" "}
+            {trailing}
+          </span>
+        )}
       </div>
-      <div className="p-2">{children}</div>
     </div>
   );
 }
 
-/** Shared table-entry wrapper: a bordered box containing `TableRow`s.
- * `variant="label"` (europass-classic) drops the outer box border — the
- * single vertical divider comes from `TableRow`'s own `border-r` instead.
- * `metaSize` (the secondary-text size class) is set here once and inherited
- * by every `TableRow` cell, instead of being threaded through each row. */
-function TableEntry({
+/**
+ * One page-break unit of an `entryStyle: "table"` (bjet-professional) or
+ * `"label-column"` (europass-classic) entry — `splitEntry`'s `wrap`, so a
+ * long entry breaks between bullets instead of moving whole. `head` is the
+ * first unit (title row, dates), `final` the last (closing border/padding);
+ * vertical cell padding sits on those edges only so units butt together.
+ * Plain `<div>`s, not `<table>` rows — each unit sits inside EditableItem's
+ * wrapper `<div>` (TemplateEngine.tsx), where table rows would be invalid
+ * HTML and break contenteditable. Mirror: `PdfTableUnit` in pdf/sections.tsx.
+ *
+ * - "boxed" (table): a bordered box — one tinted head row
+ *   "Role — Company │ dates", then a label│value body row (`w-20` = 60pt
+ *   label) holding description + bullets.
+ * - "label" (label-column, the Europass layout): dates in a grey label band
+ *   (22%, never narrower than "Jan 2020 – Present" at meta size), title and
+ *   body in the value cell — one row per entry.
+ */
+function TableUnit({
+  variant,
+  theme,
+  head,
+  final,
+  title,
+  dates,
+  label = "Details",
   children,
-  borderColor,
-  metaSize,
-  variant = "boxed",
 }: {
-  children: ReactNode;
-  borderColor: string;
-  metaSize: string;
-  variant?: "boxed" | "label";
+  variant: "boxed" | "label";
+  theme: ResolvedTheme;
+  head: boolean;
+  final: boolean;
+  title: ReactNode;
+  dates: ReactNode;
+  label?: string;
+  /** Body; omit for an entry with no description/bullets. */
+  children?: ReactNode;
 }) {
+  const borderColor = theme.secondaryColor + "40";
+  const padY = cn(head && "pt-1", final && "pb-1");
   if (variant === "label") {
-    return <div className={metaSize}>{children}</div>;
+    return (
+      <div className="flex">
+        <div
+          className={cn(
+            "w-[22%] min-w-[10.5em] shrink-0 px-2 text-right",
+            theme.metaSize,
+            padY
+          )}
+          style={{ backgroundColor: theme.secondaryColor + "14" }}
+        >
+          {head ? dates : null}
+        </div>
+        <div className={cn("min-w-0 flex-1 pl-3", padY)}>
+          {head ? title : null}
+          {children}
+        </div>
+      </div>
+    );
   }
+  const tint = theme.accentColor + "20";
   return (
     <div
-      className={`overflow-hidden border ${metaSize}`}
+      className={cn("border-x", head && "border-t", final && "border-b")}
       style={{ borderColor }}
     >
-      {children}
+      {head && (
+        <div
+          className={cn("flex", children ? "border-b" : "")}
+          style={{ backgroundColor: tint, borderColor }}
+        >
+          <div className="min-w-0 flex-1 p-1">{title}</div>
+          {dates && (
+            <div
+              className={cn("shrink-0 border-l p-1 text-right", theme.metaSize)}
+              style={{ borderColor, color: theme.secondaryColor }}
+            >
+              {dates}
+            </div>
+          )}
+        </div>
+      )}
+      {children && (
+        <div className="flex">
+          <div
+            className={cn(
+              "w-20 shrink-0 border-r px-1 font-semibold",
+              theme.metaSize,
+              padY
+            )}
+            style={{ backgroundColor: tint, borderColor }}
+          >
+            {head ? label : null}
+          </div>
+          <div className={cn("min-w-0 flex-1 px-1", padY)}>{children}</div>
+        </div>
+      )}
     </div>
+  );
+}
+
+/** "Lead — sub" title line of a `TableUnit` head (role bold in accent). */
+function tableTitle(
+  theme: ResolvedTheme,
+  lead: ReactNode,
+  sub?: ReactNode
+): ReactNode {
+  return (
+    <p className={theme.textSize}>
+      <span className="font-semibold" style={{ color: theme.accentColor }}>
+        {lead}
+      </span>
+      {sub ? (
+        <>
+          {" — "}
+          {sub}
+        </>
+      ) : null}
+    </p>
   );
 }
 
@@ -313,10 +406,61 @@ function dateNode({
   );
 }
 
-const experience: DomSectionBuilder = ({ resume, theme, edit, config }) =>
+/** Secondary line of a timeline / marker head: "Company · dates" on one line
+ * (so the head is role + this line, 2 lines not 3). `dateStyle: "badge"`
+ * swaps the " · " for the tinted pill. Mirror: `pdfMetaWithDate`. */
+function metaWithDate({
+  lead,
+  dates,
+  theme,
+  dateStyle,
+}: {
+  lead: ReactNode;
+  dates: ReactNode;
+  theme: ResolvedTheme;
+  dateStyle: ResolvedTemplateConfig["dateStyle"];
+}) {
+  if (dateStyle === "badge" && dates) {
+    return (
+      <div
+        className={`${theme.metaSize} flex flex-wrap items-center gap-x-2`}
+        style={{ color: theme.secondaryColor }}
+      >
+        <span>{lead}</span>
+        {dateNode({ dates, theme, dateStyle, textSize: theme.metaSize })}
+      </div>
+    );
+  }
+  return (
+    <p className={`${theme.metaSize}`} style={{ color: theme.secondaryColor }}>
+      {lead}
+      {dates ? (
+        <>
+          {" · "}
+          {dates}
+        </>
+      ) : null}
+    </p>
+  );
+}
+
+/** Stack the title block over the date only in a 2-column template's
+ * sidebar (column 0); the main column is wide enough for one row. */
+const isStackedHead = (
+  config: ResolvedTemplateConfig,
+  column: 0 | 1 | undefined
+) => config.columns > 1 && column === 0;
+
+const experience: DomSectionBuilder = ({
+  resume,
+  theme,
+  edit,
+  config,
+  instance,
+}) =>
   resume.experience.flatMap((exp, expIndex): Block[] => {
     const entryStyle = config.entryStyle;
-    const isMultiColumn = config.columns > 1;
+    const stackedHead = isStackedHead(config, instance.column);
     const dates = (
       <EditableDateRange
         startDate={exp.startDate}
@@ -341,7 +485,7 @@ const experience: DomSectionBuilder = ({ resume, theme, edit, config }) =>
         focusKey: `experience:${expIndex}`,
       });
 
-    if (entryStyle === "compact") {
+    if (entryStyle === "compact" || entryStyle === "credits") {
       return splitEntry({
         sectionKey: "experience",
         itemIndex: expIndex,
@@ -411,8 +555,16 @@ const experience: DomSectionBuilder = ({ resume, theme, edit, config }) =>
           placeholder="Company"
         />
       );
+      // PDF: marginTop sp(1.5), marginBottom sp(3) only before bullets.
       const description = (exp.description || edit.editable) && (
-        <div className={`${theme.textSize} ${theme.lineHeight} mt-1 mb-2`}>
+        <div
+          className={cn(
+            theme.textSize,
+            theme.lineHeight,
+            "mt-0.5",
+            exp.achievements.length > 0 && "mb-1"
+          )}
+        >
           <EditableText
             value={exp.description}
             onCommit={(v) =>
@@ -432,28 +584,10 @@ const experience: DomSectionBuilder = ({ resume, theme, edit, config }) =>
       // Every unit repeats the container; the dot / date live on the head
       // only, the entry's bottom padding on the final unit only, so a rail
       // or date-column rule stays continuous across a page break.
+      // timeline and marker share a 2-line head: role, then "Company ·
+      // dates" (badge-aware); only the container differs.
       const body = (bullets: ReactNode) =>
-        entryStyle === "timeline" ? (
-          <>
-            <p
-              className={`${theme.metaSize} mb-0.5`}
-              style={{ color: theme.secondaryColor }}
-            >
-              {dates}
-            </p>
-            <h3 className="font-semibold" style={{ color: theme.accentColor }}>
-              {roleField}
-            </h3>
-            <p
-              className={`${theme.metaSize}`}
-              style={{ color: theme.secondaryColor }}
-            >
-              {companyField}
-            </p>
-            {description}
-            {bullets}
-          </>
-        ) : entryStyle === "date-column" ? (
+        entryStyle === "date-column" ? (
           <>
             <h3 className="font-semibold" style={{ color: theme.accentColor }}>
               {roleField}
@@ -472,14 +606,12 @@ const experience: DomSectionBuilder = ({ resume, theme, edit, config }) =>
             <h3 className="font-semibold" style={{ color: theme.accentColor }}>
               {roleField}
             </h3>
-            <p
-              className={`${theme.metaSize}`}
-              style={{ color: theme.secondaryColor }}
-            >
-              {companyField}
-              {" · "}
-              {dates}
-            </p>
+            {metaWithDate({
+              lead: companyField,
+              dates,
+              theme,
+              dateStyle: config.dateStyle,
+            })}
             {description}
             {bullets}
           </>
@@ -512,7 +644,7 @@ const experience: DomSectionBuilder = ({ resume, theme, edit, config }) =>
           ) : entryStyle === "date-column" ? (
             <div className={`flex gap-3 ${final ? "pb-2" : ""}`}>
               <div
-                className={`w-[22%] shrink-0 text-right ${theme.metaSize}`}
+                className={`w-24 shrink-0 text-right ${theme.metaSize}`}
                 style={{ color: theme.accentColor }}
               >
                 {head ? dates : null}
@@ -539,78 +671,66 @@ const experience: DomSectionBuilder = ({ resume, theme, edit, config }) =>
     }
 
     if (entryStyle === "table" || entryStyle === "label-column") {
-      const borderColor = theme.secondaryColor + "40";
       const variant = entryStyle === "label-column" ? "label" : "boxed";
-      const achievements = field(exp.achievements, 0);
-      return [
-        {
-          sectionKey: "experience",
-          itemIndex: expIndex,
-          node: (
-            <TableEntry
-              borderColor={borderColor}
-              metaSize={theme.metaSize}
-              variant={variant}
-            >
-              <TableRow
-                label="Company"
-                accentColor={theme.accentColor + "20"}
-                borderColor={borderColor}
-                variant={variant}
-              >
-                <EditableText
-                  value={exp.company}
-                  onCommit={(v) =>
-                    edit.updateExperience(expIndex, { company: v })
-                  }
-                  placeholder="Company"
-                />
-              </TableRow>
-              <TableRow
-                label="Role"
-                accentColor={theme.accentColor + "20"}
-                borderColor={borderColor}
-                variant={variant}
-              >
-                <EditableText
-                  value={exp.role}
-                  onCommit={(v) => edit.updateExperience(expIndex, { role: v })}
-                  placeholder="Role"
-                />
-              </TableRow>
-              <TableRow
-                label="Duration"
-                accentColor={theme.accentColor + "20"}
-                borderColor={borderColor}
-                variant={variant}
-              >
-                {dates}
-              </TableRow>
-              <TableRow
-                label="Details"
-                accentColor={theme.accentColor + "20"}
-                borderColor={borderColor}
-                last
-                variant={variant}
-              >
-                {(exp.description || edit.editable) && (
-                  <div className={`${theme.lineHeight} mb-1`}>
-                    <EditableText
-                      value={exp.description}
-                      onCommit={(v) =>
-                        edit.updateExperience(expIndex, { description: v })
-                      }
-                      fieldType="richtext"
-                      placeholder="Describe your role…"
-                    />
-                  </div>
+      const hasBody =
+        !!exp.description || edit.editable || exp.achievements.length > 0;
+      const title = tableTitle(
+        theme,
+        <EditableText
+          value={exp.role}
+          onCommit={(v) => edit.updateExperience(expIndex, { role: v })}
+          placeholder="Role"
+        />,
+        (exp.company || edit.editable) && (
+          <EditableText
+            value={exp.company}
+            onCommit={(v) => edit.updateExperience(expIndex, { company: v })}
+            placeholder="Company"
+          />
+        )
+      );
+      return splitEntry({
+        sectionKey: "experience",
+        itemIndex: expIndex,
+        items: exp.achievements,
+        field,
+        headBody: (bullets) => (
+          <>
+            {(exp.description || edit.editable) && (
+              // PDF: marginBottom sp(3) only before bullets.
+              <div
+                className={cn(
+                  theme.textSize,
+                  theme.lineHeight,
+                  exp.achievements.length > 0 && "mb-1"
                 )}
-                {achievements}
-              </TableRow>
-            </TableEntry>
-          ),
-        },
-      ];
+              >
+                <EditableText
+                  value={exp.description}
+                  onCommit={(v) =>
+                    edit.updateExperience(expIndex, { description: v })
+                  }
+                  fieldType="richtext"
+                  placeholder="Describe your role…"
+                />
+              </div>
+            )}
+            {bullets}
+          </>
+        ),
+        wrap: (body, { head, final }) => (
+          <TableUnit
+            variant={variant}
+            theme={theme}
+            head={head}
+            final={final}
+            title={title}
+            dates={dates}
+          >
+            {hasBody ? body : undefined}
+          </TableUnit>
+        ),
+      });
     }
 
     return splitEntry({
@@ -623,8 +743,8 @@ const experience: DomSectionBuilder = ({ resume, theme, edit, config }) =>
         <>
           <div
             className={cn(
-              "mb-1 flex items-start justify-between",
-              isMultiColumn ? "flex-col gap-2" : "gap-4"
+              "mb-0.5 flex items-start justify-between",
+              stackedHead ? "flex-col" : "gap-4"
             )}
           >
             <div>
@@ -659,7 +779,14 @@ const experience: DomSectionBuilder = ({ resume, theme, edit, config }) =>
             })}
           </div>
           {(exp.description || edit.editable) && (
-            <div className={`${theme.textSize} ${theme.lineHeight} mb-2`}>
+            // PDF: marginBottom sp(3) only before bullets.
+            <div
+              className={cn(
+                theme.textSize,
+                theme.lineHeight,
+                exp.achievements.length > 0 && "mb-1"
+              )}
+            >
               <EditableText
                 value={exp.description}
                 onCommit={(v) =>
@@ -742,6 +869,52 @@ const projects: DomSectionBuilder = ({ resume, theme, edit, config }) =>
       </div>
     );
 
+    if (entryStyle === "credits") {
+      const venueTech = project.technologies.length > 0 && (
+        <>
+          {project.technologies.map((tech, i) => (
+            <span key={i}>
+              {i > 0 && ", "}
+              <EditableText
+                value={tech}
+                onCommit={(v) => {
+                  const next = project.technologies.map((t, ti) =>
+                    ti === i ? v : t
+                  );
+                  edit.updateProjectTechnologies(projectIndex, next);
+                }}
+                placeholder="Tech"
+              />
+            </span>
+          ))}
+        </>
+      );
+      return {
+        sectionKey: "projects",
+        itemIndex: projectIndex,
+        node: creditsRow({
+          theme,
+          year: creditsYear(project.startDate, project.endDate),
+          title: (
+            <>
+              {nameField}
+              {urlLinkField}
+            </>
+          ),
+          venue: venueTech,
+          trailing: (
+            <>
+              {edit.editable && dateRangeField && <> {dateRangeField}</>}
+              {(project.description || edit.editable) && (
+                <> {descriptionField}</>
+              )}
+            </>
+          ),
+          hasTrailing: edit.editable || !!project.description,
+        }),
+      };
+    }
+
     if (entryStyle === "compact") {
       const compactTechField = project.technologies.length > 0 && (
         <span style={{ color: theme.secondaryColor }}>
@@ -799,13 +972,25 @@ const projects: DomSectionBuilder = ({ resume, theme, edit, config }) =>
       entryStyle === "marker" ||
       entryStyle === "date-column"
     ) {
-      const dateLine = dateRangeField && (
-        <p
-          className={`${theme.metaSize}`}
-          style={{ color: theme.secondaryColor }}
-        >
-          {dateRangeField}
-        </p>
+      // Badge-aware date line (flex: a badge's padding takes space, as in
+      // the PDF). Timeline puts it above the name, marker below.
+      const dateLine = (extra?: string) =>
+        dateRangeField && (
+          <div className={cn("flex", extra)}>
+            {dateNode({
+              dates: dateRangeField,
+              theme,
+              dateStyle: config.dateStyle,
+              textSize: theme.metaSize,
+            })}
+          </div>
+        );
+      // PDF: marginTop sp(1.5), marginBottom sp(3) only before technologies.
+      const descriptionClass = cn(
+        theme.textSize,
+        theme.lineHeight,
+        "mt-0.5",
+        project.technologies.length > 0 && "mb-1"
       );
       return {
         sectionKey: "projects",
@@ -824,14 +1009,7 @@ const projects: DomSectionBuilder = ({ resume, theme, edit, config }) =>
                 className="absolute top-1.5 -left-[5px] h-2 w-2 rounded-full"
                 style={{ backgroundColor: theme.accentColor }}
               />
-              {dateRangeField && (
-                <p
-                  className={`${theme.metaSize} mb-0.5`}
-                  style={{ color: theme.secondaryColor }}
-                >
-                  {dateRangeField}
-                </p>
-              )}
+              {dateLine("mb-0.5")}
               <h3
                 className="font-semibold"
                 style={{ color: theme.accentColor }}
@@ -839,15 +1017,13 @@ const projects: DomSectionBuilder = ({ resume, theme, edit, config }) =>
                 {nameField}
                 {urlLinkField}
               </h3>
-              <div className={`${theme.textSize} ${theme.lineHeight} mt-1`}>
-                {descriptionField}
-              </div>
+              <div className={descriptionClass}>{descriptionField}</div>
               {technologiesField}
             </div>
           ) : entryStyle === "date-column" ? (
             <div className="flex gap-3 pb-2">
               <div
-                className={`w-[22%] shrink-0 text-right ${theme.metaSize}`}
+                className={`w-24 shrink-0 text-right ${theme.metaSize}`}
                 style={{ color: theme.accentColor }}
               >
                 {dateRangeField}
@@ -863,9 +1039,7 @@ const projects: DomSectionBuilder = ({ resume, theme, edit, config }) =>
                   {nameField}
                   {urlLinkField}
                 </h3>
-                <div className={`${theme.textSize} ${theme.lineHeight} mt-1`}>
-                  {descriptionField}
-                </div>
+                <div className={descriptionClass}>{descriptionField}</div>
                 {technologiesField}
               </div>
             </div>
@@ -882,10 +1056,8 @@ const projects: DomSectionBuilder = ({ resume, theme, edit, config }) =>
                 {nameField}
                 {urlLinkField}
               </h3>
-              {dateLine}
-              <div className={`${theme.textSize} ${theme.lineHeight} mt-1`}>
-                {descriptionField}
-              </div>
+              {dateLine()}
+              <div className={descriptionClass}>{descriptionField}</div>
               {technologiesField}
             </div>
           ),
@@ -893,47 +1065,45 @@ const projects: DomSectionBuilder = ({ resume, theme, edit, config }) =>
     }
 
     if (entryStyle === "table" || entryStyle === "label-column") {
-      const borderColor = theme.secondaryColor + "40";
       const variant = entryStyle === "label-column" ? "label" : "boxed";
+      const hasBody =
+        !!project.description ||
+        edit.editable ||
+        project.technologies.length > 0;
       return {
         sectionKey: "projects",
         itemIndex: projectIndex,
         node: (
-          <TableEntry
-            borderColor={borderColor}
-            metaSize={theme.metaSize}
+          <TableUnit
             variant={variant}
+            theme={theme}
+            head
+            final
+            title={tableTitle(
+              theme,
+              <>
+                {nameField}
+                {urlLinkField}
+              </>
+            )}
+            dates={dateRangeField}
           >
-            <TableRow
-              label="Project"
-              accentColor={theme.accentColor + "20"}
-              borderColor={borderColor}
-              variant={variant}
-            >
-              {nameField}
-              {urlLinkField}
-            </TableRow>
-            <TableRow
-              label="Duration"
-              accentColor={theme.accentColor + "20"}
-              borderColor={borderColor}
-              variant={variant}
-            >
-              {dateRangeField}
-            </TableRow>
-            <TableRow
-              label="Details"
-              accentColor={theme.accentColor + "20"}
-              borderColor={borderColor}
-              last
-              variant={variant}
-            >
-              <div className={`${theme.lineHeight} mb-1`}>
-                {descriptionField}
-              </div>
-              {technologiesField}
-            </TableRow>
-          </TableEntry>
+            {hasBody ? (
+              <>
+                {/* PDF: marginBottom sp(3) only before technologies. */}
+                <div
+                  className={cn(
+                    theme.textSize,
+                    theme.lineHeight,
+                    project.technologies.length > 0 && "mb-1"
+                  )}
+                >
+                  {descriptionField}
+                </div>
+                {technologiesField}
+              </>
+            ) : undefined}
+          </TableUnit>
         ),
       };
     }
@@ -1038,22 +1208,7 @@ function parseSkillsFromEdit(text: string): Skill[] {
     .filter((s) => s.name.length > 0);
 }
 
-/** Styles whose paginator block is single (the whole section in one block) —
- * `chips`/`list`/`grid`/`columns` stay one-block-per-category so a long skills list
- * can still split across a page break; see `skills` below. */
-const SINGLE_BLOCK_SKILL_STYLES: ReadonlySet<
-  ResolvedTemplateConfig["skillStyle"]
-> = new Set(["inline", "table"]);
-
-/** Renders skill group(s) per `skillStyle` — chips/list/table/grid/columns
- * are purely `renderDisplay` alternatives to the always-on inline text. For
- * `list`/`grid`/`columns`, `groupIndex` selects ONE category (one paginator
- * block per category, so a long skills list can split across a page break).
- * For the single-block styles (`inline`/`chips`/`table`) every group renders
- * together regardless of `groupIndex` — `skills` below only ever hands them
- * a single block (see `serializeSkillsForEdit`/`parseSkillsFromEdit` — the
- * edit surface itself stays the single textarea over the whole string, only
- * the *display* is sliced/grouped). */
+/** Resolves which heading style a skill category label should mirror. */
 function skillsHeadingStyle(config: ResolvedTemplateConfig): HeadingStyle {
   const inSidebar = config.columns > 1 && config.sectionColumn?.skills === 0;
   return inSidebar ? config.headingSidebar : config.heading;
@@ -1102,21 +1257,69 @@ function SkillLabel({
   );
 }
 
+/** A category's skills as comma-separated prose; primary skills bold. */
+function SkillNames({ skills }: { skills: Skill[] }) {
+  return (
+    <>
+      {skills.map((s, si) => (
+        <span key={si}>
+          {si > 0 && ", "}
+          {s.tier === "primary" ? <strong>{s.name}</strong> : s.name}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** Static class names (Tailwind can't see a template literal). */
+const SKILL_COLUMNS_CLASS: Record<1 | 2 | 3, string> = {
+  1: "grid-cols-1",
+  2: "grid-cols-2",
+  3: "grid-cols-3",
+};
+
+/** Renders ONE skills pagination unit per `skillStyle` — a purely
+ * `renderDisplay` alternative to the always-on inline text. `blockIndex`
+ * picks the unit from `skillBlockSlices` (shared with the PDF engine): the
+ * whole section for `inline`/`table`, one row of N categories for `columns`,
+ * one category for `chips`/`list`/`grid`. The edit surface itself stays the
+ * single textarea over the whole serialized string (see
+ * `serializeSkillsForEdit`/`parseSkillsFromEdit`); only the display is
+ * sliced. Shapes:
+ * - `inline`: run-in "**Label:** a, b, c", one line per category.
+ * - `grid`: label | value rows (25% label column); stacked in a sidebar.
+ * - `columns`: categories 3 across (1-column template), 2 (main column) or
+ *   1 (sidebar), each a stacked label above its list.
+ * - `list`: stacked label above the list. */
 function skillsGroupDisplay(
   raw: string,
-  groupIndex: number,
+  blockIndex: number,
   theme: ResolvedTheme,
-  config: ResolvedTemplateConfig
+  config: ResolvedTemplateConfig,
+  column: 0 | 1
 ) {
   const skillStyle = config.skillStyle;
-  const allGroups = groupSkills(parseSkillsFromEdit(raw));
   const groups =
-    allGroups.length === 0
-      ? []
-      : SINGLE_BLOCK_SKILL_STYLES.has(skillStyle)
-        ? allGroups
-        : [allGroups[groupIndex]];
+    skillBlockSlices(groupSkills(parseSkillsFromEdit(raw)), config, column)[
+      blockIndex
+    ] ?? [];
   const headingStyle = skillsHeadingStyle(config);
+  const labelClass = skillLabelClassFor(headingStyle);
+
+  const stacked = (group: SkillGroup, key: number) => (
+    <div key={key}>
+      {group.category && (
+        <SkillLabel
+          category={group.category}
+          headingStyle={headingStyle}
+          color={theme.primaryColor}
+        />
+      )}
+      <div className={theme.lineHeight}>
+        <SkillNames skills={group.skills} />
+      </div>
+    </div>
+  );
 
   if (skillStyle === "chips") {
     return (
@@ -1150,38 +1353,10 @@ function skillsGroupDisplay(
     );
   }
 
-  if (skillStyle === "list") {
-    return (
-      <div className="space-y-2">
-        {groups.map((group, gi) => (
-          <div key={gi}>
-            {group.category && (
-              <SkillLabel
-                category={group.category}
-                headingStyle={headingStyle}
-                color={theme.primaryColor}
-              />
-            )}
-            <div className={theme.lineHeight}>
-              {group.skills.map((s, si) => (
-                <span key={si}>
-                  {si > 0 && ", "}
-                  {s.tier === "primary" ? <strong>{s.name}</strong> : s.name}
-                </span>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
   if (skillStyle === "table") {
     // bjet-professional: two ROWS per category (a coloured label bar, then
-    // the skills underneath) instead of the label|content two-COLUMN layout
-    // `TableRow` uses for every other "table" entryStyle field — deliberately
-    // bespoke, not `TableRow`, so Company/Role/Duration/Details elsewhere
-    // keep their own side-by-side layout untouched.
+    // the skills underneath) — deliberately bespoke, not `TableUnit` (the
+    // "table" entryStyle's entry box), so the two stay independent.
     const borderColor = theme.secondaryColor + "40";
     return (
       <div
@@ -1197,10 +1372,7 @@ function skillsGroupDisplay(
             >
               {group.category && (
                 <div
-                  className={cn(
-                    "px-2 py-1 font-bold",
-                    skillLabelClassFor(headingStyle)
-                  )}
+                  className={cn("px-2 py-1 font-bold", labelClass)}
                   style={{
                     backgroundColor: theme.accentColor + "20",
                     color: theme.primaryColor,
@@ -1221,25 +1393,46 @@ function skillsGroupDisplay(
     );
   }
 
-  if (skillStyle === "grid") {
+  if (skillStyle === "inline") {
+    // Run-in label: one prose line per category, 3pt apart (PDF sp(3)).
+    return (
+      <div className="flex flex-col gap-1">
+        {groups.map((group, gi) => (
+          <div key={gi} className={theme.lineHeight}>
+            {group.category && (
+              <>
+                <span
+                  className={cn("font-bold", labelClass)}
+                  style={{ color: theme.primaryColor }}
+                >
+                  {group.category}:
+                </span>{" "}
+              </>
+            )}
+            <SkillNames skills={group.skills} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (skillStyle === "grid" && !skillGridStacked(config, column)) {
+    // Label | value row. The label takes the body leading too so its first
+    // line shares the value's baseline. No category → value spans the row.
     return (
       <div className="flex flex-col gap-2">
         {groups.map((group, gi) => (
-          <div key={gi}>
+          <div key={gi} className={cn("flex", theme.lineHeight)}>
             {group.category && (
-              <SkillLabel
-                category={group.category}
-                headingStyle={headingStyle}
-                color={theme.primaryColor}
-              />
+              <div
+                className={cn("w-1/4 shrink-0 pr-2 font-bold", labelClass)}
+                style={{ color: theme.primaryColor }}
+              >
+                {group.category}
+              </div>
             )}
-            <div className={theme.lineHeight}>
-              {group.skills.map((s, si) => (
-                <span key={si}>
-                  {si > 0 && ", "}
-                  {s.tier === "primary" ? <strong>{s.name}</strong> : s.name}
-                </span>
-              ))}
+            <div className="min-w-0 flex-1">
+              <SkillNames skills={group.skills} />
             </div>
           </div>
         ))}
@@ -1247,70 +1440,61 @@ function skillsGroupDisplay(
     );
   }
 
-  // "columns" and "inline" now share the same label-above-content shape as
-  // list/grid — the side-by-side label column and the inline-paragraph
-  // flow both got replaced by the subheading treatment (see SkillLabel).
-  return (
-    <div className="flex flex-col gap-2">
-      {groups.map((group, gi) => (
-        <div key={gi}>
-          {group.category && (
-            <SkillLabel
-              category={group.category}
-              headingStyle={headingStyle}
-              color={theme.primaryColor}
-            />
-          )}
-          <div className={theme.lineHeight}>
-            {group.skills.map((s, si) => (
-              <span key={si}>
-                {si > 0 && ", "}
-                {s.tier === "primary" ? <strong>{s.name}</strong> : s.name}
-              </span>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+  if (skillStyle === "columns") {
+    const perRow = skillColumnsPerRow(config, column);
+    return (
+      <div className={cn("grid gap-x-4", SKILL_COLUMNS_CLASS[perRow])}>
+        {groups.map(stacked)}
+      </div>
+    );
+  }
+
+  // "list", and "grid" in a sidebar: stacked label above the list.
+  return <div className="flex flex-col gap-2">{groups.map(stacked)}</div>;
 }
 
-const skills: DomSectionBuilder = ({ resume, theme, edit, config }) => {
+const skills: DomSectionBuilder = ({
+  resume,
+  instance,
+  theme,
+  edit,
+  config,
+}) => {
   if (resume.skills.length === 0 && !edit.editable) return [];
   const serialized = serializeSkillsForEdit(resume.skills);
-  const groupCount = SINGLE_BLOCK_SKILL_STYLES.has(config.skillStyle)
-    ? 1
-    : Math.max(groupSkills(resume.skills).length, 1);
+  const column = instance.column;
+  const blockCount = skillBlockSlices(
+    groupSkills(resume.skills),
+    config,
+    column
+  ).length;
 
-  // Single-block styles (inline/chips/table) get ONE block for the whole
-  // section — a flowing paragraph or one bordered box shouldn't paginate
-  // mid-category. The splittable styles (list/grid/columns) still get one
-  // block per category group so a long skills list can split across a page
-  // break — but the edit surface must stay a SINGLE EditableText over the
-  // whole serialized string, so only the first block renders the real
-  // editable field; later blocks render display-only nodes for their own
-  // group via the same `skillsGroupDisplay` used by the first block's
-  // `renderDisplay`.
+  // One paginator block per unit from `skillBlockSlices` (the PDF engine
+  // returns one `wrap={false}` View per the same unit). The edit surface
+  // must stay a SINGLE EditableText over the whole serialized string, so only
+  // the first block renders the real editable field; later blocks render
+  // display-only nodes for their own unit via the same `skillsGroupDisplay`
+  // used by the first block's `renderDisplay`.
   return Array.from(
-    { length: groupCount },
-    (_, groupIndex): Block => ({
+    { length: blockCount },
+    (_, blockIndex): Block => ({
       sectionKey: "skills",
       node: (
         // No leading here: labels and chips use the natural line height like
         // the PDF; the prose skill styles set the body leading themselves.
         <div className={theme.metaSize}>
-          {groupIndex === 0 ? (
+          {blockIndex === 0 ? (
             <EditableText
               value={serialized}
               onCommit={(v) => edit.updateSkills(parseSkillsFromEdit(v))}
               fieldType="textarea"
               placeholder="Languages: *TypeScript, JavaScript | Frameworks: React…"
               renderDisplay={(v) =>
-                skillsGroupDisplay(v, groupIndex, theme, config)
+                skillsGroupDisplay(v, blockIndex, theme, config, column)
               }
             />
           ) : (
-            skillsGroupDisplay(serialized, groupIndex, theme, config)
+            skillsGroupDisplay(serialized, blockIndex, theme, config, column)
           )}
         </div>
       ),
@@ -1318,10 +1502,16 @@ const skills: DomSectionBuilder = ({ resume, theme, edit, config }) => {
   );
 };
 
-const education: DomSectionBuilder = ({ resume, theme, edit, config }) =>
+const education: DomSectionBuilder = ({
+  resume,
+  theme,
+  edit,
+  config,
+  instance,
+}) =>
   resume.education.map((edu, eduIndex): Block => {
     const entryStyle = config.entryStyle;
-    const isMultiColumn = config.columns > 1;
+    const stackedHead = isStackedHead(config, instance.column);
 
     const institutionField = (
       <EditableText
@@ -1369,7 +1559,7 @@ const education: DomSectionBuilder = ({ resume, theme, edit, config }) =>
       />
     );
 
-    if (entryStyle === "compact") {
+    if (entryStyle === "compact" || entryStyle === "credits") {
       return {
         sectionKey: "education",
         itemIndex: eduIndex,
@@ -1426,24 +1616,18 @@ const education: DomSectionBuilder = ({ resume, theme, edit, config }) =>
                 className="absolute top-1.5 -left-[5px] h-2 w-2 rounded-full"
                 style={{ backgroundColor: theme.accentColor }}
               />
-              <p
-                className={`${theme.metaSize} mb-0.5`}
-                style={{ color: theme.secondaryColor }}
-              >
-                {dates}
-              </p>
               <h3
                 className="font-semibold"
                 style={{ color: theme.accentColor }}
               >
                 {degreeField}
               </h3>
-              <p
-                className={`${theme.metaSize}`}
-                style={{ color: theme.secondaryColor }}
-              >
-                {institutionField}
-              </p>
+              {metaWithDate({
+                lead: institutionField,
+                dates,
+                theme,
+                dateStyle: config.dateStyle,
+              })}
               {gpaField && (
                 <p
                   className={`${theme.metaSize}`}
@@ -1456,7 +1640,7 @@ const education: DomSectionBuilder = ({ resume, theme, edit, config }) =>
           ) : entryStyle === "date-column" ? (
             <div className="flex gap-3 pb-2">
               <div
-                className={`w-[22%] shrink-0 text-right ${theme.metaSize}`}
+                className={`w-24 shrink-0 text-right ${theme.metaSize}`}
                 style={{ color: theme.accentColor }}
               >
                 {dates}
@@ -1499,14 +1683,12 @@ const education: DomSectionBuilder = ({ resume, theme, edit, config }) =>
               >
                 {degreeField}
               </h3>
-              <p
-                className={`${theme.metaSize}`}
-                style={{ color: theme.secondaryColor }}
-              >
-                {institutionField}
-                {" · "}
-                {dates}
-              </p>
+              {metaWithDate({
+                lead: institutionField,
+                dates,
+                theme,
+                dateStyle: config.dateStyle,
+              })}
               {gpaField && (
                 <p
                   className={`${theme.metaSize}`}
@@ -1521,54 +1703,32 @@ const education: DomSectionBuilder = ({ resume, theme, edit, config }) =>
     }
 
     if (entryStyle === "table" || entryStyle === "label-column") {
-      const borderColor = theme.secondaryColor + "40";
       const variant = entryStyle === "label-column" ? "label" : "boxed";
       return {
         sectionKey: "education",
         itemIndex: eduIndex,
         node: (
-          <TableEntry
-            borderColor={borderColor}
-            metaSize={theme.metaSize}
+          <TableUnit
             variant={variant}
+            theme={theme}
+            head
+            final
+            title={tableTitle(
+              theme,
+              degreeField,
+              (edu.institution || edit.editable) && institutionField
+            )}
+            dates={dates}
           >
-            <TableRow
-              label="Institution"
-              accentColor={theme.accentColor + "20"}
-              borderColor={borderColor}
-              variant={variant}
-            >
-              {institutionField}
-            </TableRow>
-            <TableRow
-              label="Degree"
-              accentColor={theme.accentColor + "20"}
-              borderColor={borderColor}
-              variant={variant}
-            >
-              {degreeField}
-            </TableRow>
-            <TableRow
-              label="Duration"
-              accentColor={theme.accentColor + "20"}
-              borderColor={borderColor}
-              last={!gpaField}
-              variant={variant}
-            >
-              {dates}
-            </TableRow>
-            {gpaField && (
-              <TableRow
-                label="GPA"
-                accentColor={theme.accentColor + "20"}
-                borderColor={borderColor}
-                last
-                variant={variant}
+            {gpaField ? (
+              <p
+                className={theme.metaSize}
+                style={{ color: theme.secondaryColor }}
               >
                 {gpaField}
-              </TableRow>
-            )}
-          </TableEntry>
+              </p>
+            ) : undefined}
+          </TableUnit>
         ),
       };
     }
@@ -1581,7 +1741,7 @@ const education: DomSectionBuilder = ({ resume, theme, edit, config }) =>
           <div
             className={cn(
               "flex items-start justify-between",
-              isMultiColumn ? "flex-col gap-2" : "gap-4"
+              stackedHead ? "flex-col" : "gap-4"
             )}
           >
             <div>
@@ -1738,23 +1898,80 @@ const publications: DomSectionBuilder = ({ resume, theme, edit }) =>
     })
   );
 
-const languages: DomSectionBuilder = ({ resume, theme, edit }) => {
+const languages: DomSectionBuilder = ({ resume, theme, edit, config }) => {
   if ((resume.languages ?? []).length === 0 && !edit.editable) return [];
+  const dotsStyle = config.languageStyle === "dots";
   return [
     {
       sectionKey: "languages",
       node: (
         <div
-          className={`${theme.textSize} ${theme.lineHeight} flex flex-wrap gap-x-4 gap-y-1`}
+          className={cn(
+            `${theme.textSize} ${theme.lineHeight}`,
+            dotsStyle
+              ? "flex flex-col gap-y-1"
+              : "flex flex-wrap gap-x-4 gap-y-1"
+          )}
         >
-          {(resume.languages ?? []).map((l, idx) => (
-            <LanguageField
-              key={idx}
-              language={l}
-              onUpdate={(patch) => edit.updateLanguage(idx, patch)}
-              onRemove={() => edit.removeLanguage(idx)}
-            />
-          ))}
+          {(resume.languages ?? []).map((l, idx) => {
+            const level = dotsStyle ? parseLanguageLevel(l.proficiency) : null;
+            // Unparseable proficiency renders exactly like the "text" style.
+            if (level === null) {
+              return (
+                <LanguageField
+                  key={idx}
+                  language={l}
+                  onUpdate={(patch) => edit.updateLanguage(idx, patch)}
+                  onRemove={() => edit.removeLanguage(idx)}
+                />
+              );
+            }
+            return (
+              <span key={idx} className="group/lang flex items-center gap-2">
+                <EditableText
+                  value={l.name}
+                  onCommit={(v) => edit.updateLanguage(idx, { name: v })}
+                  placeholder="Language"
+                />
+                <span className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <span
+                      key={n}
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{
+                        backgroundColor:
+                          n <= level
+                            ? theme.accentColor
+                            : theme.accentColor + "30",
+                      }}
+                    />
+                  ))}
+                </span>
+                <span
+                  className={theme.metaSize}
+                  style={{ color: theme.secondaryColor }}
+                >
+                  <EditableText
+                    value={l.proficiency}
+                    onCommit={(v) =>
+                      edit.updateLanguage(idx, { proficiency: v })
+                    }
+                    placeholder="Level"
+                  />
+                </span>
+                {edit.editable && (
+                  <button
+                    type="button"
+                    onClick={() => edit.removeLanguage(idx)}
+                    title="Remove"
+                    className="text-agent-on-surface-variant leading-none opacity-0 transition-opacity group-hover/lang:opacity-40 hover:text-red-500 hover:!opacity-100"
+                  >
+                    ×
+                  </button>
+                )}
+              </span>
+            );
+          })}
           {edit.editable && (
             <button
               onClick={edit.addLanguage}
@@ -1795,10 +2012,16 @@ const hobbies: DomSectionBuilder = ({ resume, theme, edit }) => {
   ];
 };
 
-const volunteer: DomSectionBuilder = ({ resume, theme, edit, config }) =>
+const volunteer: DomSectionBuilder = ({
+  resume,
+  theme,
+  edit,
+  config,
+  instance,
+}) =>
   (resume.volunteer ?? []).map((v, volIndex): Block => {
     const entryStyle = config.entryStyle;
-    const isMultiColumn = config.columns > 1;
+    const stackedHead = isStackedHead(config, instance.column);
     const dates = (
       <EditableDateRange
         startDate={v.startDate}
@@ -1834,6 +2057,26 @@ const volunteer: DomSectionBuilder = ({ resume, theme, edit, config }) =>
         placeholder="Describe your volunteer work…"
       />
     );
+
+    if (entryStyle === "credits") {
+      return {
+        sectionKey: "volunteer",
+        itemIndex: volIndex,
+        node: creditsRow({
+          theme,
+          year: creditsYear(v.startDate, v.endDate),
+          title: roleField,
+          venue: organizationField,
+          trailing: (
+            <>
+              {edit.editable && <> {dates}</>}
+              {descriptionField && <> {descriptionField}</>}
+            </>
+          ),
+          hasTrailing: edit.editable || !!v.description,
+        }),
+      };
+    }
 
     if (entryStyle === "compact") {
       return {
@@ -1887,26 +2130,20 @@ const volunteer: DomSectionBuilder = ({ resume, theme, edit, config }) =>
                 className="absolute top-1.5 -left-[5px] h-2 w-2 rounded-full"
                 style={{ backgroundColor: theme.accentColor }}
               />
-              <p
-                className={`${theme.metaSize} mb-0.5`}
-                style={{ color: theme.secondaryColor }}
-              >
-                {dates}
-              </p>
               <h3
                 className="font-semibold"
                 style={{ color: theme.accentColor }}
               >
                 {roleField}
               </h3>
-              <p
-                className={`${theme.metaSize}`}
-                style={{ color: theme.secondaryColor }}
-              >
-                {organizationField}
-              </p>
+              {metaWithDate({
+                lead: organizationField,
+                dates,
+                theme,
+                dateStyle: config.dateStyle,
+              })}
               {descriptionField && (
-                <div className={`${theme.textSize} ${theme.lineHeight} mt-1`}>
+                <div className={`${theme.textSize} ${theme.lineHeight} mt-0.5`}>
                   {descriptionField}
                 </div>
               )}
@@ -1914,7 +2151,7 @@ const volunteer: DomSectionBuilder = ({ resume, theme, edit, config }) =>
           ) : entryStyle === "date-column" ? (
             <div className="flex gap-3 pb-2">
               <div
-                className={`w-[22%] shrink-0 text-right ${theme.metaSize}`}
+                className={`w-24 shrink-0 text-right ${theme.metaSize}`}
                 style={{ color: theme.accentColor }}
               >
                 {dates}
@@ -1936,7 +2173,9 @@ const volunteer: DomSectionBuilder = ({ resume, theme, edit, config }) =>
                   {organizationField}
                 </p>
                 {descriptionField && (
-                  <div className={`${theme.textSize} ${theme.lineHeight} mt-1`}>
+                  <div
+                    className={`${theme.textSize} ${theme.lineHeight} mt-0.5`}
+                  >
                     {descriptionField}
                   </div>
                 )}
@@ -1954,16 +2193,14 @@ const volunteer: DomSectionBuilder = ({ resume, theme, edit, config }) =>
               >
                 {roleField}
               </h3>
-              <p
-                className={`${theme.metaSize}`}
-                style={{ color: theme.secondaryColor }}
-              >
-                {organizationField}
-                {" · "}
-                {dates}
-              </p>
+              {metaWithDate({
+                lead: organizationField,
+                dates,
+                theme,
+                dateStyle: config.dateStyle,
+              })}
               {descriptionField && (
-                <div className={`${theme.textSize} ${theme.lineHeight} mt-1`}>
+                <div className={`${theme.textSize} ${theme.lineHeight} mt-0.5`}>
                   {descriptionField}
                 </div>
               )}
@@ -1973,54 +2210,29 @@ const volunteer: DomSectionBuilder = ({ resume, theme, edit, config }) =>
     }
 
     if (entryStyle === "table" || entryStyle === "label-column") {
-      const borderColor = theme.secondaryColor + "40";
       const variant = entryStyle === "label-column" ? "label" : "boxed";
       return {
         sectionKey: "volunteer",
         itemIndex: volIndex,
         node: (
-          <TableEntry
-            borderColor={borderColor}
-            metaSize={theme.metaSize}
+          <TableUnit
             variant={variant}
-          >
-            <TableRow
-              label="Organization"
-              accentColor={theme.accentColor + "20"}
-              borderColor={borderColor}
-              variant={variant}
-            >
-              {organizationField}
-            </TableRow>
-            <TableRow
-              label="Role"
-              accentColor={theme.accentColor + "20"}
-              borderColor={borderColor}
-              variant={variant}
-            >
-              {roleField}
-            </TableRow>
-            <TableRow
-              label="Duration"
-              accentColor={theme.accentColor + "20"}
-              borderColor={borderColor}
-              last={!descriptionField}
-              variant={variant}
-            >
-              {dates}
-            </TableRow>
-            {descriptionField && (
-              <TableRow
-                label="Details"
-                accentColor={theme.accentColor + "20"}
-                borderColor={borderColor}
-                last
-                variant={variant}
-              >
-                {descriptionField}
-              </TableRow>
+            theme={theme}
+            head
+            final
+            title={tableTitle(
+              theme,
+              roleField,
+              (v.organization || edit.editable) && organizationField
             )}
-          </TableEntry>
+            dates={dates}
+          >
+            {descriptionField ? (
+              <div className={`${theme.textSize} ${theme.lineHeight}`}>
+                {descriptionField}
+              </div>
+            ) : undefined}
+          </TableUnit>
         ),
       };
     }
@@ -2032,8 +2244,8 @@ const volunteer: DomSectionBuilder = ({ resume, theme, edit, config }) =>
         <div>
           <div
             className={cn(
-              "mb-1 flex items-start justify-between",
-              isMultiColumn ? "flex-col gap-2" : "gap-4"
+              "flex items-start justify-between",
+              stackedHead ? "flex-col" : "gap-4"
             )}
           >
             <div>
@@ -2271,16 +2483,73 @@ const txtCustom: TxtSectionBuilder = ({ resume, instance }) => {
   return `${instance.title}:\n${section.items.join(section.type === "text" ? " " : "\n")}\n`;
 };
 
+/**
+ * `entryStyle: "credits"` two-up: when `creditsTwoUp` says the list is short
+ * enough, rows flow in 2 columns. Each pair of rows is one paginator block
+ * (its `itemIndex` is the first row's), so pagination still works row by row.
+ * Mirror: `renderCreditsRows` in pdf/sections.tsx.
+ */
+function withCreditsTwoUp(
+  builder: DomSectionBuilder,
+  creditsItems: (resume: ResumeJSON) => { title?: string; venue?: string }[]
+): DomSectionBuilder {
+  return (args) => {
+    const blocks = builder(args);
+    if (
+      args.config.entryStyle !== "credits" ||
+      !creditsTwoUp(creditsItems(args.resume))
+    ) {
+      return blocks;
+    }
+    const paired: Block[] = [];
+    for (let i = 0; i < blocks.length; i += 2) {
+      const first = blocks[i];
+      const second = blocks[i + 1];
+      paired.push({
+        ...first,
+        pair: {
+          first: first.node,
+          second: second?.node,
+          secondIndex: second?.itemIndex,
+        },
+        node: (
+          <div className="grid grid-cols-2 gap-x-4">
+            <div className="min-w-0">{first.node}</div>
+            {second && <div className="min-w-0">{second.node}</div>}
+          </div>
+        ),
+      });
+    }
+    return paired;
+  };
+}
+
 export const SECTION_REGISTRY: Record<string, SectionRegistryEntry> = {
   summary: { dom: summary, txt: txtSummary },
   experience: { dom: experience, txt: txtExperience },
-  projects: { dom: projects, txt: txtProjects },
+  projects: {
+    dom: withCreditsTwoUp(projects, (resume) =>
+      resume.projects.map((p) => ({
+        title: p.name,
+        venue: p.technologies.join(", "),
+      }))
+    ),
+    txt: txtProjects,
+  },
   skills: { dom: skills, txt: txtSkills },
   education: { dom: education, txt: txtEducation },
   certifications: { dom: certifications, txt: txtCertifications },
   publications: { dom: publications, txt: txtPublications },
   languages: { dom: languages, txt: txtLanguages },
-  volunteer: { dom: volunteer, txt: txtVolunteer },
+  volunteer: {
+    dom: withCreditsTwoUp(volunteer, (resume) =>
+      (resume.volunteer ?? []).map((v) => ({
+        title: v.role,
+        venue: v.organization,
+      }))
+    ),
+    txt: txtVolunteer,
+  },
   awards: { dom: awards, txt: txtAwards },
   hobbies: { dom: hobbies, txt: txtHobbies },
   custom: { dom: custom, txt: txtCustom },

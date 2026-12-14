@@ -15,6 +15,7 @@ import {
 } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
+import { resolveCoverLetterId, resolveTemplateId } from "@/types/customization";
 
 export type AppDataBackup = {
   version: 1;
@@ -158,6 +159,12 @@ export async function importAppData(
   const jobs = hasFitChecks
     ? data.jobs
     : data.jobs.map((j) => ({ ...j, fitCheckId: null }));
+  // Restore skips validateCustomization, so map retired template ids here.
+  const customizations = data.customizations.map((c) => ({
+    ...c,
+    template: resolveTemplateId(c.template),
+    coverLetterTemplate: resolveCoverLetterId(c.coverLetterTemplate),
+  }));
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -184,8 +191,8 @@ export async function importAppData(
       if (data.contacts.length) {
         await tx.contact.createMany({ data: data.contacts });
       }
-      if (data.customizations.length) {
-        await tx.customization.createMany({ data: data.customizations });
+      if (customizations.length) {
+        await tx.customization.createMany({ data: customizations });
       }
       if (data.atsAnalyses.length) {
         await tx.aTSAnalysis.createMany({ data: data.atsAnalyses });

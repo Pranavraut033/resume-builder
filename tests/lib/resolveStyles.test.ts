@@ -61,8 +61,8 @@ describe("resolvePDFCustomization", () => {
     expect(styles.backgroundColor).toBe("#ffffff");
     expect(styles.fontSize).toBe(10);
     expect(styles.smallFontSize).toBe(9);
-    expect(styles.headingFontSize).toBe(13.5);
-    expect(styles.nameFontSize).toBe(24);
+    expect(styles.headingFontSize).toBe(12);
+    expect(styles.nameFontSize).toBe(22);
     expect(styles.lineHeight).toBe(1.5);
     expect(styles.marginPt).toBe(36);
     expect(styles.pageFormat).toBe("A4");
@@ -110,8 +110,8 @@ describe("resolvePDFCustomization", () => {
 
     expect(styles.fontSize).toBe(10);
     expect(styles.smallFontSize).toBe(9);
-    expect(styles.headingFontSize).toBe(13.5);
-    expect(styles.nameFontSize).toBe(24);
+    expect(styles.headingFontSize).toBe(12);
+    expect(styles.nameFontSize).toBe(22);
     expect(styles.marginPt).toBe(36);
     expect(styles.lineHeight).toBe(1.5);
   });

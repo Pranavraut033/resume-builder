@@ -27,7 +27,7 @@ import { SideDrawer } from "@/components/job-v2/SideDrawer";
 import { Icon } from "@/components/ui/Icon";
 import { useJobPageContext } from "@/contexts/JobPageContext";
 import cn from "@/lib/cn";
-import { TemplateType } from "@/types/customization";
+import { resolveTemplateId } from "@/types/customization";
 import {
   BUILTIN_SECTION_LABELS,
   BuiltinSectionId,
@@ -88,7 +88,7 @@ export function SectionOutlinePanel({
   const [renamingId, setRenamingId] = useState<string | null>(null);
 
   const config = resolveTemplateConfig(
-    TEMPLATE_CONFIG[customization.template as TemplateType] ??
+    TEMPLATE_CONFIG[resolveTemplateId(customization.template)] ??
       TEMPLATE_CONFIG["modern-minimal"]!
   );
   const isTwoColumn = config.columns === 2;

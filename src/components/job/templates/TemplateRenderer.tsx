@@ -7,7 +7,10 @@ import React from "react";
 import { TemplateEngine } from "@/components/job-v2/engine/TemplateEngine";
 import { TEMPLATE_CONFIG } from "@/components/job-v2/engine/templates";
 import { simpleI32HashString, toStableJsonString } from "@/lib";
-import { SanitizedCustomization, TemplateType } from "@/types/customization";
+import {
+  resolveTemplateId,
+  SanitizedCustomization,
+} from "@/types/customization";
 import { ResumeJSON } from "@/types/resume";
 
 export interface TemplateRendererProps {
@@ -19,7 +22,7 @@ export const TemplateRenderer: React.FC<TemplateRendererProps> = ({
   resume,
   customization,
 }) => {
-  const template = customization.template as TemplateType;
+  const template = resolveTemplateId(customization.template);
   const rerenderHash = simpleI32HashString(toStableJsonString(customization));
 
   // All templates are config objects dispatched to the shared engine.

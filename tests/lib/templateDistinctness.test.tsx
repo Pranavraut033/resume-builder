@@ -94,29 +94,64 @@ const fixtureResume: ResumeJSON = {
   sectionLayout: null,
 };
 
+// Only axes a user can see in the default render. photoShape/photoFrame/
+// bulletStyle are deliberately excluded (too subtle to make two templates
+// read as different).
 const AXIS_KEYS = [
   "columns",
   "header",
   "heading",
   "headingSidebar",
   "headingAlign",
+  "headingSmallCaps",
   "entryStyle",
   "skillStyle",
+  "languageStyle",
   "dateStyle",
-  "bulletStyle",
   "sidebarSide",
   "sidebarFill",
   "headerSpan",
   "justifyText",
   "nameWeight",
   "sectionDivider",
-  "photoShape",
-  "photoFrame",
 ] as const;
 
+type ResolvedConfig = ReturnType<typeof resolveTemplateConfig>;
+
+// `minimal` and `plain` headers render the same.
+const visibleHeader = (header: ResolvedConfig["header"]) =>
+  header === "minimal" ? "plain" : header;
+
+// dateStyle only shows on standard/marker entries; the other entry styles
+// lay dates out themselves.
+const DATE_STYLE_ENTRY_STYLES = new Set(["standard", "marker"]);
+
+function visibleAxisDiffs(a: ResolvedConfig, b: ResolvedConfig): string[] {
+  return AXIS_KEYS.filter((key) => {
+    if (key === "header") {
+      return visibleHeader(a.header) !== visibleHeader(b.header);
+    }
+    if (key === "dateStyle") {
+      return (
+        DATE_STYLE_ENTRY_STYLES.has(a.entryStyle) &&
+        DATE_STYLE_ENTRY_STYLES.has(b.entryStyle) &&
+        a.dateStyle !== b.dateStyle
+      );
+    }
+    if (key === "headingSidebar") {
+      return (
+        a.columns === 2 &&
+        b.columns === 2 &&
+        a.headingSidebar !== b.headingSidebar
+      );
+    }
+    return a[key] !== b[key];
+  });
+}
+
 describe("template config distinctness", () => {
-  it("covers all 17 templates", () => {
-    expect(TEMPLATE_IDS).toHaveLength(17);
+  it("covers all 19 templates", () => {
+    expect(TEMPLATE_IDS).toHaveLength(19);
   });
 
   it("every pair of templates differs on at least 3 visual axes", () => {
@@ -130,9 +165,7 @@ describe("template config distinctness", () => {
       for (let j = i + 1; j < resolved.length; j++) {
         const a = resolved[i];
         const b = resolved[j];
-        const diffCount = AXIS_KEYS.filter(
-          (key) => a.config[key] !== b.config[key]
-        ).length;
+        const diffCount = visibleAxisDiffs(a.config, b.config).length;
         if (diffCount < 3) {
           failures.push(`${a.id} vs ${b.id}: only ${diffCount} axes differ`);
         }
@@ -175,7 +208,7 @@ describe("template editability parity", () => {
   // Renders every template with InlineEditProvider; ~8s under full-suite load.
   it(
     "exposes the same editable fields in every template",
-    { timeout: 30_000 },
+    { timeout: 60_000 },
     () => {
       const counts = TEMPLATE_IDS.map((id) => {
         const { container, unmount } = render(
