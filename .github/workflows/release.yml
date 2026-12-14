@@ -79,8 +79,10 @@ jobs:
         include:
           - platform: macos-latest
             arch: aarch64
-            args: "--target aarch64-apple-darwin"
+            args: "--target aarch64-apple-darwin --verbose"
             rust-targets: "aarch64-apple-darwin"
+          # --verbose on both macOS legs: without it tauri hides bundle_dmg.sh's
+          # output, so a DMG failure logs only "failed to run bundle_dmg.sh".
           # Intel runner, not macos-latest (arm64): the bundled Node, better-sqlite3
           # and sharp are host-arch binaries, so cross-building from arm64 shipped
           # an Intel app whose server couldn't start. `platform` stays
@@ -88,7 +90,7 @@ jobs:
           - platform: macos-latest
             runner: macos-15-intel
             arch: x86_64
-            args: "--target x86_64-apple-darwin"
+            args: "--target x86_64-apple-darwin --verbose"
             rust-targets: "x86_64-apple-darwin"
           # No explicit --target: builds for the runner's own native triple,
           # so cargo's output stays at target/release/bundle (no <triple>
