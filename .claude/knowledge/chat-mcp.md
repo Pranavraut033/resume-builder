@@ -137,14 +137,18 @@ this install's bundled node + `stdio.js` + `DATABASE_URL`. The old download-a-`.
 - **The plugin repo's `plugin.json` `"description"`/`"version"`** — an independent summary of this MCP surface
   that can drift; bump the version when SKILL.md or the launcher contract changes.
 
+Browser chats (chatgpt.com, claude.ai, Gemini web) can't reach a local stdio server: their connectors need a
+public HTTPS endpoint. Those users get copy-paste mode (`manualProvider.ts`, see llm-runtime.md) instead of MCP.
+
 ## Docs referencing this surface
 
-| File                                                   | Purpose                                                                                                         |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `docs/MCP.md`                                          | Setup/security docs for the MCP server — update when the tool surface or auth story changes.                    |
-| `docs/MCP_ARCHITECTURE.md`                             | Diagrams: tool surface, request lifecycle, `add_job` draft state machine.                                       |
-| `skills/resume-mcp/SKILL.md`                           | Tool-driving runbook for an external MCP host — update when a flow's step sequence changes, in the SAME change. |
-| `src-tauri/src/mcp_server.rs` (`install_mcp_launcher`) | Writes `~/.udaan/bin/udaan-mcp` — the fixed command the hosted plugin's `.mcp.json` runs.                       |
+| File                                                                      | Purpose                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/MCP.md`                                                             | Setup/security docs for the MCP server — update when the tool surface or auth story changes.                                                                                                                                                              |
+| `docs/MCP_ARCHITECTURE.md`                                                | Diagrams: tool surface, request lifecycle, `add_job` draft state machine.                                                                                                                                                                                 |
+| `skills/resume-mcp/SKILL.md`                                              | Tool-driving runbook for an external MCP host — update when a flow's step sequence changes, in the SAME change.                                                                                                                                           |
+| `src-tauri/src/mcp_server.rs` (`install_mcp_launcher`)                    | Writes `~/.udaan/bin/udaan-mcp` — the fixed command the hosted plugin's `.mcp.json` runs.                                                                                                                                                                 |
+| `src-tauri/src/mcp_server.rs` (`connect_claude_desktop`, `connect_codex`) | One-click connect on `/settings/mcp`: writes `mcpServers.udaan` / `[mcp_servers.udaan]` pointing at the same launcher. Claude's JSON is merged, and an invalid file is refused, never overwritten. Codex is a string append, skipped if the table exists. |
 
 ## Manual-trigger UI entry points (not chat/MCP internals, but reach the same purposes)
 

@@ -142,6 +142,10 @@ mid-generation loses it silently. Fine for one job in flight at a time on a loca
   `useFitCheck`; rendering — `useBlockPaginator`, `useResolveCustomization`; UI — `useEscapeKey`,
   `useHideOnScroll`, `useFakeProgress`, `useHydrated`, `useNavigationOnProfileChange`; desktop —
   `useAppUpdater`.
+- **`react-hooks/set-state-in-effect` is an ESLint error here.** Don't reset state in a `useEffect` when an
+  input changes: render a child keyed by that input (`ManualBridgeDialog` keys `BridgeModal` by request id).
+  For a `localStorage` flag, read it with `useSyncExternalStore` and a server snapshot (the home
+  `ConnectAiBanner`).
 
 ## Styling
 

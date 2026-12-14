@@ -32,6 +32,14 @@ instantiate a provider class directly, always go through the factory.
 - `managedProvider.ts` — `ManagedProvider`, an OpenAI-compatible provider pointed at the self-hosted LiteLLM
   gateway in `server/llm-gateway/`, for users without their own key (paid, prepaid credits). Same client-only
   call path as BYOK; the gateway only proxies upstream.
+- `manualProvider.ts` — `ProviderType.MANUAL`, "copy-paste mode" for browser-chat users with no API key.
+  It makes no network call. `runStructuredLLM`/`runLLM` push the prompt (plus `z.toJSONSchema` for structured
+  calls) to `src/store/manualBridgeStore.ts` (a FIFO queue, because `generateApplicationMaterials` asks in
+  parallel) and await the user's paste via `src/components/llm/ManualBridgeDialog.tsx` (mounted in `AppShell`).
+  A paste that fails JSON/zod is re-queued with the error and the previous paste. Cancel → `AbortError`. Usage
+  is always zero tokens. `getEmailModelPair` never falls back to it: background email classification would pop a
+  dialog per email. It's enabled from `/settings/mcp` ("Use copy-paste mode": `setProviderModels` +
+  `setSelectedModel`). It's not listed among Settings' key providers (`requiresAuth: false`).
 - `customProvider.ts` — `ProviderType.CUSTOM`, a user-configurable OpenAI-compatible slot for any
   compatible endpoint (e.g. NVIDIA NIM, a local proxy) the built-in provider list doesn't name. Its base URL
   is stored client-side in `localStorage` via `src/lib/llm/customEndpoint.ts` (`getCustomBaseUrl`/

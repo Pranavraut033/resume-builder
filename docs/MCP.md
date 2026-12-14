@@ -76,7 +76,21 @@ default** — nothing starts until you opt in. Once enabled, note the port
 shown in Settings; you'll need it for the HTTP transport below (stdio doesn't
 need a port).
 
-### 2. Connect Claude Desktop or Claude Code (stdio, recommended)
+### One click: Claude Desktop or Codex
+
+**Settings → Connect your AI** has a **Connect** button for each. It points the app's config at the stable
+launcher `~/.udaan/bin/udaan-mcp`, which this app rewrites on every launch, so the entry keeps working after
+updates. The button needs no toggle and no port. Then restart the host app.
+
+- Claude Desktop: adds `mcpServers.udaan` to `claude_desktop_config.json` (macOS
+  `~/Library/Application Support/Claude/`, Windows `%APPDATA%\Claude\`). Other servers are kept. An invalid JSON
+  file is never overwritten.
+- Codex: appends `[mcp_servers.udaan]` to `~/.codex/config.toml` unless it's already there.
+
+Browser-only chat users (chatgpt.com, claude.ai) can't reach a local server. They use **copy-paste mode** on the
+same page instead (the `manual` LLM provider): no MCP involved.
+
+### 2. Connect Claude Desktop or Claude Code manually (stdio)
 
 Claude Desktop/Code launches the server itself as a subprocess and talks to
 it over stdio — no port, no network exposure, and **no repo clone or

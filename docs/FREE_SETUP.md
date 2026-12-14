@@ -3,7 +3,15 @@
 Udaan doesn't sell you AI credits. You bring your own AI, and it runs on your machine. That means there are
 several ways to use the whole app without paying anyone anything — including without a credit card.
 
-Five options, easiest first:
+**Already pay for ChatGPT, Claude or Gemini?** You don't need any of the options below. Open
+**Settings → Connect your AI**:
+
+- **Claude Desktop or Codex** (Codex runs on a ChatGPT Plus/Pro plan): click **Connect**, restart the app, then
+  ask it to tailor your resume. The app does the work on your existing plan.
+- **A chat site in your browser** (chatgpt.com, claude.ai, gemini.google.com, any plan, even free): click **Use
+  copy-paste mode**. For each AI step Udaan shows a prompt. Paste it into your chat, then paste the reply back.
+
+If you'd rather use an API key, five options, easiest first:
 
 | Option                     | Cost     | Needs a card? | Good for                                                 |
 | -------------------------- | -------- | ------------- | -------------------------------------------------------- |
