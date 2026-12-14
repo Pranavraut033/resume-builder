@@ -1,7 +1,3 @@
-// Adapted from Resumify (https://github.com/Afif718/Resumify)
-// Copyright (c) 2025 M. H. A. Afif
-// Licensed under MIT License
-
 import React from "react";
 
 import { TemplateEngine } from "@/components/job-v2/engine/TemplateEngine";

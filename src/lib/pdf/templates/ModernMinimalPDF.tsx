@@ -1,7 +1,3 @@
-// Adapted from Resumify (https://github.com/Afif718/Resumify)
-// Copyright (c) 2025 M. H. A. Afif
-// Licensed under MIT License
-
 import { Document, Link, Page, Text, View } from "@react-pdf/renderer";
 import React, { memo } from "react";
 

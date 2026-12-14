@@ -76,7 +76,7 @@ footnote, and there's a way around it below.
 
 ### Free and open-source
 
-MIT licensed, and the whole repository is public. That's partly principle and mostly
+GPL-3.0 licensed, and the whole repository is public. That's partly principle and mostly
 practical: an app that claims your data never leaves your laptop is asking you to take its
 word for something you can't observe. You shouldn't have to. Read the code.
 

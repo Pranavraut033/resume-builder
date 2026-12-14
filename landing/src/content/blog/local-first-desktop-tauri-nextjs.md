@@ -216,6 +216,6 @@ part to look at anyone's employment history. For this particular product — whe
 is your home address, your phone number, and every job you've held — that's the right
 trade. For a different product it might not be.
 
-The code is [on GitHub](https://github.com/Pranavraut033/resume-builder), MIT licensed. If
+The code is [on GitHub](https://github.com/Pranavraut033/resume-builder), GPL-3.0 licensed. If
 you're building something similar, the four problems in the middle of this post are the
 ones I'd have wanted to read about first.

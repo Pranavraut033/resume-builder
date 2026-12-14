@@ -35,7 +35,7 @@ export default function LicensesPage() {
       <div className="space-y-8">
         <PageSection title="License">
           <SurfacePanel>
-            {/* Plain MIT text with hard line breaks — rendering it through
+            {/* Plain license text with hard line breaks — rendering it through
                 the markdown pipeline collapses those into run-on
                 paragraphs, so this one is preformatted instead. */}
             <pre className="text-agent-on-surface-variant font-sans text-sm leading-relaxed whitespace-pre-wrap">

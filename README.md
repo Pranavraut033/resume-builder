@@ -1,7 +1,7 @@
 # Udaan
 
 ![CI](https://github.com/Pranavraut033/resume-builder/actions/workflows/ci.yml/badge.svg)
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
+![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)
 ![Next.js](https://img.shields.io/badge/Next.js-16-black.svg)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue.svg)
 ![Tauri](https://img.shields.io/badge/Tauri-2-orange.svg)
@@ -253,6 +253,4 @@ Before committing: `npm run lint:fix && npm run format && npm run type-check`.
 
 ## License
 
-MIT — see [LICENSE](./LICENSE).
-
-This project adapts resume templates and a template/customization system from [Resumify](https://github.com/Afif718/Resumify) by M. H. A. Afif (MIT). See [LICENSE-THIRD-PARTY.md](./LICENSE-THIRD-PARTY.md) for attribution.
+Copyright (c) 2026 Pranav Raut. Licensed under GPL-3.0-or-later — see [LICENSE](./LICENSE).

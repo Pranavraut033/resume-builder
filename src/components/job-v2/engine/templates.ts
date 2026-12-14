@@ -6,11 +6,8 @@ import { ResolvedTemplateConfig, TemplateConfig } from "./types";
  * A "template" is a config object (layout + style tokens), not a
  * ~850-line component. New template = one entry here.
  *
- * Adapted from Resumify (https://github.com/Afif718/Resumify) — each
- * template's column/header/heading/entryStyle/skillStyle/dateStyle/
- * bulletStyle combination is chosen to match that template's Resumify
- * original (or, for the three ids Resumify doesn't ship — compact-modern,
- * two-tone, academic-serif — to give it its own identity). Every pair of
+ * Each template's column/header/heading/entryStyle/skillStyle/dateStyle/
+ * bulletStyle combination gives it its own identity. Every pair of
  * templates differs on at least 3 of those axes, so no two collapse
  * visually — enforced by tests/lib/templateDistinctness.test.ts.
  */

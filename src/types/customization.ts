@@ -6,11 +6,6 @@ import { ALL_FONT_NAMES, LEGACY_FONT_MAP } from "@/lib/fonts/registry";
 
 export type { DateFormat } from "@/lib/date";
 
-/**
- * Adapted from Resumify (https://github.com/Afif718/Resumify)
- * Copyright (c) 2025 M. H. A. Afif
- * Licensed under MIT License
- */
 export type TemplateType =
   | "tech-sidebar"
   | "business-professional"

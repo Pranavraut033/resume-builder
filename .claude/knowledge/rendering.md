@@ -192,8 +192,7 @@ More silent failure modes (found while aligning the engines):
 | `skillLayout.ts`, `credits.ts`    | Pure helpers both engines call so pagination units and two-up decisions can't drift.        |
 
 `src/components/job/templates/TemplateRenderer.tsx` dispatches `customization.template` into `TemplateEngine`,
-falling back to `modern-minimal` for a legacy/unrecognized value. (Originally adapted from the Resumify
-project — see `LICENSE-THIRD-PARTY.md`.)
+falling back to `modern-minimal` for a legacy/unrecognized value.
 
 ### PDF engine (`src/lib/pdf/`)
 

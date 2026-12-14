@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import { REPO, getBase } from '../consts';
 
 const title = 'Terms of Service · Udaan';
-const description = "Terms for using Udaan: what it is, how the AI features work, the MIT license, and the usual no-warranty disclaimer.";
+const description = "Terms for using Udaan: what it is, how the AI features work, the GPL-3.0 license, and the usual no-warranty disclaimer.";
 const lastUpdated = 'September 17, 2026';
 const base = getBase(import.meta.env.BASE_URL);
 ---
@@ -28,11 +28,10 @@ const base = getBase(import.meta.env.BASE_URL);
         description using an AI provider you configure. It is local-first: there is no account to
         create, and your data is stored on your own device. Source code is published at
         <a href={REPO} target="_blank" rel="noopener noreferrer">github.com/Pranavraut033/resume-builder</a>
-        under the MIT License (see
+        under the GNU General Public License v3.0 or later (see
         <a href={`${REPO}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">LICENSE</a>);
         third-party components carry their own licenses, listed in-app under Settings → Third-Party
-        Licenses, including resume templates adapted from
-        <a href="https://github.com/Afif718/Resumify" target="_blank" rel="noopener noreferrer">Resumify</a>.
+        Licenses.
       </p>
 
       <h2>3. No account, nothing to terminate</h2>

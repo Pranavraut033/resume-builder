@@ -1,6 +1,7 @@
 {
   "name": "udaan",
   "version": "1.24.0",
+  "license": "GPL-3.0-or-later",
   "private": true,
   "engines": {
     "node": ">=22.14.0"
