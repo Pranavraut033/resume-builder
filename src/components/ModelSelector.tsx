@@ -138,11 +138,11 @@ export function ModelSelector({
         }}
       >
         <p className="text-xs">
-          No models configured. Go to{" "}
-          <Link href="/settings" className="font-semibold underline">
-            Settings
+          No AI connected.{" "}
+          <Link href="/settings/mcp" className="font-semibold underline">
+            Connect your AI
           </Link>{" "}
-          to select models.
+          to use your ChatGPT, Claude or Gemini subscription. No API key needed.
         </p>
       </div>
     );

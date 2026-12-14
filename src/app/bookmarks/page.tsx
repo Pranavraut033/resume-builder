@@ -95,7 +95,7 @@ export default function BookmarksPage() {
     if (!currentModel || !currentProvider) {
       pushToast({
         title: "Model required",
-        description: "Please select a model first.",
+        description: "Connect your AI first: Settings → Connect your AI.",
         variant: "error",
       });
       return;

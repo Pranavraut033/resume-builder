@@ -22,6 +22,7 @@ import { WhatsNewModal } from "@/components/WhatsNewModal";
 import { useAppUpdaterContext } from "@/contexts/AppUpdaterContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { downloadFile } from "@/lib/download";
+import { openExternalUrl, SUPPORT_URL } from "@/lib/externalLink";
 import {
   setApiKey,
   getApiKey,
@@ -170,6 +171,7 @@ export default function SettingsPage() {
     refreshModels,
     clearError,
     setProviderModels,
+    activeModelPair,
   } = useModelStore();
 
   const loadData = async () => {
@@ -517,6 +519,24 @@ export default function SettingsPage() {
       )}
 
       <div className="space-y-8">
+        <PageSection title="Your AI">
+          <SurfacePanel stack>
+            <SettingsRow
+              label={
+                activeModelPair
+                  ? `Using: ${activeModelPair[0] === ProviderType.MANUAL ? "copy-paste with any chat app" : `${activeModelPair[0]} · ${activeModelPair[1]}`}`
+                  : "No AI connected yet"
+              }
+              description="Use the ChatGPT, Claude or Gemini subscription you already pay for. No API key needed."
+              control={
+                <Link href="/settings/mcp">
+                  <Button size="sm">Connect your AI</Button>
+                </Link>
+              }
+            />
+          </SurfacePanel>
+        </PageSection>
+
         {/* MCP Server — desktop-only, spawns/kills the bundled MCP server */}
         {isTauriContext() && (
           <PageSection title="MCP Server">
@@ -626,201 +646,210 @@ export default function SettingsPage() {
           </PageSection>
         )}
 
-        {/* Cloud LLM Providers — no SurfacePanel wrapper: each ProviderCard
+        {/* API keys are the advanced path — most people connect a chat
+            subscription above. Open by default for anyone already using keys. */}
+        <details open={visibleProviders.length > 0} className="group space-y-8">
+          <summary className="text-agent-on-surface cursor-pointer text-lg font-semibold">
+            Advanced: use your own API key
+          </summary>
+          {/* Cloud LLM Providers — no SurfacePanel wrapper: each ProviderCard
             already carries its own surface background/padding, so nesting
             them in another surface-low p-5 panel just doubled the padding
             around the whole grid without adding anything visually. */}
-        <PageSection title="Cloud LLM Providers">
-          <div className="space-y-4">
-            {visibleProviders.length > 0 ? (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {visibleProviders.map((provider) => {
-                  return (
-                    <ProviderCard
-                      key={provider.type}
-                      providerType={provider.type}
-                      apiKey={keys[provider.type] || ""}
-                      onApiKeyChange={(v) =>
-                        setKeys((prev) => ({ ...prev, [provider.type]: v }))
-                      }
-                      baseUrl={customBaseUrl}
-                      baseUrlError={
-                        provider.type === ProviderType.CUSTOM && customBaseUrl
-                          ? validateCustomBaseUrl(customBaseUrl)
-                          : null
-                      }
-                      onBaseUrlChange={setCustomBaseUrlState}
-                      onSave={() => handleSaveKey(provider.type)}
-                      onValidate={() => handleValidate(provider.type)}
-                      onDelete={() => handleDeleteProvider(provider.type)}
-                      isSaving={savingProvider === provider.type}
-                      isValidating={validatingProvider === provider.type}
-                      validationMessage={
-                        validationResults[provider.type]?.message ?? ""
-                      }
-                      validationSuccess={
-                        validationResults[provider.type]?.success ?? null
-                      }
-                    />
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="text-agent-on-surface-variant text-sm">
-                No providers configured yet. Add one to start generating with
-                your own API key.
-              </p>
-            )}
-            {unconfiguredProviders.length > 0 && (
-              <div className="flex justify-start">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setProviderPickerOpen(true)}
-                >
-                  Add provider
-                </Button>
-              </div>
-            )}
-          </div>
-        </PageSection>
-
-        <Modal
-          isOpen={providerPickerOpen}
-          onClose={() => setProviderPickerOpen(false)}
-          title="Add a provider"
-          size="sm"
-        >
-          <div className="space-y-2">
-            {unconfiguredProviders.map((provider) => {
-              const Icon = PROVIDER_ICONS[provider.type];
-              const meta = PROVIDER_INFO[provider.type];
-              return (
-                <button
-                  key={provider.type}
-                  type="button"
-                  onClick={() => {
-                    setAddedProviders((prev) =>
-                      new Set(prev).add(provider.type)
+          <PageSection title="Cloud LLM Providers">
+            <div className="space-y-4">
+              {visibleProviders.length > 0 ? (
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  {visibleProviders.map((provider) => {
+                    return (
+                      <ProviderCard
+                        key={provider.type}
+                        providerType={provider.type}
+                        apiKey={keys[provider.type] || ""}
+                        onApiKeyChange={(v) =>
+                          setKeys((prev) => ({ ...prev, [provider.type]: v }))
+                        }
+                        baseUrl={customBaseUrl}
+                        baseUrlError={
+                          provider.type === ProviderType.CUSTOM && customBaseUrl
+                            ? validateCustomBaseUrl(customBaseUrl)
+                            : null
+                        }
+                        onBaseUrlChange={setCustomBaseUrlState}
+                        onSave={() => handleSaveKey(provider.type)}
+                        onValidate={() => handleValidate(provider.type)}
+                        onDelete={() => handleDeleteProvider(provider.type)}
+                        isSaving={savingProvider === provider.type}
+                        isValidating={validatingProvider === provider.type}
+                        validationMessage={
+                          validationResults[provider.type]?.message ?? ""
+                        }
+                        validationSuccess={
+                          validationResults[provider.type]?.success ?? null
+                        }
+                      />
                     );
-                    setProviderPickerOpen(false);
-                  }}
-                  className="hover:bg-agent-surface-container flex w-full items-center gap-3 rounded-xl p-3 text-left transition-colors"
-                >
-                  <Icon className="size-5 shrink-0" />
-                  <div className="min-w-0">
-                    <p className="text-agent-on-surface text-sm font-medium">
-                      {meta.name}
-                    </p>
-                    {meta.description && (
-                      <p className="text-agent-on-surface-variant truncate text-xs">
-                        {meta.description}
-                      </p>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </Modal>
-
-        <WhatsNewModal
-          isOpen={whatsNewOpen}
-          onClose={() => setWhatsNewOpen(false)}
-          entries={RELEASE_NOTES}
-        />
-
-        {/* Local LLM — Ollama */}
-        <PageSection title="Local LLM">
-          <SurfacePanel>
-            <p className="text-agent-on-surface-variant text-sm leading-relaxed">
-              Connect to Ollama for 100% private, air-gapped processing. No data
-              ever leaves your machine when using local models.
-            </p>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {/* Status */}
-              <div className="bg-agent-surface-container rounded-xl px-4 py-3">
-                <p className="text-agent-on-surface-variant mb-2 text-xs font-semibold tracking-wider uppercase">
-                  Status
+                  })}
+                </div>
+              ) : (
+                <p className="text-agent-on-surface-variant text-sm">
+                  No providers configured yet. Add one to start generating with
+                  your own API key.
                 </p>
-                <div className="flex items-center gap-2">
-                  <span
-                    className="inline-block h-2 w-2 rounded-full"
-                    style={{
-                      background: modelsByProvider.ollama?.length
-                        ? "var(--color-agent-secondary)"
-                        : "var(--color-agent-outline)",
+              )}
+              {unconfiguredProviders.length > 0 && (
+                <div className="flex justify-start">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setProviderPickerOpen(true)}
+                  >
+                    Add provider
+                  </Button>
+                </div>
+              )}
+            </div>
+          </PageSection>
+
+          <Modal
+            isOpen={providerPickerOpen}
+            onClose={() => setProviderPickerOpen(false)}
+            title="Add a provider"
+            size="sm"
+          >
+            <div className="space-y-2">
+              {unconfiguredProviders.map((provider) => {
+                const Icon = PROVIDER_ICONS[provider.type];
+                const meta = PROVIDER_INFO[provider.type];
+                return (
+                  <button
+                    key={provider.type}
+                    type="button"
+                    onClick={() => {
+                      setAddedProviders((prev) =>
+                        new Set(prev).add(provider.type)
+                      );
+                      setProviderPickerOpen(false);
                     }}
+                    className="hover:bg-agent-surface-container flex w-full items-center gap-3 rounded-xl p-3 text-left transition-colors"
+                  >
+                    <Icon className="size-5 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-agent-on-surface text-sm font-medium">
+                        {meta.name}
+                      </p>
+                      {meta.description && (
+                        <p className="text-agent-on-surface-variant truncate text-xs">
+                          {meta.description}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </Modal>
+
+          <WhatsNewModal
+            isOpen={whatsNewOpen}
+            onClose={() => setWhatsNewOpen(false)}
+            entries={RELEASE_NOTES}
+          />
+
+          {/* Local LLM — Ollama */}
+          <PageSection title="Local LLM">
+            <SurfacePanel>
+              <p className="text-agent-on-surface-variant text-sm leading-relaxed">
+                Connect to Ollama for 100% private, air-gapped processing. No
+                data ever leaves your machine when using local models.
+              </p>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {/* Status */}
+                <div className="bg-agent-surface-container rounded-xl px-4 py-3">
+                  <p className="text-agent-on-surface-variant mb-2 text-xs font-semibold tracking-wider uppercase">
+                    Status
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="inline-block h-2 w-2 rounded-full"
+                      style={{
+                        background: modelsByProvider.ollama?.length
+                          ? "var(--color-agent-secondary)"
+                          : "var(--color-agent-outline)",
+                      }}
+                    />
+                    <span className="text-agent-on-surface text-sm font-medium">
+                      {modelsByProvider.ollama?.length
+                        ? "Ollama Service Detected"
+                        : "Ollama Not Connected"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Host URL */}
+                <div className="bg-agent-surface-container rounded-xl px-4 py-3">
+                  <p className="text-agent-on-surface-variant mb-2 text-xs font-semibold tracking-wider uppercase">
+                    Host URL
+                  </p>
+                  <input
+                    type="text"
+                    value={ollamaHost}
+                    onChange={(e) => setOllamaHost(e.target.value)}
+                    onBlur={handleSaveOllamaHost}
+                    disabled={savingOllamaHost}
+                    placeholder="http://localhost:11434"
+                    className="text-agent-on-surface w-full bg-transparent text-sm outline-none"
                   />
-                  <span className="text-agent-on-surface text-sm font-medium">
-                    {modelsByProvider.ollama?.length
-                      ? "Ollama Service Detected"
-                      : "Ollama Not Connected"}
-                  </span>
                 </div>
               </div>
 
-              {/* Host URL */}
-              <div className="bg-agent-surface-container rounded-xl px-4 py-3">
-                <p className="text-agent-on-surface-variant mb-2 text-xs font-semibold tracking-wider uppercase">
-                  Host URL
-                </p>
-                <input
-                  type="text"
-                  value={ollamaHost}
-                  onChange={(e) => setOllamaHost(e.target.value)}
-                  onBlur={handleSaveOllamaHost}
-                  disabled={savingOllamaHost}
-                  placeholder="http://localhost:11434"
-                  className="text-agent-on-surface w-full bg-transparent text-sm outline-none"
-                />
-              </div>
-            </div>
+              {(modelsByProvider.ollama?.length ?? 0) > 0 && (
+                <div>
+                  <p className="text-agent-on-surface-variant mb-2 text-xs font-medium">
+                    Select Model
+                  </p>
+                  <MultiSelect
+                    value={selectedModelsByProvider.ollama ?? []}
+                    onChange={(models) =>
+                      setProviderModels(ProviderType.OLLAMA, models)
+                    }
+                    options={modelsByProvider.ollama ?? []}
+                    placeholder={
+                      isLoading ? "Loading…" : "Select Ollama models"
+                    }
+                    disabled={isLoading}
+                  />
+                </div>
+              )}
 
-            {(modelsByProvider.ollama?.length ?? 0) > 0 && (
-              <div>
-                <p className="text-agent-on-surface-variant mb-2 text-xs font-medium">
-                  Select Model
-                </p>
-                <MultiSelect
-                  value={selectedModelsByProvider.ollama ?? []}
-                  onChange={(models) =>
-                    setProviderModels(ProviderType.OLLAMA, models)
+              <div className="mt-3 flex justify-end">
+                <Button
+                  variant="gradient"
+                  size="sm"
+                  onClick={() => refreshModels(ProviderType.OLLAMA)}
+                  icon={
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
+                      <polyline points="13 2 13 9 20 9" />
+                      <polyline points="11 22 11 15 4 15" />
+                      <path d="M2 11.5A10 10 0 0 1 20.5 8" />
+                      <path d="M22 12.5A10 10 0 0 1 3.5 16" />
+                    </svg>
                   }
-                  options={modelsByProvider.ollama ?? []}
-                  placeholder={isLoading ? "Loading…" : "Select Ollama models"}
-                  disabled={isLoading}
-                />
+                >
+                  Test Connection
+                </Button>
               </div>
-            )}
-
-            <div className="mt-3 flex justify-end">
-              <Button
-                variant="gradient"
-                size="sm"
-                onClick={() => refreshModels(ProviderType.OLLAMA)}
-                icon={
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  >
-                    <polyline points="13 2 13 9 20 9" />
-                    <polyline points="11 22 11 15 4 15" />
-                    <path d="M2 11.5A10 10 0 0 1 20.5 8" />
-                    <path d="M22 12.5A10 10 0 0 1 3.5 16" />
-                  </svg>
-                }
-              >
-                Test Connection
-              </Button>
-            </div>
-          </SurfacePanel>
-        </PageSection>
+            </SurfacePanel>
+          </PageSection>
+        </details>
 
         {/* Email & Job Application Tracking */}
         <EmailTrackingSettings />
@@ -996,6 +1025,20 @@ export default function SettingsPage() {
                 account. Your resume text is sent only to the AI provider you
                 configure, when you ask for a generation.
               </p>
+            </div>
+
+            <div className="bg-agent-surface-container flex items-center justify-between rounded-xl px-4 py-3">
+              <span className="text-agent-on-surface-variant text-sm">
+                Udaan is free. If it helped you land interviews, you can chip
+                in.
+              </span>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => openExternalUrl(SUPPORT_URL)}
+              >
+                Support Udaan ♥
+              </Button>
             </div>
 
             {/* Version */}

@@ -217,8 +217,7 @@ function BrowsePageInner() {
     if (!currentSelectedModel || !currentSelectedProvider) {
       pushToast({
         title: "Model required",
-        description:
-          "Please select a model in Settings before adding to tracker.",
+        description: "Connect your AI first: Settings → Connect your AI.",
         variant: "error",
       });
       return;

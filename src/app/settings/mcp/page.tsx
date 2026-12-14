@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ReactNode, useEffect, useState } from "react";
 
 import {
@@ -10,8 +11,16 @@ import {
   SurfacePanel,
 } from "@/components/ui";
 import { useToast } from "@/components/ui/ToastProvider";
+import { MANUAL_MODEL } from "@/lib/llm/providers/manualProvider";
 import { createLogger } from "@/lib/logger";
-import { getMcpStdioCommand, McpStdioCommand } from "@/lib/mcpServer";
+import {
+  connectClaudeDesktop,
+  connectCodex,
+  getMcpStdioCommand,
+  McpStdioCommand,
+} from "@/lib/mcpServer";
+import { useModelStore } from "@/store/modelStore";
+import { ProviderType } from "@/types/llm";
 
 const logger = createLogger("SettingsMcpPage");
 
@@ -78,12 +87,74 @@ function Step({
   );
 }
 
+function ConnectButton({
+  appName,
+  connect,
+}: {
+  appName: string;
+  connect: () => Promise<unknown>;
+}) {
+  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+  const { pushToast } = useToast();
+  const onClick = async () => {
+    setState("busy");
+    try {
+      await connect();
+      setState("done");
+    } catch (err) {
+      logger.error(`Connecting ${appName} failed`, { err });
+      setState("idle");
+      pushToast({
+        title: `Couldn't connect ${appName}`,
+        description: String(err),
+        variant: "error",
+      });
+    }
+  };
+  return (
+    <Button size="sm" onClick={onClick} disabled={state !== "idle"}>
+      {state === "done"
+        ? `Done. Restart ${appName}`
+        : state === "busy"
+          ? "Connecting…"
+          : `Connect ${appName}`}
+    </Button>
+  );
+}
+
+function ChoiceCard({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <SurfacePanel stack>
+      <p className="text-agent-on-surface text-base font-semibold">{title}</p>
+      <p className="text-agent-on-surface-variant text-sm leading-relaxed">
+        {description}
+      </p>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </SurfacePanel>
+  );
+}
+
 export default function SettingsMcpPage() {
   const [stdioCommand, setStdioCommand] = useState<McpStdioCommand | null>(
     null
   );
   const [loaded, setLoaded] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const { activeModelPair, setProviderModels, setSelectedModel } =
+    useModelStore();
+  const manualActive = activeModelPair?.[0] === ProviderType.MANUAL;
+  const useCopyPaste = () => {
+    setProviderModels(ProviderType.MANUAL, [MANUAL_MODEL]);
+    setSelectedModel(ProviderType.MANUAL, MANUAL_MODEL);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -113,13 +184,76 @@ export default function SettingsMcpPage() {
       <BackButton />
       <div className="mt-4">
         <PageHeader
-          title="Connect an AI assistant"
-          description="Let an AI assistant you already use — such as Claude Code, Claude Desktop, Codex, or another MCP-compatible tool — read and edit your resumes here. Everything runs on your machine; nothing is uploaded."
+          title="Connect your AI"
+          description="Use the AI subscription you already pay for (ChatGPT, Claude or Gemini). No API key and no extra cost. Your resumes stay on this computer."
         />
       </div>
 
       <div className="space-y-8">
-        <PageSection title="Easiest: install the plugin">
+        <PageSection title="Pick how you use AI">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <ChoiceCard
+              title="I have the Claude app or Codex"
+              description="Best experience. The app does the work by itself: you just chat. Codex works with a ChatGPT Plus/Pro plan."
+            >
+              <ConnectButton
+                appName="Claude Desktop"
+                connect={connectClaudeDesktop}
+              />
+              <ConnectButton appName="Codex" connect={connectCodex} />
+            </ChoiceCard>
+            <ChoiceCard
+              title="I use ChatGPT, Claude or Gemini in a browser"
+              description="Works with any plan, even free ones. Udaan shows you a prompt to copy into your chat, then you paste the answer back."
+            >
+              <Button
+                size="sm"
+                variant={manualActive ? "secondary" : "primary"}
+                onClick={useCopyPaste}
+                disabled={manualActive}
+              >
+                {manualActive ? "Copy-paste mode is on" : "Use copy-paste mode"}
+              </Button>
+            </ChoiceCard>
+            <ChoiceCard
+              title="I have an API key"
+              description="Pay per use with OpenAI, Anthropic, Gemini, OpenRouter and others, or run a free local model with Ollama."
+            >
+              <Link href="/settings">
+                <Button size="sm" variant="secondary">
+                  Add a key in Settings
+                </Button>
+              </Link>
+            </ChoiceCard>
+          </div>
+        </PageSection>
+
+        {stdioCommand && (
+          <PageSection title="Other AI apps (Cursor, VS Code, Gemini CLI…)">
+            <SurfacePanel stack>
+              <p className="text-agent-on-surface-variant text-sm">
+                Add this to the app&apos;s MCP config file:
+              </p>
+              <CopyCodeBlock
+                code={JSON.stringify(
+                  {
+                    mcpServers: {
+                      udaan: {
+                        command: stdioCommand.nodePath,
+                        args: [stdioCommand.stdioPath],
+                        env: { DATABASE_URL: stdioCommand.databaseUrl },
+                      },
+                    },
+                  },
+                  null,
+                  2
+                )}
+              />
+            </SurfacePanel>
+          </PageSection>
+        )}
+
+        <PageSection title="Claude Code: install the plugin">
           <SurfacePanel>
             <p className="text-agent-on-surface-variant text-sm leading-relaxed">
               In Claude Code (or another plugin-aware host like Cowork), run:
