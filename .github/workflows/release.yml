@@ -53,7 +53,7 @@ jobs:
             const fs = require('fs');
             const tag = '${{ steps.resolve_tag.outputs.tag }}';
             const notes = fs.readFileSync('release-notes-section.md', 'utf8').trim();
-            const installSection = `### Installation\n\n**macOS**\n1. Download \`*_aarch64.dmg\` (Apple Silicon: M1/M2/M3/M4) or \`*_x64.dmg\` (Intel) below\n2. Open the downloaded file\n3. Drag **Resume Builder** into **Applications**\n4. On first launch: right-click → Open → Open (to bypass macOS Gatekeeper)\n\n**Windows**\n1. Run the \`*-setup.exe\` installer below\n2. When SmartScreen appears, click **More info** → **Run anyway**\n\n**Linux**\n1. Download the \`*.AppImage\` below, then \`chmod +x\` it and run it directly — no install needed`;
+            const installSection = `### Installation\n\n**macOS**\n1. Download \`*_aarch64.dmg\` (Apple Silicon: M1/M2/M3/M4) or \`*_x64.dmg\` (Intel) below\n2. Open the downloaded file\n3. Drag **Resume Builder** into **Applications**\n\n**Windows**\n1. Run the \`*-setup.exe\` installer below\n2. When SmartScreen appears, click **More info** → **Run anyway**\n\n**Linux**\n1. Download the \`*.AppImage\` below, then \`chmod +x\` it and run it directly — no install needed`;
             const body = notes
               ? `${notes}\n\n${installSection}`
               : `## Resume Builder ${tag}\n\n${installSection}\n\n### Changelog\n\nSee [commits since last release](https://github.com/${{ github.repository }}/commits/${tag}) for full changes.`;
@@ -81,7 +81,12 @@ jobs:
             arch: aarch64
             args: "--target aarch64-apple-darwin"
             rust-targets: "aarch64-apple-darwin"
+          # Intel runner, not macos-latest (arm64): the bundled Node, better-sqlite3
+          # and sharp are host-arch binaries, so cross-building from arm64 shipped
+          # an Intel app whose server couldn't start. `platform` stays
+          # macos-latest so every macOS-only `if:` below still matches.
           - platform: macos-latest
+            runner: macos-15-intel
             arch: x86_64
             args: "--target x86_64-apple-darwin"
             rust-targets: "x86_64-apple-darwin"
@@ -95,7 +100,7 @@ jobs:
           - platform: windows-latest
             args: ""
             rust-targets: ""
-    runs-on: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner || matrix.platform }}
 
     steps:
       - name: Checkout repository
@@ -145,7 +150,7 @@ jobs:
         env:
           DATABASE_URL: "file:./dev.db"
 
-      - name: Import self-signed certificate
+      - name: Import signing certificate
         if: matrix.platform == 'macos-latest'
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -172,6 +177,71 @@ jobs:
           security set-key-partition-list \
             -S apple-tool:,apple: \
             -s -k "$KEYCHAIN_PASSWORD" build.keychain
+
+      # Notarization creds go through $GITHUB_ENV, and only when non-empty: an
+      # unset secret in an `env:` block is still an env var (""), which would
+      # make tauri try to notarize with blank creds on forks / secretless runs.
+      # Either the Apple ID trio or the App Store Connect API key trio works.
+      - name: Configure macOS notarization
+        if: matrix.platform == 'macos-latest'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          for var in APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID APPLE_API_KEY APPLE_API_ISSUER; do
+            if [ -n "${!var}" ]; then echo "$var=${!var}" >> "$GITHUB_ENV"; fi
+          done
+          if [ -n "$APPLE_API_KEY_P8" ]; then
+            KEY_PATH="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY}.p8"
+            printf '%s\n' "$APPLE_API_KEY_P8" > "$KEY_PATH"
+            echo "APPLE_API_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+          fi
+
+      # The bundled Next server (resources/next) ships Mach-O files tauri
+      # doesn't sign: node-bin/node, .node addons, Prisma engines. Notarization
+      # rejects unsigned / non-hardened binaries, so with a real identity we run
+      # tauri's beforeBuildCommand ourselves, sign everything, then tell tauri
+      # to skip the hook (prepareTauriServer.mjs wipes resources/next first,
+      # which would throw the signatures away).
+      - name: Pre-build and sign bundled server (macOS)
+        id: presign
+        if: matrix.platform == 'macos-latest'
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          NODE_OPTIONS: --max-old-space-size=8192
+          # tauri sets this for its own beforeBuildCommand; we run the hook
+          # ourselves here, so pass it on for prepareTauriServer's arch check.
+          TAURI_ENV_ARCH: ${{ matrix.arch }}
+        run: |
+          if [ -z "$APPLE_SIGNING_IDENTITY" ] || [ "$APPLE_SIGNING_IDENTITY" = "-" ]; then
+            echo "No signing identity, skipping (tauri runs beforeBuildCommand, ad-hoc signing)"
+            exit 0
+          fi
+
+          npm run build
+          npm run prepare:tauri-server
+
+          count=0
+          while IFS= read -r -d '' f; do
+            if file -b "$f" | grep -q 'Mach-O'; then
+              codesign --force --options runtime --timestamp \
+                --entitlements src-tauri/node.entitlements \
+                -s "$APPLE_SIGNING_IDENTITY" "$f"
+              count=$((count + 1))
+            fi
+          done < <(find src-tauri/resources/next -type f -print0)
+          echo "Signed $count Mach-O file(s) under resources/next"
+          if [ "$count" -eq 0 ]; then
+            echo "::error::No Mach-O files found under src-tauri/resources/next (expected at least node-bin/node)"
+            exit 1
+          fi
+
+          echo '{"build":{"beforeBuildCommand":""}}' > macos-presigned.conf.json
+          echo "extra_args=--config macos-presigned.conf.json" >> "$GITHUB_OUTPUT"
 
       - name: Create self-signed certificate (Windows)
         if: matrix.platform == 'windows-latest'
@@ -209,8 +279,29 @@ jobs:
           NO_STRIP: "true"
         with:
           releaseId: ${{ needs.create-release.outputs.release_id }}
-          args: ${{ matrix.platform == 'windows-latest' && '--config windows-signing.conf.json' || matrix.args }}
+          args: ${{ matrix.platform == 'windows-latest' && '--config windows-signing.conf.json' || format('{0} {1}', matrix.args, steps.presign.outputs.extra_args) }}
           includeUpdaterJson: false
+
+      # Catches the bundler re-signing resources and dropping the JIT
+      # entitlements, which would break the MCP server Claude Desktop launches.
+      - name: Verify bundled node signature (macOS)
+        if: matrix.platform == 'macos-latest'
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          if [ -z "$APPLE_SIGNING_IDENTITY" ] || [ "$APPLE_SIGNING_IDENTITY" = "-" ]; then
+            echo "Ad-hoc build, skipping"
+            exit 0
+          fi
+          APP=$(find "src-tauri/target/${{ matrix.rust-targets }}/release/bundle/macos" -maxdepth 1 -name "*.app" | head -1)
+          NODE=$(find "$APP/Contents/Resources" -path "*/node-bin/node" -type f | head -1)
+          [ -n "$NODE" ] || { echo "::error::bundled node-bin/node not found in $APP"; exit 1; }
+          codesign --verify --strict --verbose=2 "$APP"
+          codesign --verify --strict --verbose=2 "$NODE"
+          codesign -d --entitlements - "$NODE" 2>&1 | grep -q 'com.apple.security.cs.allow-jit' \
+            || { echo "::error::bundled node lost its JIT entitlement"; exit 1; }
+          "$NODE" -e "process.exit(0)"
+          spctl -a -vv -t exec "$APP" || echo "::warning::spctl assessment failed (expected only if notarization was skipped)"
 
       - name: Cleanup keychain
         if: always() && matrix.platform == 'macos-latest'

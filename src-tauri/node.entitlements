@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Entitlements for the Mach-O files bundled under resources/next (node-bin/node,
+  .node addons, Prisma engines), signed in release.yml's "Pre-build and sign
+  bundled server" step. V8 needs both of these under hardened runtime.
+  No disable-library-validation: every addon is re-signed with our own Team ID.
+  Add it only if a "different Team IDs" dlopen error ever shows up.
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+</dict>
+</plist>
