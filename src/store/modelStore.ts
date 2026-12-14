@@ -401,7 +401,12 @@ export const useModelStore = create<ModelState>()(
 
       getEmailModelPair: (): ModelProviderPair | null => {
         const { emailModelPair, activeModelPair } = get();
-        return emailModelPair ?? activeModelPair;
+        if (emailModelPair) return emailModelPair;
+        // Email classification runs in the background — copy-paste mode would
+        // pop a dialog per email, so it gets no fallback.
+        return activeModelPair?.[0] === ProviderType.MANUAL
+          ? null
+          : activeModelPair;
       },
 
       loadModels: async () => {

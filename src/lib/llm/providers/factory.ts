@@ -22,6 +22,8 @@ import "@pranavraut033/llm-core/providers/register-builtins";
 import "./managedProvider";
 // Side-effect import: registers the user-configurable OpenAI-compatible slot.
 import "./customProvider";
+// Side-effect import: registers the copy-paste (no API key) provider.
+import "./manualProvider";
 
 /**
  * Get a provider instance by type.

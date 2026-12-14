@@ -20,6 +20,7 @@ export const EMPTY_MODELS_MAPS = Object.freeze({
   [ProviderType.OPENROUTER]: [],
   [ProviderType.MANAGED]: [],
   [ProviderType.CUSTOM]: [],
+  [ProviderType.MANUAL]: [],
 } as Record<ProviderType, string[]>);
 
 const logger = createLogger("ClientLLM");

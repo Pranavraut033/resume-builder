@@ -17,6 +17,7 @@ import { CacheInitializer } from "./CacheInitializer";
 import { DevKeySeeder } from "./DevKeySeeder";
 import { ExternalLinkGuard } from "./ExternalLinkGuard";
 import { KeychainNoticeGate } from "./KeychainNoticeGate";
+import { ManualBridgeDialog } from "./llm/ManualBridgeDialog";
 import { McpServerAutostart } from "./McpServerAutostart";
 import { Header } from "./ui";
 import { ToastProvider } from "./ui/ToastProvider";
@@ -40,6 +41,7 @@ export default function AppShell({ children }: AppShellProps) {
             <CacheInitializer />
             <DevKeySeeder />
             <ExternalLinkGuard />
+            <ManualBridgeDialog />
             <KeychainNoticeGate />
             <McpServerAutostart />
             <UpdatePrompt />

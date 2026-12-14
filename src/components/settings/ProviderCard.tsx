@@ -23,6 +23,7 @@ const PROVIDER_ACCENT: Record<ProviderType, string> = {
   [ProviderType.MISTRAL]: "#ff7000",
   [ProviderType.OPENROUTER]: "#6467f2",
   [ProviderType.CUSTOM]: "#6b7280",
+  [ProviderType.MANUAL]: "#6b7280",
 };
 
 export interface ProviderCardProps {

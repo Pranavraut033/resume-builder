@@ -46,6 +46,7 @@ export enum ProviderType {
   OPENROUTER = "openrouter",
   MANAGED = "managed",
   CUSTOM = "custom",
+  MANUAL = "manual",
 }
 
 export interface ResumePromptInput {

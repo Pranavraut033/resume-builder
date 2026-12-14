@@ -27,6 +27,7 @@ export const PROVIDER_ICONS: Record<
   [ProviderType.MISTRAL]: CloudIcon,
   [ProviderType.OPENROUTER]: CloudIcon,
   [ProviderType.CUSTOM]: CloudIcon,
+  [ProviderType.MANUAL]: CloudIcon,
 };
 
 // Build provider info map
