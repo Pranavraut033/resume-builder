@@ -17,6 +17,7 @@ All notable changes to this project are documented in this file.
 - Resume templates regrouped into 19 denser, distinct formats in 5 categories ([5191a37])
 - Cover letters consolidated into 4 letterheads matched to the resume's category ([81126b0])
 - macOS builds are signed with a Developer ID and notarized, so Gatekeeper no longer needs a bypass ([34bf916])
+- Licensed under GPL-3.0-or-later instead of MIT; earlier releases stay MIT
 
 ### Fixed
 

@@ -9,6 +9,7 @@ Use Udaan with no API key at all: connect the AI chat you already pay for, even 
 - **Changed: one model picker,** in the app header and on the job page. It lists every model your provider offers; hide the ones you don't want in Settings.
 - **New look for templates:** 19 denser, more distinct resume formats in 5 categories, and 4 cover-letter letterheads that match them.
 - **Signed and notarized on macOS.** The app opens without any Gatekeeper workaround.
+- **Changed: Udaan is now GPL-3.0-or-later.** Earlier releases stay under MIT.
 - **Fixed: the Intel Mac build** could ship with a server that failed to start.
 
 # v1.23.0 — 2026-10-31
