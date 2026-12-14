@@ -14,14 +14,23 @@ so DOM, PDF, and TXT stay in sync by construction. Adding a template should mean
 you find yourself writing a new component per template, stop and check whether an existing style axis
 expresses it.
 
-## The 17 templates
+## The 19 templates
 
 `TEMPLATE_CONFIG` in `src/components/job-v2/engine/templates.ts` is a
-`Partial<Record<TemplateType, TemplateConfig>>` keyed by:
+`Partial<Record<TemplateType, TemplateConfig>>`. Each `AVAILABLE_TEMPLATES` entry carries a `category`
+(`TEMPLATE_CATEGORIES`, abstract names on purpose — never profession names), which groups the picker and picks
+the default cover letter:
 
-`modern-minimal` · `tech-sidebar` · `creative-modern` · `bjet-professional` · `two-tone` ·
-`business-professional` · `compact-modern` · `academic-serif` · `elegant-timeline` · `euro-sidebar` ·
-`european-modern` · `europass-classic` · `french-elegant` · `executive-classic` · `swiss-grid` · `bold-band` · `ats-clean`
+| Category | Templates |
+| --- | --- |
+| Classic | `business-professional` (Ivy Classic) · `executive-classic` · `academic-serif` · `elegant-timeline` |
+| Compact | `compact-modern` (ATS Compact) · `split-column` · `accent-modern` |
+| Structured | `swiss-grid` · `europass-classic` · `bjet-professional` · `lebenslauf` |
+| Modern | `modern-minimal` · `tech-sidebar` · `european-modern` |
+| Expressive | `creative-modern` · `bold-band` · `two-tone` · `portfolio` · `infographic` |
+
+Retired ids `ats-clean`, `euro-sidebar`, `french-elegant` are not in `TemplateType`; they still load through
+`resolveTemplateId()` / `LEGACY_TEMPLATE_ALIASES` (→ `compact-modern`, `tech-sidebar`, `european-modern`).
 
 `resolveTemplateConfig()` applies defaults once so every engine sees the same fully-resolved config.
 
@@ -30,22 +39,36 @@ expresses it.
 `columns` and `heading` are the only **required** axes. Everything else is optional with a default in
 `CONFIG_DEFAULTS` (`templates.ts`): `header`, `entryStyle`, `photoShape`, `photoFrame`, `skillStyle`,
 `dateStyle`, `bulletStyle`, `sidebarSide`, `sidebarFill`, `headerSpan`, `justifyText`, `nameWeight`,
-`sectionDivider`, `headingAlign` — plus uncounted extras like `columnRatio`, `sectionColumn`,
+`sectionDivider`, `headingAlign`, `languageStyle` (`text` | `dots`) — plus uncounted extras like `columnRatio`, `sectionColumn`,
 `headingSmallCaps`, `headingSidebar`.
 
 **Style axis unions** (from `src/types/customization.ts`):
 
-- `HeadingStyle`: `uppercase`, `underline`, `bar`, `serif`, `plain`, `accent-rule`, `rule-above`, `boxed`
-- `HeaderStyle`: `underline`, `centered`, `band`, `left-accent`, `minimal`, `plain`, `gradient`, `boxed`, `split`, `overline`
-- `EntryStyle`: `standard`, `timeline`, `compact`, `marker`, `table`, `date-column`, `label-column`
+- `HeadingStyle`: `uppercase`, `underline`, `bar`, `serif`, `plain`, `accent-rule`, `rule-above`, `boxed`,
+  `accent-lead` (first 3 letters in `accentColor`, the rest in `textColor` — not the heading colour, which often
+  equals the accent — then a grey rule), `gutter` (label in a 22%-wide left gutter; label + first block are one
+  unit; falls back to `rule-above` in 2-column templates and sidebars; **template-level only** —
+  `validateThemeConfig` rejects it as a per-section override)
+- `HeaderStyle`: `underline`, `centered`, `band`, `left-accent`, `minimal`, `plain`, `gradient`, `boxed`, `split`,
+  `overline`, `photo-right` (Lebenslauf: labelled details table + 4:5 portrait photo top-right). `split` keeps the
+  photo in the filled name block — inside the contact block it squeezed emails/URLs into `fitLabel` "…".
+- `EntryStyle`: `standard`, `timeline`, `compact`, `marker`, `table`, `date-column`, `label-column`, `credits`
+  (`Year │ Title — venue` rows, two-up per `creditsTwoUp()` in `engine/credits.ts`; only projects/volunteer go
+  through `entryStyle`, experience/education fall back to `compact`)
+- `languageStyle: "dots"` draws 5 dots from `parseLanguageLevel()` (`src/lib/languageLevel.ts`, CEFR or words)
+  plus the original text; an unparseable level renders exactly as `text`.
 
 `resolveTemplateConfig()` applies those defaults, so **engines must always read the resolved config**, never a
 raw `TemplateConfig`.
 
-**`tests/lib/templateDistinctness.test.tsx` enforces two invariants**: every pair of the 17 templates differs on
-**≥3 axes**, and all templates expose **identical editable fields**. The second is the one that bites — a new
+**`tests/lib/templateDistinctness.test.tsx` enforces two invariants**: every pair of the 19 templates differs on
+**≥3 visible axes**, and all templates expose **identical editable fields**. The second is the one that bites — a new
 `entryStyle`/`skillStyle` branch must re-wrap the same `EditableText`/`EditableDateRange` fields as the
 `standard` branch, not replace them with plain text, or inline editing silently dies for that template.
+"Visible" is enforced by the comparison rules: `photoShape`/`photoFrame`/`bulletStyle` are not counted (they
+render nothing without a photo, or a one-glyph change), header `minimal` ≡ `plain`, `dateStyle` counts only for
+`standard`/`marker` entries, `headingSidebar` only when both are 2-column. Both tests render every template and
+take ~10–30s under full-suite load — their timeouts are raised for that, not because they hang.
 
 ## Invariants & silent failure modes
 
@@ -75,21 +98,18 @@ These fail green — no type error, no test failure, just wrong output. Know the
   Use `borderTint()` (same file, `src/lib/pdf/resolveStyles.ts`) for any border prop; `withAlpha` stays correct
   for `color`/`backgroundColor` only. This has already recurred once after being fixed for bjet-professional's
   boxed header — the `rule-above`/`boxed` heading styles reintroduced it independently.
-- **Cover-letter templates are now decoupled from resume templates.** `CoverLetterTemplateType` is a separate
-  union of 9 ids (the ones with dedicated DOM + PDF components: `modern-minimal`, `tech-sidebar`,
-  `business-professional`, `elegant-timeline`, `creative-modern`, `bjet-professional`, `compact-modern`,
-  `two-tone`, `academic-serif`). `Customization.coverLetterTemplate` (nullable) lets users pick a
-  cover-letter template independently of their resume template. The resolution order is: (1) explicit
-  `coverLetterTemplate` if set, (2) legacy `euro-sidebar → tech-sidebar` alias for old rows with no
-  `coverLetterTemplate` set, (3) resume `template` itself, (4) `ModernMinimalCoverLetterPDF` as the ultimate
-  fallback. This means resume-only templates like `european-modern`, `europass-classic`, `french-elegant`
-  (which have no cover-letter components) don't need an entry in `COVER_LETTER_TEMPLATE_MAP` — they
-  gracefully fall back to Modern Minimal via step 4, which is the designed default, not a silent bug. The
-  `euro-sidebar → tech-sidebar` alias is preserved **only** in the legacy path (step 2) for backward
-  compatibility with rows created before `coverLetterTemplate` existed. Both `CoverLetterRenderer.tsx` and
-  `pdfExport.ts`'s `generateCoverLetterPDF()` implement this same resolution order.
+- **Cover letters are 4 letterheads, resolved in one place.** `CoverLetterTemplateType` is
+  `business-professional` (Classic), `compact-modern` (Compact), `tech-sidebar` (Sidebar), `creative-modern`
+  (Accent); the picker names come from `AVAILABLE_COVER_LETTER_TEMPLATES`, never from resume names.
+  `resolveCoverLetterTemplate(customization)` (`src/types/customization.ts`) is the only resolver — used by
+  both `CoverLetterRenderer.tsx` and `pdfExport.ts`; never add a second per-id chain. Order: explicit
+  `coverLetterTemplate` (retired ids mapped by `LEGACY_COVER_LETTER_ALIASES`), else the resume template's
+  category via `CATEGORY_COVER_LETTER` (`tech-sidebar` keeps the Sidebar letter). A new resume template needs
+  only its `category`; it never needs a cover-letter entry. Retired resume ids map via `resolveTemplateId()`
+  (`LEGACY_TEMPLATE_ALIASES`), and `validateCustomization()` rewrites both kinds of alias in place instead of
+  throwing.
 - **Cover letter date formatting is centralized in `src/lib/coverLetterDate.ts`** (`formatCoverLetterDate()`)
-  — shared by all nine DOM templates, all nine PDF templates, and TXT export (`resumeToText.ts`). Under the
+  — shared by all four DOM letterheads, all four PDF letterheads, and TXT export (`resumeToText.ts`). Under the
   default `"locale"` `Customization.dateFormat`, it picks DE (`13.08.2026`) vs US (`August 13, 2026`) format
   using the same DE/EU region signal as `regionGuidance.ts`'s `isGermanEuJob()`. Don't reintroduce a
   per-template `new Date().toLocaleDateString(...)` — that's the duplication this file replaced.
@@ -97,7 +117,7 @@ These fail green — no type error, no test failure, just wrong output. Know the
   positions an absolutely-positioned child against the `<Page>`'s border box, not a padding-inset content box
   — a page with `padding` still gets full-bleed coverage with no adjustment. A `-marginPt` "offset" to cancel
   padding (the previous approach) actually pushes the pattern off-page; don't reintroduce it.
-- **A "solid" sidebar fill (`sidebarFill: "solid"`, e.g. tech-sidebar/euro-sidebar) is painted by a separate
+- **A "solid" sidebar fill (`sidebarFill: "solid"`, e.g. tech-sidebar, infographic — honours `sidebarSide: "right"`) is painted by a separate
   `fixed`, absolutely-positioned, full-page-height `View` in `PDFTemplateEngine.tsx`**, not by the sidebar
   column's own `backgroundColor` plus `alignItems: "stretch"`. Flex-stretch fell short of the page bottom on
   short content and didn't repeat per page on multi-page exports.
@@ -106,8 +126,8 @@ These fail green — no type error, no test failure, just wrong output. Know the
 
 Both engines follow one spec (pt; DOM px = pt / 0.75, tokens `--text-doc-*` / `--spacing-page-*` in
 `global.css`). Body 9/10/11 · secondary (company, dates, contact, skills, table cells) body−1 · heading
-12/13.5/15 weight 600 · name 20/24/28 in `primaryColor` · line height 1.375/1.5/1.625 · page margin 24/36/48 on
-every page, never scaled by Size · header→first section 18 · section→section 12 · entry→entry 6, no trailing
+11/12/13 weight 600 · name 18/22/26 in `primaryColor` · line height 1.375/1.5/1.625 · page margin 24/36/48 on
+every page, never scaled by Size · header→first section 12 · section→section 12 · entry→entry 6, no trailing
 margin · bullets 10pt glyph column, 2pt apart. Change a value on both sides or neither.
 
 More silent failure modes (found while aligning the engines):
@@ -123,8 +143,10 @@ More silent failure modes (found while aligning the engines):
 - **A wrapping flex row inside an `alignItems: "center"` parent** is laid out at its unwrapped width; give it
   `alignSelf: "stretch"` (see `ContactLine`).
 - **Pagination units must match**: a DOM paginator block is unbreakable, so the PDF counterpart is
-  `wrap={false}`. `chips`/`list`/`grid`/`columns` skills are one block per category in both engines;
-  `inline`/`table` stay one block (`SINGLE_BLOCK_SKILL_STYLES`). Experience entries split between bullets
+  `wrap={false}`. skills units come from `skillBlockSlices` (`engine/skillLayout.ts`, shared by both
+  engines): `chips`/`list`/`grid` one block per category, `columns` one block per row of N categories
+  (3 in a 1-column template, 2 in a main column, 1 in a sidebar), `inline`/`table` one block for the
+  section (`SINGLE_BLOCK_SKILL_STYLES`). Experience entries split between bullets
   (`splitEntry` in both `sections.tsx`): head + first bullet, then one `continuation` block per bullet that
   pads its own 2pt top inside the entry's rail/indent; `table`/`label-column` entries stay atomic.
 - **Split bullet editors hold the whole list.** Each slice's `BulletListField` gets the full list plus a
@@ -161,12 +183,13 @@ More silent failure modes (found while aligning the engines):
 
 | File                              | Purpose                                                                                     |
 | --------------------------------- | ------------------------------------------------------------------------------------------- |
-| `templates.ts`                    | `TEMPLATE_CONFIG` (all 17) + `resolveTemplateConfig()`.                                     |
+| `templates.ts`                    | `TEMPLATE_CONFIG` (all 19) + `resolveTemplateConfig()`.                                     |
 | `types.ts`                        | `TemplateConfig` and the style-axis unions.                                                 |
 | `buildSections.ts`                | `buildSections()` — resolves order/visibility/custom sections. Shared by all three engines. |
 | `sections.tsx`                    | DOM section registry.                                                                       |
 | `TemplateEngine.tsx`              | DOM/WYSIWYG renderer.                                                                       |
 | `bulletGlyph.ts`, `photoFrame.ts` | Style primitives shared between DOM and PDF.                                                |
+| `skillLayout.ts`, `credits.ts`    | Pure helpers both engines call so pagination units and two-up decisions can't drift.       |
 
 `src/components/job/templates/TemplateRenderer.tsx` dispatches `customization.template` into `TemplateEngine`,
 falling back to `modern-minimal` for a legacy/unrecognized value. (Originally adapted from the Resumify
@@ -184,7 +207,7 @@ Mirrors the DOM engine for `@react-pdf/renderer`.
 | `fonts.ts`              | Font registration for PDF output.                                                                                                                                                                                              |
 | `htmlToPdf.tsx`         | Converts the rich-text HTML stored in resume fields into PDF nodes.                                                                                                                                                            |
 | `fitScale.ts`           | Backs `Customization.fitToPage` — scales font/spacing to force a single page.                                                                                                                                                  |
-| `templates/`            | **Cover-letter PDF templates only** — still one hand-coded component per template (`ModernMinimalCoverLetterPDF.tsx`, `TechSidebarCoverLetterPDF.tsx`, …), plus a legacy `ModernMinimalPDF.tsx` and `shared/SectionGroup.tsx`. |
+| `templates/`            | **Cover-letter PDF templates only** — one hand-coded component per letterhead (4), plus `ModernMinimalPDF.tsx` (no longer rendered by export, but don't delete it: `PDFTemplateEngine.tsx` imports `PDFTemplateProps` from it) and `shared/SectionGroup.tsx`. |
 
 > Cover letters have **no shared engine** — they remain one component per template. That is a known gap, and
 > it is out of scope for the `resume-template-builder` skill.
@@ -230,11 +253,7 @@ Mirrors the DOM engine for `@react-pdf/renderer`.
 1. Add the id to `TemplateType` and a config to `TEMPLATE_CONFIG`.
 2. Prefer composing existing axes. Only add a new axis if none can express the look — and then thread it
    through **both** `engine/sections.tsx` and `pdf/sections.tsx`.
-3. **Optional**: Add a matching cover-letter DOM + PDF component pair (`src/components/job/templates/coverLetter/`
-   and `src/lib/pdf/templates/`) and register both in `CoverLetterRenderer.tsx`'s `templateComponents` map
-   and `pdfExport.ts`'s `COVER_LETTER_TEMPLATE_MAP`. Until you do, the template's cover letter falls back
-   to Modern Minimal (the designed default), so there's no silent bug to fix immediately — defer until a
-   user explicitly requests a custom cover-letter look for that resume template.
+3. Give the `AVAILABLE_TEMPLATES` entry a `category`; that alone picks its default cover letter.
 4. Run `npm run test:run -- tests/lib/templateDistinctness.test.tsx` — it will fail on <3-axis distinctness or
-   a dropped editable field. All 17 templates must pass.
+   a dropped editable field. All 19 templates must pass.
 5. Verify rendered output, not just the test.

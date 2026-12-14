@@ -47,7 +47,7 @@ export const faqs: [string, string][] = [
   ],
   [
     "Does it support European CV conventions, like a photo?",
-    "German and EU conventions are the default, not an add-on. Your profile carries optional fields for a photo, nationality, date of birth, work authorization, and hobbies, and there's a Euro Sidebar template plus an Anschreiben cover-letter style. When the job is EU-based, the tailoring follows German rules: two pages rather than a crammed one, no first-person pronouns, CEFR language levels, no skill bars. Paste a US posting and you get a US résumé instead.",
+    "German and EU conventions are the default, not an add-on. Your profile carries optional fields for a photo, nationality, date of birth, work authorization, and hobbies, and there's a Lebenslauf template (details table and portrait photo) plus an Anschreiben cover-letter style. When the job is EU-based, the tailoring follows German rules: two pages rather than a crammed one, no first-person pronouns, CEFR language levels, no skill bars. Paste a US posting and you get a US résumé instead.",
   ],
   [
     "Can I use it without AI at all?",

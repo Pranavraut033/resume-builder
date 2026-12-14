@@ -23,7 +23,7 @@ structurally correct. Treat "it renders" as necessary but not sufficient.
 
 ## Adding a template
 
-**Default path: a fresh combination of existing axis values.** With 13 templates shipped this is almost always
+**Default path: a fresh combination of existing axis values.** With 19 templates shipped this is almost always
 achievable — a ~30-line diff across three files. Read the existing `TEMPLATE_CONFIG` entries and `AXIS_KEYS`
 in the distinctness test to see what's taken before concluding otherwise.
 
@@ -121,6 +121,9 @@ Required for every design/polish fix and every new template. The dev database is
    don't kill it: `preview_start` with `{url: "http://localhost:3008"}` attaches to it, and it hot-reloads your
    edits too.
 3. Navigate to `/job/<seeded id>`, switch templates via the picker, and screenshot **before** changing anything.
+   Only on the seeded job: picking a template autosaves it **and applies that template's colours**, so switching
+   templates on a real job to "have a look" overwrites the owner's custom palette, and switching back won't
+   restore it.
 4. **PDF:** the in-app export triggers a browser download you can't open. Render it directly — a scratchpad
    script calling `@react-pdf/renderer`'s `renderToFile` on `PDFTemplateEngine` with the same fixture — then
    open it with `Read` (its `pages` parameter renders PDF pages visually). Required whenever you touched a
@@ -128,7 +131,11 @@ Required for every design/polish fix and every new template. The dev database is
    Run that script as a throwaway vitest file under the git-ignored `.scratch/` (the `@/` alias resolves),
    in the default **jsdom** environment — `htmlToPdf` needs `DOMParser`, so `@vitest-environment node` fails.
    Web fonts don't embed there (rasterised pages lose most text), so set `styles.fontFamily = "Helvetica"`
-   for layout checks. Delete the file afterwards: `npm run lint` covers `.scratch/`. The editor's "PDF"
+   for layout checks. Delete the file afterwards: `npm run lint` covers `.scratch/`. While it exists,
+   `npm run test:run` runs it too (vitest doesn't exclude `.scratch/`) — run the suite with
+   `--exclude '.scratch/**'`, or a before/after baseline it writes gets silently overwritten mid-task. A
+   render-every-template harness that uses one customization shows **layout only**: every template gets the
+   same default colours and font, so judge palettes and typefaces in the DOM, not there. The editor's "PDF"
    toolbar button downloads the file; it is not a preview.
 5. Re-screenshot after the fix and compare, in both DOM and (if applicable) PDF.
 6. If you cannot produce a screenshot or rendered PDF, say so and label the change **unverified**. Never
