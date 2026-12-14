@@ -1,3 +1,15 @@
+# v1.24.0 — 2026-12-14
+
+Use Udaan with no API key at all: connect the AI chat you already pay for, even claude.ai in a browser.
+
+- **New: a claude.ai link.** Click **Get a claude.ai link** and add it as a custom connector in claude.ai. Works on any Claude plan, even free, with nothing to install. The link only works while Udaan is open, and **Make a new link** revokes the old one.
+- **New: copy-paste mode** for ChatGPT, Gemini or any other chat site. Udaan gives you the prompt, you paste the reply back.
+- **New: one-click connect** for Claude Desktop and Codex.
+- **Changed: connecting an AI app is now the default setup.** An API key is still supported, just no longer required.
+- **New look for templates:** 19 denser, more distinct resume formats in 5 categories, and 4 cover-letter letterheads that match them.
+- **Signed and notarized on macOS.** The app opens without any Gatekeeper workaround.
+- **Fixed: the Intel Mac build** could ship with a server that failed to start.
+
 # v1.23.0 — 2026-10-31
 
 Four new single-column templates, for when you want a classic, one-flow resume.

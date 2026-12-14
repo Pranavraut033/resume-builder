@@ -2,6 +2,25 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.24.0] - 2026-12-14
+
+### Added
+
+- Get a claude.ai link: a private Cloudflare quick-tunnel URL to the MCP server, so claude.ai in a browser (any plan) can drive Udaan as a custom connector; `cloudflared` ships inside the app, pinned and checksum-verified ([a3f4d82], [9c1a801])
+- Copy-paste mode for people using a chat site without connectors (chatgpt.com, gemini.google.com): Udaan hands you the prompt, you paste back the answer ([2d1dd64])
+- One-click connect for Claude Desktop and Codex ([ed379c9])
+
+### Changed
+
+- Connecting an AI app is now the default setup path; an API key is optional ([138d779])
+- Resume templates regrouped into 19 denser, distinct formats in 5 categories ([5191a37])
+- Cover letters consolidated into 4 letterheads matched to the resume's category ([81126b0])
+- macOS builds are signed with a Developer ID and notarized, so Gatekeeper no longer needs a bypass ([34bf916])
+
+### Fixed
+
+- Building the Intel macOS app on an Apple Silicon host shipped a server that could not start; cross-arch builds are now refused and the Intel build runs on an Intel runner ([b4a8a21], [34bf916])
+
 ## [1.23.0] - 2026-10-31
 
 ### Added
