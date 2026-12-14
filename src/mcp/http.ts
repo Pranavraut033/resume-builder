@@ -7,6 +7,15 @@
  * keeps it off the network; rejecting any request whose Origin isn't
  * localhost-derived (or absent, e.g. curl/MCP Inspector) closes the
  * DNS-rebinding/CSRF gap bind-only leaves open.
+ *
+ * Tunnel mode (`MCP_TUNNEL_TOKEN` set — the desktop app's "Connect claude.ai"
+ * spawns a second copy of this on its own port behind a Cloudflare quick
+ * tunnel): the public URL is the only credential, so every request must hit
+ * `/mcp/<token>` exactly or it gets a 404. The Origin check is skipped there
+ * (requests come from the chat provider's servers; a web page can't know the
+ * token). Stateless + JSON responses: quick tunnels don't carry SSE, and the
+ * host may re-initialize per conversation. Drafts live at module level in
+ * `./draft`, so a fresh server per request loses nothing.
  */
 import { randomUUID } from "node:crypto";
 import http from "node:http";
@@ -16,9 +25,32 @@ import "./db";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 
 import { buildServer } from "./server";
+import { hasTunnelToken } from "./tunnelToken";
 
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.PORT) || 39217;
+const TUNNEL_TOKEN = process.env.MCP_TUNNEL_TOKEN;
+
+async function handleTunnelRequest(
+  req: http.IncomingMessage,
+  res: http.ServerResponse
+) {
+  if (!hasTunnelToken(req.url, TUNNEL_TOKEN)) {
+    res.writeHead(404, { "Content-Type": "text/plain" }).end("Not found");
+    return;
+  }
+  const server = buildServer();
+  const transport = new StreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    enableJsonResponse: true,
+  });
+  res.on("close", () => {
+    void transport.close();
+    void server.close();
+  });
+  await server.connect(transport);
+  await transport.handleRequest(req, res);
+}
 
 function isAllowedOrigin(origin: string | undefined): boolean {
   if (!origin) return true;
@@ -31,6 +63,20 @@ function isAllowedOrigin(origin: string | undefined): boolean {
 }
 
 async function main() {
+  if (TUNNEL_TOKEN) {
+    http
+      .createServer((req, res) => {
+        handleTunnelRequest(req, res).catch((err) => {
+          console.error("[mcp/http] tunnel request failed:", err);
+          if (!res.headersSent) res.writeHead(500).end();
+        });
+      })
+      .listen(PORT, HOST, () => {
+        console.error(`[mcp/http] tunnel mode on http://${HOST}:${PORT}`);
+      });
+    return;
+  }
+
   const server = buildServer();
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: () => randomUUID(),

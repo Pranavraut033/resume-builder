@@ -5,19 +5,25 @@ import { ReactNode, useEffect, useState } from "react";
 
 import {
   BackButton,
+  Badge,
   Button,
   PageHeader,
   PageSection,
   SurfacePanel,
 } from "@/components/ui";
 import { useToast } from "@/components/ui/ToastProvider";
+import { openExternalUrl } from "@/lib/externalLink";
 import { MANUAL_MODEL } from "@/lib/llm/providers/manualProvider";
 import { createLogger } from "@/lib/logger";
 import {
   connectClaudeDesktop,
   connectCodex,
   getMcpStdioCommand,
+  getMcpTunnelStatus,
   McpStdioCommand,
+  newMcpTunnelLink,
+  startMcpTunnel,
+  stopMcpTunnel,
 } from "@/lib/mcpServer";
 import { useModelStore } from "@/store/modelStore";
 import { ProviderType } from "@/types/llm";
@@ -28,7 +34,6 @@ const LIST_COMMAND = "claude mcp list";
 const REMOVE_COMMAND = "claude mcp remove resume-builder";
 const DEV_ADD_COMMAND =
   "claude mcp add resume-builder --scope local -- npm run mcp";
-const TUNNEL_COMMAND = "cloudflared tunnel --url http://127.0.0.1:39217";
 
 function quoteArg(value: string): string {
   return `"${value.replace(/"/g, '\\"')}"`;
@@ -125,15 +130,20 @@ function ConnectButton({
 function ChoiceCard({
   title,
   description,
+  recommended,
   children,
 }: {
   title: string;
   description: string;
+  recommended?: boolean;
   children: ReactNode;
 }) {
   return (
     <SurfacePanel stack>
-      <p className="text-agent-on-surface text-base font-semibold">{title}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-agent-on-surface text-base font-semibold">{title}</p>
+        {recommended && <Badge variant="success">Recommended</Badge>}
+      </div>
       <p className="text-agent-on-surface-variant text-sm leading-relaxed">
         {description}
       </p>
@@ -142,12 +152,85 @@ function ChoiceCard({
   );
 }
 
+function ClaudeWebTunnel() {
+  const [link, setLink] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { pushToast } = useToast();
+
+  useEffect(() => {
+    let cancelled = false;
+    getMcpTunnelStatus()
+      .then((url) => {
+        if (!cancelled) setLink(url);
+      })
+      .catch(() => {
+        // Not in the desktop app: the Start button reports why on click.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const run = async (action: () => Promise<string | null>) => {
+    setBusy(true);
+    try {
+      setLink(await action());
+    } catch (err) {
+      logger.error("claude.ai tunnel failed", { err });
+      pushToast({
+        title: "Couldn't change the claude.ai link",
+        description: String(err),
+        variant: "error",
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const start = () => run(startMcpTunnel);
+  const stop = () => run(() => stopMcpTunnel().then(() => null));
+  const renew = () =>
+    run(async () => {
+      await newMcpTunnelLink();
+      return startMcpTunnel();
+    });
+
+  if (!link) {
+    return (
+      <Button size="sm" onClick={start} disabled={busy}>
+        {busy ? "Starting… (up to 30 s)" : "Get a claude.ai link"}
+      </Button>
+    );
+  }
+  return (
+    <div className="w-full space-y-3">
+      <CopyCodeBlock code={link} />
+      <p className="text-agent-on-surface-variant text-sm leading-relaxed">
+        In claude.ai open Customize → Connectors → + Add → Add custom connector,
+        name it Udaan and paste this link. Then ask Claude to tailor your resume
+        to a job. The link only works while Udaan is open and changes each time
+        you start it, so you&apos;ll need to update the connector then.
+      </p>
+      <p className="text-agent-error text-sm font-medium">
+        Anyone with this link can read and change your resumes. Don&apos;t share
+        it. Stop it when you&apos;re done, or make a new link if it leaked.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" onClick={stop} disabled={busy}>
+          Stop
+        </Button>
+        <Button size="sm" variant="secondary" onClick={renew} disabled={busy}>
+          Make a new link
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export default function SettingsMcpPage() {
   const [stdioCommand, setStdioCommand] = useState<McpStdioCommand | null>(
     null
   );
   const [loaded, setLoaded] = useState(false);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
   const { activeModelPair, setProviderModels, setSelectedModel } =
     useModelStore();
   const manualActive = activeModelPair?.[0] === ProviderType.MANUAL;
@@ -191,19 +274,33 @@ export default function SettingsMcpPage() {
 
       <div className="space-y-8">
         <PageSection title="Pick how you use AI">
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <ChoiceCard
-              title="I have the Claude app or Codex"
-              description="Best experience. The app does the work by itself: you just chat. Codex works with a ChatGPT Plus/Pro plan."
+              title="The Claude app or Codex"
+              recommended
+              description="Best experience: the app does the work by itself and you just chat, with nothing to keep running. Have a Claude plan? Get the free Claude app. Have ChatGPT Plus or Pro? Use Codex."
             >
               <ConnectButton
                 appName="Claude Desktop"
                 connect={connectClaudeDesktop}
               />
               <ConnectButton appName="Codex" connect={connectCodex} />
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => openExternalUrl("https://claude.ai/download")}
+              >
+                Get the Claude app
+              </Button>
             </ChoiceCard>
             <ChoiceCard
-              title="I use ChatGPT, Claude or Gemini in a browser"
+              title="claude.ai in your browser"
+              description="Works on any Claude plan, including Free (one custom connector). Udaan opens a private link that claude.ai can reach while this app is open. If your ChatGPT plan lets you add a custom MCP server, the same link works there."
+            >
+              <ClaudeWebTunnel />
+            </ChoiceCard>
+            <ChoiceCard
+              title="Any chat app, by copy and paste"
               description="Works with any plan, even free ones. Udaan shows you a prompt to copy into your chat, then you paste the answer back."
             >
               <Button
@@ -336,42 +433,6 @@ export default function SettingsMcpPage() {
               remove the registration and re-add it:
             </p>
             <CopyCodeBlock code={REMOVE_COMMAND} />
-          </SurfacePanel>
-        </PageSection>
-
-        <PageSection title="Advanced">
-          <SurfacePanel stack>
-            <button
-              type="button"
-              onClick={() => setAdvancedOpen((v) => !v)}
-              className="text-agent-primary text-left text-sm underline"
-            >
-              {advancedOpen ? "Hide" : "Show"} using this with claude.ai
-              (browser)
-            </button>
-            {advancedOpen && (
-              <div className="space-y-3">
-                <p className="text-agent-on-surface-variant text-sm leading-relaxed">
-                  The steps above connect apps running on your own computer.
-                  claude.ai in a browser can&apos;t reach a server on your
-                  machine at all — its custom connectors are fetched by
-                  Anthropic&apos;s servers, not by your browser, so there is no
-                  setting here that changes that.
-                </p>
-                <p className="text-agent-on-surface-variant text-sm leading-relaxed">
-                  The only way around it is to expose your local server to the
-                  internet with a tunneling tool, for example:
-                </p>
-                <CopyCodeBlock code={TUNNEL_COMMAND} />
-                <p className="text-agent-error text-sm font-medium">
-                  Do this only if you understand the risk: the tunnel URL gives
-                  anyone who has it full read/write access to your resume data,
-                  with no password. Turn the tunnel off as soon as you&apos;re
-                  done, and prefer a desktop or CLI assistant instead whenever
-                  you can.
-                </p>
-              </div>
-            )}
           </SurfacePanel>
         </PageSection>
       </div>

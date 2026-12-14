@@ -1,8 +1,10 @@
 use std::{
     fs,
+    io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
-    sync::Mutex,
+    sync::{mpsc, Mutex},
+    thread,
     time::Duration,
 };
 
@@ -34,6 +36,38 @@ const MCP_SERVER_PORT_PROBE: Duration = Duration::from_millis(300);
 /// Separate from `NextServerState` — this process is independently
 /// started/stopped by the user via the Settings toggle, never auto-started.
 pub struct McpServerState(pub Mutex<Option<Child>>);
+
+/// Port of the second, token-guarded MCP HTTP process that only the tunnel
+/// talks to. Kept apart from `MCP_SERVER_PORT` so the local server stays
+/// token-free and the tunnel can be torn down without touching it.
+const MCP_TUNNEL_PORT: u16 = 39218;
+
+/// How long to wait for cloudflared to print its trycloudflare.com URL.
+const TUNNEL_URL_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// "Connect claude.ai": a Cloudflare quick tunnel to a token-guarded MCP
+/// server. Never auto-started; killed on `RunEvent::Exit` (lib.rs).
+pub struct McpTunnel {
+    server: Child,
+    cloudflared: Child,
+    url: String,
+}
+
+impl McpTunnel {
+    fn alive(&mut self) -> bool {
+        matches!(self.server.try_wait(), Ok(None))
+            && matches!(self.cloudflared.try_wait(), Ok(None))
+    }
+
+    pub fn kill(mut self) {
+        for child in [&mut self.cloudflared, &mut self.server] {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+pub struct McpTunnelState(pub Mutex<Option<McpTunnel>>);
 
 /// Repo root when running under `tauri dev`. `CARGO_MANIFEST_DIR` is
 /// `<repo>/src-tauri`, baked in at compile time — this only ever makes sense
@@ -102,6 +136,8 @@ fn spawn_mcp_server(
     resource_dir: PathBuf,
     app_data_dir: &Path,
     log_file: &Path,
+    port: u16,
+    tunnel_token: Option<&str>,
 ) -> Result<Child, String> {
     let mcp_dir = find_bundled_mcp_dir(&resource_dir)?;
     let node_bin = find_bundled_node_bin(&mcp_dir)?;
@@ -115,9 +151,12 @@ fn spawn_mcp_server(
     let mut command = Command::new(&node_bin);
     command
         .arg(mcp_dir.join("http.js"))
-        .env("PORT", MCP_SERVER_PORT.to_string())
+        .env("PORT", port.to_string())
         .stdout(Stdio::from(stdout_file))
         .stderr(Stdio::from(stderr_file));
+    if let Some(token) = tunnel_token {
+        command.env("MCP_TUNNEL_TOKEN", token);
+    }
 
     if cfg!(debug_assertions) {
         // Dev: mirrors `npm run mcp` — there is no app_data_dir/app.db yet in
@@ -183,7 +222,13 @@ pub fn mcp_server_start(app: tauri::AppHandle) -> Result<u16, String> {
     fs::create_dir_all(&logs_dir).map_err(|e| e.to_string())?;
     let log_path = logs_dir.join("mcp.log");
 
-    let mut child = spawn_mcp_server(resource_dir, &app_data_dir, &log_path)?;
+    let mut child = spawn_mcp_server(
+        resource_dir,
+        &app_data_dir,
+        &log_path,
+        MCP_SERVER_PORT,
+        None,
+    )?;
 
     if !wait_for_local_server("127.0.0.1", MCP_SERVER_PORT, MCP_SERVER_START_TIMEOUT) {
         let _ = child.kill();
@@ -231,6 +276,207 @@ pub fn mcp_server_status(app: tauri::AppHandle) -> Result<bool, String> {
         *guard = None;
     }
     Ok(false)
+}
+
+/// The tunnel URL's secret: 32 random bytes as hex, kept in
+/// `<app_data>/mcp-tunnel-token` (0600) so the link survives restarts of the
+/// tunnel apart from its random hostname. `mcp_tunnel_new_link` deletes it.
+fn tunnel_token(app_data_dir: &Path) -> Result<String, String> {
+    let path = app_data_dir.join("mcp-tunnel-token");
+    if let Ok(existing) = fs::read_to_string(&path) {
+        let existing = existing.trim();
+        if existing.len() == 64 {
+            return Ok(existing.to_string());
+        }
+    }
+    let bytes: [u8; 32] = rand::random();
+    let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    fs::write(&path, &token).map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).map_err(|e| e.to_string())?;
+    }
+    Ok(token)
+}
+
+/// Bundled `resources/cloudflared/` first, then PATH, then Homebrew's dirs
+/// (a GUI app launched from Finder gets a minimal PATH without them).
+fn find_cloudflared(resource_dir: &Path) -> Option<PathBuf> {
+    let exe = if cfg!(windows) {
+        "cloudflared.exe"
+    } else {
+        "cloudflared"
+    };
+    let mut candidates = vec![
+        resource_dir.join("cloudflared").join(exe),
+        resource_dir.join("resources").join("cloudflared").join(exe),
+    ];
+    if let Some(path) = std::env::var_os("PATH") {
+        candidates.extend(std::env::split_paths(&path).map(|dir| dir.join(exe)));
+    }
+    candidates.extend(
+        ["/opt/homebrew/bin", "/usr/local/bin"]
+            .iter()
+            .map(|dir| Path::new(dir).join(exe)),
+    );
+    candidates.into_iter().find(|path| path.is_file())
+}
+
+/// Picks the public URL out of one cloudflared log line, e.g.
+/// `|  https://abc-def.trycloudflare.com   |`. Ignores the API host that
+/// shows up in its error lines.
+fn parse_tunnel_url(line: &str) -> Option<String> {
+    let start = line.find("https://")?;
+    let url: String = line[start..]
+        .chars()
+        .take_while(|c| !c.is_whitespace() && *c != '|')
+        .collect();
+    (url.ends_with(".trycloudflare.com") && !url.starts_with("https://api.")).then_some(url)
+}
+
+/// Starts `cloudflared tunnel --url` and waits for its URL. A thread keeps
+/// draining stderr into `log_path` for the tunnel's whole life, or the pipe
+/// would fill and block cloudflared.
+fn spawn_cloudflared(bin: &Path, log_path: &Path) -> Result<(Child, String), String> {
+    let mut log = fs::File::create(log_path).map_err(|e| e.to_string())?;
+    let mut child = Command::new(bin)
+        .args(["tunnel", "--no-autoupdate", "--url"])
+        .arg(format!("http://127.0.0.1:{MCP_TUNNEL_PORT}"))
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Failed to start cloudflared ({}): {e}", bin.display()))?;
+    let stderr = child.stderr.take().ok_or("cloudflared has no stderr")?;
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let mut tx = Some(tx);
+        for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+            let _ = writeln!(log, "{line}");
+            if let Some(url) = parse_tunnel_url(&line) {
+                if let Some(tx) = tx.take() {
+                    let _ = tx.send(url);
+                }
+            }
+        }
+    });
+    match rx.recv_timeout(TUNNEL_URL_TIMEOUT) {
+        Ok(url) => Ok((child, url)),
+        Err(_) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            Err(format!(
+                "Cloudflare didn't hand out a tunnel address. Check your internet connection, and {} for details. A ~/.cloudflared/config.yaml file also blocks quick tunnels.",
+                log_path.display()
+            ))
+        }
+    }
+}
+
+/// Starts the claude.ai tunnel (or returns the running one's URL): a
+/// token-guarded MCP server on `MCP_TUNNEL_PORT` plus a Cloudflare quick
+/// tunnel to it. Returns `https://<random>.trycloudflare.com/mcp/<token>`.
+#[tauri::command]
+pub fn mcp_tunnel_start(app: tauri::AppHandle) -> Result<String, String> {
+    let state = app.state::<McpTunnelState>();
+    let mut guard = state.0.lock().map_err(|e| e.to_string())?;
+    if let Some(tunnel) = guard.as_mut() {
+        if tunnel.alive() {
+            return Ok(tunnel.url.clone());
+        }
+    }
+    if let Some(dead) = guard.take() {
+        dead.kill();
+    }
+
+    let resource_dir = app.path().resource_dir().map_err(|e| e.to_string())?;
+    let app_data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let logs_dir = app_data_dir.join("logs");
+    fs::create_dir_all(&logs_dir).map_err(|e| e.to_string())?;
+
+    let cloudflared = find_cloudflared(&resource_dir).ok_or(
+        "The tunnel helper (cloudflared) is missing from this install. Reinstall Udaan, or install cloudflared yourself (on a Mac with Homebrew: brew install cloudflared).",
+    )?;
+    if wait_for_local_server("127.0.0.1", MCP_TUNNEL_PORT, MCP_SERVER_PORT_PROBE) {
+        return Err(format!(
+            "Port {MCP_TUNNEL_PORT} is already in use by another process. Quit any other Udaan window and try again."
+        ));
+    }
+
+    let token = tunnel_token(&app_data_dir)?;
+    let server_log = logs_dir.join("mcp-tunnel.log");
+    let mut server = spawn_mcp_server(
+        resource_dir,
+        &app_data_dir,
+        &server_log,
+        MCP_TUNNEL_PORT,
+        Some(&token),
+    )?;
+    if !wait_for_local_server("127.0.0.1", MCP_TUNNEL_PORT, MCP_SERVER_START_TIMEOUT)
+        || !matches!(server.try_wait(), Ok(None))
+    {
+        let _ = server.kill();
+        return Err(format!(
+            "The tunnel's MCP server didn't start. Check {} for details.",
+            server_log.display()
+        ));
+    }
+
+    let (cloudflared, base) =
+        match spawn_cloudflared(&cloudflared, &logs_dir.join("cloudflared.log")) {
+            Ok(started) => started,
+            Err(e) => {
+                let _ = server.kill();
+                let _ = server.wait();
+                return Err(e);
+            }
+        };
+    let url = format!("{base}/mcp/{token}");
+    *guard = Some(McpTunnel {
+        server,
+        cloudflared,
+        url: url.clone(),
+    });
+    Ok(url)
+}
+
+/// Stops the tunnel and its MCP server. No-op if not running.
+#[tauri::command]
+pub fn mcp_tunnel_stop(app: tauri::AppHandle) -> Result<(), String> {
+    let state = app.state::<McpTunnelState>();
+    let mut guard = state.0.lock().map_err(|e| e.to_string())?;
+    if let Some(tunnel) = guard.take() {
+        tunnel.kill();
+    }
+    Ok(())
+}
+
+/// The running tunnel's URL, or `None` (reaping it if either child died).
+#[tauri::command]
+pub fn mcp_tunnel_status(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    let state = app.state::<McpTunnelState>();
+    let mut guard = state.0.lock().map_err(|e| e.to_string())?;
+    if let Some(tunnel) = guard.as_mut() {
+        if tunnel.alive() {
+            return Ok(Some(tunnel.url.clone()));
+        }
+    }
+    if let Some(dead) = guard.take() {
+        dead.kill();
+    }
+    Ok(None)
+}
+
+/// Stops the tunnel and forgets its secret, so any link handed out before
+/// stops working. The next `mcp_tunnel_start` makes a new one.
+#[tauri::command]
+pub fn mcp_tunnel_new_link(app: tauri::AppHandle) -> Result<(), String> {
+    mcp_tunnel_stop(app.clone())?;
+    let app_data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    match fs::remove_file(app_data_dir.join("mcp-tunnel-token")) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
+    }
 }
 
 #[derive(serde::Serialize)]
@@ -443,6 +689,24 @@ mod host_config_tests {
         assert_eq!(v["theme"], "dark");
 
         assert!(merge_claude_config(Some("{not json"), "/l").is_err());
+    }
+
+    #[test]
+    fn tunnel_url_parsed_from_cloudflared_banner() {
+        assert_eq!(
+            parse_tunnel_url("2026-12-14T10:00:00Z INF |  https://calm-fox-12.trycloudflare.com                    |"),
+            Some("https://calm-fox-12.trycloudflare.com".to_string())
+        );
+        assert_eq!(
+            parse_tunnel_url("Requesting new quick Tunnel on trycloudflare.com..."),
+            None
+        );
+        assert_eq!(
+            parse_tunnel_url(
+                "ERR failed to request quick Tunnel: Post \"https://api.trycloudflare.com/tunnel\""
+            ),
+            None
+        );
     }
 
     #[test]

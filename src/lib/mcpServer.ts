@@ -96,3 +96,28 @@ export async function connectCodex(): Promise<boolean> {
   assertTauriContext();
   return invoke<boolean>("connect_codex");
 }
+
+/** Starts the claude.ai tunnel (or returns the running one's link):
+ * `https://<random>.trycloudflare.com/mcp/<secret>`. */
+export async function startMcpTunnel(): Promise<string> {
+  assertTauriContext();
+  return invoke<string>("mcp_tunnel_start");
+}
+
+/** Stops the tunnel. No-op if it isn't running. */
+export async function stopMcpTunnel(): Promise<void> {
+  assertTauriContext();
+  return invoke<void>("mcp_tunnel_stop");
+}
+
+/** The running tunnel's link, or null. */
+export async function getMcpTunnelStatus(): Promise<string | null> {
+  assertTauriContext();
+  return invoke<string | null>("mcp_tunnel_status");
+}
+
+/** Stops the tunnel and forgets its secret, so old links stop working. */
+export async function newMcpTunnelLink(): Promise<void> {
+  assertTauriContext();
+  return invoke<void>("mcp_tunnel_new_link");
+}

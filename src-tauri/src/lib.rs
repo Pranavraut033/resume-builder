@@ -384,6 +384,7 @@ pub fn run() {
             // server only starts when the user turns the Settings toggle on
             // (mcp_server::mcp_server_start), in both dev and release.
             app.manage(mcp_server::McpServerState(Mutex::new(None)));
+            app.manage(mcp_server::McpTunnelState(Mutex::new(None)));
 
             let mut window_config = app
                 .config()
@@ -426,6 +427,10 @@ pub fn run() {
             mcp_server::mcp_server_stdio_command,
             mcp_server::connect_claude_desktop,
             mcp_server::connect_codex,
+            mcp_server::mcp_tunnel_start,
+            mcp_server::mcp_tunnel_stop,
+            mcp_server::mcp_tunnel_status,
+            mcp_server::mcp_tunnel_new_link,
         ])
         .build(tauri::generate_context!())
         .unwrap_or_else(|error| {
@@ -445,6 +450,13 @@ pub fn run() {
                         // instance's bind can race a still-open socket and the
                         // app exits before its window ever appears.
                         let _ = child.wait();
+                    }
+                }
+            }
+            if let Some(state) = app_handle.try_state::<mcp_server::McpTunnelState>() {
+                if let Ok(mut guard) = state.0.lock() {
+                    if let Some(tunnel) = guard.take() {
+                        tunnel.kill();
                     }
                 }
             }
