@@ -87,8 +87,25 @@ updates. The button needs no toggle and no port. Then restart the host app.
   file is never overwritten.
 - Codex: appends `[mcp_servers.udaan]` to `~/.codex/config.toml` unless it's already there.
 
-Browser-only chat users (chatgpt.com, claude.ai) can't reach a local server. They use **copy-paste mode** on the
-same page instead (the `manual` LLM provider): no MCP involved.
+### claude.ai in a browser: a private link
+
+claude.ai's custom connectors are fetched by Anthropic's servers, so they need a public HTTPS address.
+**Get a claude.ai link** on the same page starts a second copy of the HTTP server (port 39218) and a
+[Cloudflare quick tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) to it, then shows
+`https://<random>.trycloudflare.com/mcp/<secret>`. Paste that into claude.ai → Customize → Connectors → Add custom
+connector. Free Claude plans allow one custom connector. A ChatGPT plan that allows custom MCP servers can use
+the same link.
+
+- `cloudflared` ships inside the desktop app (`resources/cloudflared/`, pinned and checksum-verified by
+  `scripts/prepareTauriServer.mjs`), so nothing to install. Dev runs (`npm run tauri dev` without a prepare)
+  fall back to `PATH`, then Homebrew's folders.
+- The link only works while Udaan is open. The hostname changes every time the tunnel starts, so the connector
+  must be updated then. The secret stays the same until **Make a new link**.
+- Cloudflare calls quick tunnels a testing tool with no uptime guarantee and no SSE, so this server answers
+  with plain JSON there.
+
+Chat users who can't add a connector at all use **copy-paste mode** on the same page (the `manual` LLM
+provider): no MCP involved.
 
 ### 2. Connect Claude Desktop or Claude Code manually (stdio)
 
@@ -196,10 +213,15 @@ definition.
   header on every request, so an arbitrary web page's JavaScript can't reach
   it via DNS-rebinding/CSRF even though it's on localhost. The stdio
   transport has no network exposure at all, so this doesn't apply to it.
-- **No bearer token in v1.** Auth is localhost-bind + Origin validation only;
-  there is no separate API key/token to leak or manage for this server. This
-  may change if remote (non-localhost) access is ever supported — not
-  planned today.
+- **No token on the local server.** Auth is localhost-bind + Origin
+  validation only.
+- **The claude.ai link is the password.** The tunnel's server
+  (`MCP_TUNNEL_TOKEN` set) answers only on `/mcp/<64-hex secret>`, compared
+  in constant time; every other path is a 404. It skips the Origin check,
+  since requests come from the chat provider's servers. Anyone holding the
+  link can read and change your resumes, so it runs only while you've turned
+  it on and the app is open. **Make a new link** deletes the secret
+  (`<app data>/mcp-tunnel-token`, mode 0600) so old links die.
 - **No LLM calls, ever.** This server never calls an LLM provider itself. It
   only returns prompts and validates/persists structured results that a
   connected model sends back.

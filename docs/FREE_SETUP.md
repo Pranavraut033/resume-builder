@@ -8,7 +8,9 @@ several ways to use the whole app without paying anyone anything — including w
 
 - **Claude Desktop or Codex** (Codex runs on a ChatGPT Plus/Pro plan): click **Connect**, restart the app, then
   ask it to tailor your resume. The app does the work on your existing plan.
-- **A chat site in your browser** (chatgpt.com, claude.ai, gemini.google.com, any plan, even free): click **Use
+- **claude.ai in your browser** (any Claude plan, even free): click **Get a claude.ai link** and add it as a
+  custom connector in claude.ai. Nothing to install.
+- **Any other chat site** (chatgpt.com, gemini.google.com, any plan, even free): click **Use
   copy-paste mode**. For each AI step Udaan shows a prompt. Paste it into your chat, then paste the reply back.
 
 If you'd rather use an API key, five options, easiest first:
