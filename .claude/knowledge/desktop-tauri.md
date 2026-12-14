@@ -179,7 +179,8 @@ prepare:tauri-server` itself, `codesign`s every Mach-O there with hardened runti
 first, so letting Tauri rerun it silently throws the signatures away. The same step re-signs
 `resources/cloudflared/cloudflared` (Cloudflare signs it with their Team ID; hardened runtime, no entitlements
 — Go needs no JIT). The prepare script downloads that binary from a pinned cloudflared release and checks a
-hardcoded SHA-256 per OS/arch; bumping the version means updating `CLOUDFLARED_ASSETS` too. Notarization secrets reach Tauri only
+hardcoded SHA-256 per OS/arch; bumping the version means updating `CLOUDFLARED_ASSETS` too. Take each digest from the GitHub API's per-asset `digest` field, never the "SHA256
+Checksums" block in the release notes: for 2026.12.0 the notes' darwin `.tgz` values don't match the files. Notarization secrets reach Tauri only
 via `$GITHUB_ENV` when non-empty: a blank-but-set `APPLE_ID` would make Tauri attempt notarization on forks.
 Secret names and setup: `docs/DISTRIBUTION.md`.
 `npm run tauri` wraps the Tauri CLI with `dotenv-cli -e .env`, so Tauri commands get repo env vars.
