@@ -254,6 +254,7 @@ Mirrors the DOM engine for `@react-pdf/renderer`.
 2. Prefer composing existing axes. Only add a new axis if none can express the look — and then thread it
    through **both** `engine/sections.tsx` and `pdf/sections.tsx`.
 3. Give the `AVAILABLE_TEMPLATES` entry a `category`; that alone picks its default cover letter.
-4. Run `npm run test:run -- tests/lib/templateDistinctness.test.tsx` — it will fail on <3-axis distinctness or
-   a dropped editable field. All 19 templates must pass.
+4. Bump `covers all N templates` in `tests/lib/templateDistinctness.test.tsx` **and**
+   `tests/lib/pdf/templateParity.test.tsx`, then run `npm run test:run` — the distinctness test will fail on
+   <3-axis distinctness or a dropped editable field. All 19 templates must pass.
 5. Verify rendered output, not just the test.

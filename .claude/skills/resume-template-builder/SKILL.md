@@ -19,12 +19,14 @@ structurally correct. Treat "it renders" as necessary but not sufficient.
 - Contrast: body and heading text must clear WCAG AA (4.5:1). Check this specifically on
   `sidebarFill: "solid"` sidebars, where text is forced to `theme.backgroundColor` over `primaryColor` and the
   user picks both.
+- A template's `accentColor` colors entry titles in several `entryStyle` branches, so it must also clear 4.5:1
+  on the background — bright accents like `#f59e0b` (about 2.1:1) don't.
 - Visual hierarchy: name > headline > section headings > body. Nothing else competes.
 
 ## Adding a template
 
 **Default path: a fresh combination of existing axis values.** With 19 templates shipped this is almost always
-achievable — a ~30-line diff across three files. Read the existing `TEMPLATE_CONFIG` entries and `AXIS_KEYS`
+achievable — a ~30-line diff across four files. Read the existing `TEMPLATE_CONFIG` entries and `AXIS_KEYS`
 in the distinctness test to see what's taken before concluding otherwise.
 
 **If no existing combination gets the requested look, stop and report** which axis you need and why. Do not
@@ -41,8 +43,8 @@ test coverage, and a mis-threaded branch silently breaks _other_ templates rathe
 2. **`src/components/job-v2/engine/templates.ts`** — add the `TEMPLATE_CONFIG[id]` entry. Confirm the id
    landed in **all three** of `TemplateType`, `AVAILABLE_TEMPLATES`, and `TEMPLATE_CONFIG` — miss the third
    and everything stays green while the template silently renders as Modern Minimal.
-3. **`tests/lib/templateDistinctness.test.tsx`** — bump the `covers all N templates` count. This is the one
-   assertion a new template is supposed to change.
+3. **`tests/lib/templateDistinctness.test.tsx` and `tests/lib/pdf/templateParity.test.tsx`** — bump the
+   `covers all N templates` count in both. These are the only assertions a new template is supposed to change.
 4. Run the gate (below), then `npm run lint:fix && npm run format && npm run type-check`.
 5. Verify visually (below) and confirm distinctness by eye, not just by test.
 
@@ -61,9 +63,10 @@ templates.ts       + "two-tone": { columns: 2, columnRatio: [0.38, 0.62], sectio
                        skillStyle: "columns", bulletStyle: "disc", sidebarFill: "tint",
                        photoShape: "squircle", photoFrame: "shadow" }
 distinctness test  ~ toHaveLength(8) → toHaveLength(9)
+parity test        ~ same count bump
 ```
 
-Three files, no engine changes, no new axis. That is the shape a new template should have.
+Four files, no engine changes, no new axis. That is the shape a new template should have.
 
 ### Adding an axis (only after confirmation)
 
@@ -75,8 +78,6 @@ Three files, no engine changes, no new axis. That is the shape a new template sh
    `resolveStyles.ts`. Not the TXT builders.
 4. **Parity check:** grep both engines for the axis name and confirm branch counts match. No test enforces
    PDF parity — a value implemented in DOM and forgotten in PDF leaves the suite green and the export broken.
-   (`header: "band"` and `"left-accent"` exist on both sides but are unused by any template — available
-   combinations, not gaps.)
 5. Each new DOM branch must wrap the _same_ `EditableText`/`EditableDateRange` fields its siblings use — never
    substitute plain text, or editability parity fails.
 6. Add the axis to `AXIS_KEYS` in the distinctness test.
@@ -106,10 +107,11 @@ from a sibling are photo treatment and date styling, the template is **not** dis
 
 ## Verifying visually
 
-Required for every design/polish fix and every new template. The dev database is normally empty
-(`prisma/dev.db` is 0 bytes on a fresh checkout), so there's no job page to open until you make one.
+Required for every design/polish fix and every new template. The dev server uses the repo-root `dev.db`
+(`DATABASE_URL="file:dev.db"`), not `prisma/dev.db`, which can exist as a 0-byte file. Check the root file first:
+if it has jobs it's the owner's data, so don't seed into it, and read step 3 before switching any of its templates.
 
-1. `npm run db:push` if the database is empty, then seed one realistic job + resume with a throwaway Prisma
+1. If the root `dev.db` is empty, `npm run db:push`, then seed one realistic job + resume with a throwaway Prisma
    script **in the scratchpad** (never committed): 3+ experience entries with 4+ long bullets each, 15+ skills
    across categories, a photo data URL, a long summary, education, and a custom section. Most spacing,
    overflow, contrast, and pagination bugs only appear at real content lengths — the distinctness test's
@@ -125,9 +127,9 @@ Required for every design/polish fix and every new template. The dev database is
    templates on a real job to "have a look" overwrites the owner's custom palette, and switching back won't
    restore it.
 4. **PDF:** the in-app export triggers a browser download you can't open. Render it directly — a scratchpad
-   script calling `@react-pdf/renderer`'s `renderToFile` on `PDFTemplateEngine` with the same fixture — then
-   open it with `Read` (its `pages` parameter renders PDF pages visually). Required whenever you touched a
-   PDF-side branch.
+   script calling `@react-pdf/renderer`'s `renderToFile` on `PDFTemplateEngine` with the same fixture
+   (`tests/lib/pdf/parityFixture.ts` is a rich one) — then open it with `Read` (its `pages` parameter renders
+   PDF pages visually). Required whenever you touched a PDF-side branch.
    Run that script as a throwaway vitest file under the git-ignored `.scratch/` (the `@/` alias resolves),
    in the default **jsdom** environment — `htmlToPdf` needs `DOMParser`, so `@vitest-environment node` fails.
    Web fonts don't embed there (rasterised pages lose most text), so set `styles.fontFamily = "Helvetica"`

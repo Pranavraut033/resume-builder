@@ -119,4 +119,4 @@ own file when it has tools or a model the main thread lacks.
   feature on the `feature/mock-interview` branch. Not wired in on `main`; see
   [`.claude/knowledge/llm-runtime.md`](.claude/knowledge/llm-runtime.md).
 
-<!-- last-sync-docs: 1c4b7190479c40e21a36f13592bb0ed7ad646106 -->
+<!-- last-sync-docs: b1d080fa6be0c537f06a7fba0dfeac029d7273c4 -->
