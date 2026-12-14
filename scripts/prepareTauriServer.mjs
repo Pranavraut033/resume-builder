@@ -193,9 +193,31 @@ function packageRelativePathFor(resolvedFile) {
 // platform-branched) — untested on an actual Windows runner as of writing.
 const NODE_DIST_PLATFORM = { darwin: "darwin", linux: "linux", win32: "win" };
 
+// Tauri's target arch (TAURI_ENV_ARCH, set for beforeBuildCommand) → Node's.
+const NODE_ARCH_FOR_TAURI_ARCH = { x86_64: "x64", aarch64: "arm64" };
+
+// Everything native in the bundle (this Node, better-sqlite3, sharp + libvips)
+// comes from the build host: npm installed host-arch prebuilds, and the Node
+// download below follows os.arch(). So a cross-arch build (`--target
+// x86_64-apple-darwin` on an Apple Silicon host) would silently ship an app
+// whose server can't start on the target machine. Fail instead: build each
+// arch on a native host (release.yml runs the x86_64 leg on an Intel runner).
+// ponytail: no cross-arch fetching of native deps; add it only if native hosts go away.
+function assertHostMatchesTargetArch() {
+  const tauriArch = process.env.TAURI_ENV_ARCH;
+  const targetArch = NODE_ARCH_FOR_TAURI_ARCH[tauriArch];
+  if (targetArch && targetArch !== os.arch()) {
+    throw new Error(
+      `Target arch ${tauriArch} doesn't match build host arch ${os.arch()}: ` +
+        "the bundled Node and native modules would be the wrong architecture. " +
+        "Build this target on a matching host."
+    );
+  }
+}
+
 async function downloadNodeRuntime() {
   const version = process.version; // e.g. "v24.9.0"
-  const arch = os.arch(); // "arm64" | "x64"
+  const arch = os.arch(); // "arm64" | "x64" — equals the target, see assertHostMatchesTargetArch()
   const platform = os.platform();
   const distPlatform = NODE_DIST_PLATFORM[platform];
   if (!distPlatform) {
@@ -376,6 +398,7 @@ async function stripMuslBinaries(dir) {
 }
 
 async function main() {
+  assertHostMatchesTargetArch();
   if (!existsSync(standaloneDir)) {
     throw new Error(
       'Next standalone output not found. Run `next build` with output: "standalone" first.'
