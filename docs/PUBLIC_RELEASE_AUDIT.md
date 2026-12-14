@@ -25,6 +25,11 @@ damaged / from an unidentified developer" — the release workflow's own install
 already tell users to right-click → Open to bypass it, i.e. the broken experience is treated as
 expected rather than fixed.
 **Fix:** get an Apple Developer ID cert, wire `tauri-action`'s notarization env vars into CI.
+**Status — addressed (2026-12-13), pending the first notarized tagged run:** `release.yml` now signs
+the bundled `resources/next` Mach-O files with hardened runtime (`src-tauri/node.entitlements`), passes
+Developer ID + notarization credentials to `tauri-action` (Apple ID or App Store Connect API key), and
+no longer tells users to bypass Gatekeeper. Setup and secret names: `docs/DISTRIBUTION.md` §1 and §5.
+`build.yml`/`canary.yml` still sign ad-hoc.
 
 ### 2. Windows signing is a throwaway self-signed cert, not real Authenticode
 

@@ -2,9 +2,9 @@
 
 Udaan releases ship installers for all three desktop platforms: macOS (`.dmg`), Windows (`.exe` NSIS installer and `.msi`), and Linux (`.deb`, `.rpm`, `.AppImage`) — see `src-tauri/tauri.conf.json`'s `bundle.targets: "all"` and the release matrix in `.github/workflows/release.yml`.
 
-This guide is scoped to **macOS** because that's the only platform with a manual signing step: Apple requires a certificate to avoid the Gatekeeper warning, and setting one up means generating a self-signed cert and wiring it into GitHub Actions secrets (below). Windows and Linux need no equivalent setup:
+This guide is scoped to **macOS** because that's the only platform with a manual signing step: releases are signed with an Apple **Developer ID Application** certificate and notarized by Apple, so Gatekeeper opens the app without a warning. Setting this up means exporting the certificate and wiring it plus notarization credentials into GitHub Actions secrets (below). Without those secrets, CI falls back to ad-hoc signing (forks still build, but users get the Gatekeeper prompt). Windows and Linux need no equivalent setup:
 
-- **Windows** — CI generates a fresh, ephemeral self-signed certificate on every release build (see the "Create self-signed certificate (Windows)" step in `release.yml`). There's no cert to create or store as a secret; SmartScreen just shows a one-time "unknown publisher" warning on install, similar to the macOS Gatekeeper prompt.
+- **Windows** — CI generates a fresh, ephemeral self-signed certificate on every release build (see the "Create self-signed certificate (Windows)" step in `release.yml`). There's no cert to create or store as a secret; SmartScreen just shows a one-time "unknown publisher" warning on install.
 - **Linux** — the `.deb`, `.rpm`, and `.AppImage` bundles aren't code-signed at all; nothing to configure.
 
 All three platforms use the same Ed25519 updater key (Section 2 below) to sign the auto-update payload, regardless of OS.
@@ -20,55 +20,51 @@ All three platforms use the same Ed25519 updater key (Section 2 below) to sign t
 
 ---
 
-## 1. Generate a Self-Signed Code Signing Certificate
+## 1. Developer ID Certificate and Notarization Credentials
 
-Run this once on your Mac. The certificate is stored in your login keychain.
+Requires an active Apple Developer Program membership.
 
-```bash
-# 1. Create a private key
-openssl genrsa -out udaan-key.pem 2048
+### Create and export the certificate
 
-# 2. Create a self-signed certificate (valid for 10 years)
-openssl req -new -x509 -key udaan-key.pem \
-  -out udaan-cert.pem \
-  -days 3650 \
-  -subj "/CN=Udaan Self-Signed/O=Udaan/C=US"
+1. In Xcode → **Settings → Accounts → Manage Certificates**, click **+** → **Developer ID Application**
+   (or create it at developer.apple.com → Certificates, using a CSR from Keychain Access). It lands in your
+   login keychain together with its private key.
+2. Check it's there and copy the full identity name:
 
-# 3. Bundle key + cert into a .p12 file (you'll be prompted for a password)
-openssl pkcs12 -export \
-  -legacy \
-  -inkey udaan-key.pem \
-  -in udaan-cert.pem \
-  -out udaan.p12 \
-  -name "Udaan Self-Signed"
+   ```bash
+   security find-identity -v -p codesigning
+   # e.g. "Developer ID Application: Your Name (TEAMID1234)"
+   ```
 
-# 4. Import the .p12 into your login keychain
-security import udaan.p12 \
-  -k ~/Library/Keychains/login.keychain-db \
-  -T /usr/bin/codesign
+3. In **Keychain Access → My Certificates**, right-click the certificate → **Export…** → save as
+   `udaan-developer-id.p12` with a password. Keep the file out of the repo.
 
-# 5. Clean up key files (keep udaan.p12 for CI/CD)
-rm udaan-key.pem udaan-cert.pem
-```
+### Notarization credentials (pick one)
 
-After import, verify the certificate is visible:
+- **Apple ID + app-specific password**: create an app-specific password at account.apple.com →
+  Sign-In and Security → App-Specific Passwords. Team ID is on developer.apple.com → Membership details.
+- **App Store Connect API key** (no personal Apple ID in CI): App Store Connect → Users and Access →
+  Integrations → App Store Connect API → generate a key with the Developer role. Note the Key ID and Issuer
+  ID and download the `AuthKey_<KEYID>.p8` (downloadable once).
 
-```bash
-security find-identity -v -p codesigning
-# Output should include: "Udaan Self-Signed"
-```
+### Signing identity in Tauri config
 
-### Set the signing identity in Tauri config
+`src-tauri/tauri.conf.json` stays at `"signingIdentity": "-"` (ad-hoc). The real identity comes from the
+`APPLE_SIGNING_IDENTITY` env var, which overrides the config: CI sets it from the secret, and locally you
+can run `APPLE_SIGNING_IDENTITY="Developer ID Application: …" npm run tauri build`. Hardened runtime is on
+by default in Tauri v2; the app's own entitlements (`src-tauri/entitlements.plist`, sandbox off) are unchanged.
 
-Edit `src-tauri/tauri.conf.json` and set the `signingIdentity` field:
+### Bundled binaries (resources/next)
 
-```json
-"macOS": {
-  "signingIdentity": "Udaan Self-Signed"
-}
-```
-
-> **Note**: `src-tauri/tauri.conf.json` currently ships with `signingIdentity` set to `"-"` (ad-hoc signing — no identity required but offers no user verification), which is what local builds and CI use by default. Leave it as `null` to build without code signing at all (useful for quick local tests), or set it to your own certificate's Common Name as above for a real signing identity.
+The app ships its own Node runtime and Next server under `resources/next` (`node-bin/node`, `.node` native
+addons, Prisma engines). Tauri doesn't sign those, and notarization rejects unsigned or non-hardened
+binaries. The release workflow's **Pre-build and sign bundled server (macOS)** step therefore runs
+`npm run build && npm run prepare:tauri-server` itself, signs every Mach-O under `src-tauri/resources/next`
+with hardened runtime and `src-tauri/node.entitlements` (`allow-jit` + `allow-unsigned-executable-memory`,
+needed by V8), and tells Tauri to skip its `beforeBuildCommand` (the prepare script wipes
+`resources/next`, which would discard the signatures). A **Verify bundled node signature** step then checks
+the built `.app`. If a native addon ever fails to load with a "different Team IDs" error, add
+`com.apple.security.cs.disable-library-validation` to `node.entitlements`.
 
 ---
 
@@ -130,8 +126,10 @@ Output locations:
 ### Verify code signing
 
 ```bash
-codesign -vv --deep "src-tauri/target/release/bundle/macos/Udaan.app"
+codesign -vv --deep --strict "src-tauri/target/release/bundle/macos/Udaan.app"
 # Should show: "satisfies its Designated Requirement"
+spctl -a -vv -t exec "src-tauri/target/release/bundle/macos/Udaan.app"
+# Notarized builds show: "accepted  source=Notarized Developer ID"
 ```
 
 ---
@@ -140,16 +138,10 @@ codesign -vv --deep "src-tauri/target/release/bundle/macos/Udaan.app"
 
 1. Double-click the `.dmg` to mount it
 2. Drag **Udaan** → **Applications**
-3. On first launch, macOS Gatekeeper will warn: _"Udaan cannot be verified"_
-4. **To open**: Right-click → **Open** → **Open** in the dialog
+3. Launch it: a notarized build opens with at most the standard "downloaded from the internet" prompt
 
-This is a one-time step; subsequent launches open normally.
-
-Alternatively, users can run:
-
-```bash
-xattr -d com.apple.quarantine /Applications/Udaan.app
-```
+An ad-hoc build (no Developer ID secrets) instead gets _"Udaan cannot be verified"_; open it with
+right-click → **Open** → **Open**, or `xattr -d com.apple.quarantine /Applications/Udaan.app`.
 
 ---
 
@@ -161,17 +153,27 @@ Configure these in your GitHub repository under **Settings → Secrets and varia
 
 | Secret                               | Description                                                                                                              |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `APPLE_CERTIFICATE`                  | Base64-encoded `.p12` certificate file                                                                                   |
+| `APPLE_CERTIFICATE`                  | Base64-encoded Developer ID Application `.p12`                                                                           |
 | `APPLE_CERTIFICATE_PASSWORD`         | Password set during `.p12` export                                                                                        |
-| `APPLE_SIGNING_IDENTITY`             | Common Name from the certificate (e.g. `Udaan Self-Signed`) — if unset, both workflows fall back to ad-hoc signing (`-`) |
+| `APPLE_SIGNING_IDENTITY`             | Full identity, e.g. `Developer ID Application: Your Name (TEAMID1234)` — if unset, CI falls back to ad-hoc signing (`-`) |
 | `KEYCHAIN_PASSWORD`                  | Any strong random password for the temporary CI keychain                                                                 |
+| `APPLE_ID`                           | Notarization option A: Apple ID email                                                                                    |
+| `APPLE_PASSWORD`                     | Notarization option A: app-specific password (not your Apple ID password)                                                |
+| `APPLE_TEAM_ID`                      | Notarization option A: 10-character Team ID                                                                              |
+| `APPLE_API_KEY`                      | Notarization option B: App Store Connect API Key ID                                                                      |
+| `APPLE_API_ISSUER`                   | Notarization option B: Issuer ID                                                                                         |
+| `APPLE_API_KEY_P8`                   | Notarization option B: full contents of `AuthKey_<KEYID>.p8` (CI writes it to a temp file as `APPLE_API_KEY_PATH`)       |
 | `TAURI_SIGNING_PRIVATE_KEY`          | Contents of `~/.tauri/udaan-update.key`                                                                                  |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Password for the update signing key (if set)                                                                             |
+
+Set either option A or option B for notarization, not both. With a signing identity but no notarization
+secrets, the build is Developer ID signed but not notarized (Gatekeeper still warns). Only `release.yml`
+notarizes; `build.yml` and `canary.yml` still sign ad-hoc.
 
 ### Encode the certificate for GitHub Secrets
 
 ```bash
-base64 -i udaan.p12 | pbcopy
+base64 -i udaan-developer-id.p12 | pbcopy
 # Paste the clipboard value into the APPLE_CERTIFICATE secret
 ```
 
@@ -197,7 +199,7 @@ GitHub Actions will automatically:
 
 1. Create a draft GitHub release
 2. Build macOS (arm64 + x64 `.dmg`), Windows (`.exe` NSIS installer + `.msi`), and Linux (`.deb`, `.rpm`, `.AppImage`) installers
-3. Sign macOS with your certificate (or ad-hoc, if `APPLE_SIGNING_IDENTITY` isn't set) and Windows with the CI-generated ephemeral certificate; Linux packages ship unsigned
+3. Sign macOS with your Developer ID (bundled Node/addons first, then the app), notarize and staple it (or ad-hoc sign only, if `APPLE_SIGNING_IDENTITY` isn't set) and Windows with the CI-generated ephemeral certificate; Linux packages ship unsigned
 4. Sign the update package (all platforms) with your Ed25519 key
 5. Upload each platform's installer/`.app.tar.gz` and generated `update.json` to the release
 6. Publish the release (undraft it)
@@ -234,11 +236,15 @@ prerelease on GitHub, for testing platforms other than macOS aarch64.
 
 ### Build fails with "code signing failed"
 
-Check that your certificate Common Name exactly matches `signingIdentity` in `tauri.conf.json`.
+Check that `APPLE_SIGNING_IDENTITY` exactly matches the identity `security find-identity -v -p codesigning` prints, and that `APPLE_CERTIFICATE` holds the matching `.p12` (with private key).
+
+### Notarization rejected
+
+Run `xcrun notarytool log <submission-id> --apple-id … --team-id …` (or `--key/--key-id/--issuer`) to see which file failed. A binary under `resources/next` listed as unsigned or missing hardened runtime means the pre-sign step missed it.
 
 ### "The application is damaged and can't be opened"
 
-This happens when quarantine attributes are set. Run:
+This happens to ad-hoc-signed builds when quarantine attributes are set. Run:
 
 ```bash
 xattr -d com.apple.quarantine /Applications/Udaan.app

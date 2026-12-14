@@ -42,8 +42,9 @@ only updates `dev.db`. Adding a column without updating the migration script shi
 
 ## macOS quarantine
 
-The macOS build is only ad-hoc signed (`signingIdentity: "-"`), so `com.apple.quarantine` propagates from the
-running app to every file it writes — including the bundle the updater extracts on `downloadAndInstall()`.
+Local builds, `build.yml`, `canary.yml` and secretless forks are ad-hoc signed (`signingIdentity: "-"`);
+`release.yml` signs with Developer ID and notarizes (see "Release signing" below). An ad-hoc build propagates
+`com.apple.quarantine` from the running app to every file it writes — including the bundle the updater extracts on `downloadAndInstall()`.
 Left alone, the updated app launches as "damaged" and forces a manual reinstall.
 
 `clear_quarantine` (`src-tauri/src/lib.rs`) runs `xattr -dr com.apple.quarantine` on the app's own `.app`
@@ -161,6 +162,23 @@ window (`core:window:allow-set-focus`/`allow-unminimize` in `capabilities/defaul
 - `npm run build:mcp` (`tsup.mcp.config.ts`) — bundles the MCP server; part of `prebuild`.
 
 Per-target builds: `desktop:build:mac`, `:mac:x64`, `:mac:universal`, `:windows`, `:linux`.
+
+**Never cross-build the bundled server.** `node-bin/node`, better-sqlite3 and sharp/libvips in
+`resources/next` are build-host-arch binaries (npm installs host prebuilds; the Node download follows
+`os.arch()`), so `:mac:x64` on Apple Silicon ships an Intel app whose server can't start.
+`prepareTauriServer.mjs` throws when `TAURI_ENV_ARCH` doesn't match the host; `release.yml` runs the x86_64
+leg on an Intel runner (`matrix.runner`). `:mac:universal` isn't guarded and has the same problem.
+
+## Release signing (macOS)
+
+Tauri signs the app binary but not the Mach-O files under `resources/next`, and notarization rejects those
+unsigned. With a real `APPLE_SIGNING_IDENTITY`, `release.yml` runs `npm run build && npm run
+prepare:tauri-server` itself, `codesign`s every Mach-O there with hardened runtime and
+`src-tauri/node.entitlements` (`allow-jit` + `allow-unsigned-executable-memory`, for V8), then runs Tauri with
+`--config macos-presigned.conf.json` to blank `beforeBuildCommand` — the prepare script `rm`s `resources/next`
+first, so letting Tauri rerun it silently throws the signatures away. Notarization secrets reach Tauri only
+via `$GITHUB_ENV` when non-empty: a blank-but-set `APPLE_ID` would make Tauri attempt notarization on forks.
+Secret names and setup: `docs/DISTRIBUTION.md`.
 `npm run tauri` wraps the Tauri CLI with `dotenv-cli -e .env`, so Tauri commands get repo env vars.
 
 ## Content Security Policy
