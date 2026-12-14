@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { SelectedModelCard } from "@/components/SelectedModelCard";
+import { ModelSelector } from "@/components/ModelSelector";
 
 export default function FindJobsPage() {
   const router = useRouter();
@@ -185,7 +185,7 @@ export default function FindJobsPage() {
 
         {/* ── Right column: model card ── */}
         <div className="hidden w-72 shrink-0 lg:block">
-          <SelectedModelCard />
+          <ModelSelector />
         </div>
       </main>
     </div>

@@ -60,17 +60,17 @@ export function ProviderCard({
 }: ProviderCardProps) {
   const isCustom = providerType === ProviderType.CUSTOM;
   const {
-    selectedModelsByProvider,
+    hiddenModelsByProvider,
     isLoading,
     modelsByProvider,
-    setProviderModels,
+    setHiddenModels,
   } = useModelStore();
   const _modelOptions = modelsByProvider[providerType] ?? [];
   const [showKey, setShowKey] = useState(false);
   const hasFallback = _modelOptions[0] === "fallback";
   const modelOptions = hasFallback ? _modelOptions.slice(1) : _modelOptions;
   const meta = PROVIDER_INFO[providerType];
-  const selectedModels = selectedModelsByProvider[providerType] ?? [];
+  const hiddenModels = hiddenModelsByProvider[providerType] ?? [];
   const isConnected = _modelOptions?.length > 0;
 
   const Icon = PROVIDER_ICONS[providerType];
@@ -311,10 +311,14 @@ export function ProviderCard({
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <MultiSelect
-            value={selectedModels}
-            onChange={(models) => setProviderModels(providerType, models)}
+            value={hiddenModels}
+            onChange={(models) => setHiddenModels(providerType, models)}
             options={modelOptions}
-            placeholder={isLoading ? "Loading models…" : "Select Models"}
+            placeholder={
+              isLoading
+                ? "Loading models…"
+                : "All models shown — pick any to hide"
+            }
             disabled={isLoading}
           />
         </div>

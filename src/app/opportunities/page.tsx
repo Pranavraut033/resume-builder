@@ -29,7 +29,6 @@ import { Button } from "@/components/ui/Button";
 import { FallbackState } from "@/components/ui/FallbackState";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/ToastProvider";
-import { useLLMPageChrome } from "@/contexts/LLMPageChromeContext";
 import { useEmailSync } from "@/hooks/useEmailSync";
 import { useProfileSelection } from "@/hooks/useProfileSelection";
 import { formatTimestamp } from "@/lib";
@@ -55,7 +54,6 @@ function ListingSkeleton() {
 
 export default function OpportunitiesPage() {
   // Save runs the bookmark parse, which needs the model picker in the chrome.
-  useLLMPageChrome(true);
 
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
@@ -256,11 +254,7 @@ export default function OpportunitiesPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <ModelSelector
-            scope="email"
-            variant="compact"
-            label="Email AI model"
-          />
+          <ModelSelector scope="email" />
           <EmailSyncButton />
         </div>
       </div>

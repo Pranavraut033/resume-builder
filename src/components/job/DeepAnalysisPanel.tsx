@@ -720,7 +720,7 @@ export function DeepAnalysisPanel(props: DeepAnalysisPanelProps) {
 
         <div className="flex flex-col gap-2">
           <span className="text-agent-on-surface-variant text-xs">
-            Model: <ModelSelector variant="minimal" />
+            <ModelSelector />
           </span>
           <Button
             onClick={onGenerate}

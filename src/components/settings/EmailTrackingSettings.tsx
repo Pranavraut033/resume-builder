@@ -172,11 +172,7 @@ export function EmailTrackingSettings() {
           label="Email AI Model"
           description="The model that classifies emails and reads job alerts. Uses your primary model unless you pick a dedicated one."
           control={
-            <ModelSelector
-              scope="email"
-              variant="compact"
-              label="Email AI model"
-            />
+            <ModelSelector scope="email" />
           }
         />
 

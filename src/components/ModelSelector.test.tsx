@@ -4,9 +4,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ModelSelector } from "@/components/ModelSelector";
 import { useModelStore } from "@/store/modelStore";
 
-function seed(emailModelPair: [string, string] | null = null) {
+function seed(
+  emailModelPair: [string, string] | null = null,
+  hidden: string[] = []
+) {
   useModelStore.setState({
-    selectedModelsByProvider: { openai: ["gpt-4o", "gpt-4o-mini"] },
+    modelsByProvider: { openai: ["gpt-4o", "gpt-4o-mini", "o3"] },
+    hiddenModelsByProvider: { openai: hidden },
     activeModelPair: ["openai", "gpt-4o"],
     emailModelPair,
   } as never);
@@ -61,5 +65,13 @@ describe("ModelSelector scope", () => {
     render(<ModelSelector scope="email" variant="compact" />);
     fireEvent.click(screen.getByRole("button", { name: /Email AI:/ }));
     expect(screen.queryByText(/Advanced options/)).toBeNull();
+  });
+
+  it("lists every fetched model except the hidden ones", () => {
+    seed(null, ["o3"]);
+    render(<ModelSelector variant="compact" />);
+    fireEvent.click(screen.getByRole("button", { name: /openai - gpt-4o/ }));
+    expect(screen.getByRole("button", { name: "gpt-4o-mini" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "o3" })).toBeNull();
   });
 });

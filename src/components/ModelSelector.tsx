@@ -1,9 +1,9 @@
 /**
  * Model Selector Component (Presenter)
  *
- * Displays preselected models in a modal window.
+ * Lists every fetched model (minus ones hidden in Settings) in a modal.
  * This is a pure presenter component that:
- * - Reads preselected models and last used model from store (read-only)
+ * - Reads visible models and last used model from store (read-only)
  * - Does NOT update any store state
  * - Emits selected model via callback: {model, provider}
  * - Defaults to last used model from store
@@ -18,10 +18,10 @@ import {
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { Button, Icon } from "@/components/ui";
+import { Icon } from "@/components/ui";
 import { Modal } from "@/components/ui/Modal";
 import { PROVIDER_INFO, PROVIDER_ICONS } from "@/lib/llm/providerMetaInfo";
-import { useModelStore } from "@/store/modelStore";
+import { getVisibleModels, useModelStore } from "@/store/modelStore";
 import { ProviderType } from "@/types/llm";
 
 import type { ReasoningEffort } from "@pranavraut033/llm-core";
@@ -41,7 +41,8 @@ interface ModelSelectorProps {
   onModelSelected?: (model: string, provider: ProviderType) => void;
   label?: string;
   className?: string;
-  variant?: "normal" | "compact" | "minimal";
+  /** "compact" = the one header button; "note" = one-line "Using X · Change". */
+  variant?: "note" | "compact";
   /**
    * Which model this picks. "primary" (default) is the app-wide model.
    * "email" is the dedicated Email AI Model (`emailModelPair`): it falls back
@@ -54,11 +55,12 @@ export function ModelSelector({
   onModelSelected,
   label = "Select Model",
   className = "",
-  variant = "normal",
+  variant = "note",
   scope = "primary",
 }: ModelSelectorProps) {
   const {
-    selectedModelsByProvider,
+    modelsByProvider,
+    hiddenModelsByProvider,
     activeModelPair,
     emailModelPair,
     setSelectedModel,
@@ -72,6 +74,7 @@ export function ModelSelector({
   } = useModelStore();
 
   const [isOpen, setIsOpen] = useState(false);
+  const [query, setQuery] = useState("");
 
   const isEmail = scope === "email";
   // Email scope shows the inherited primary model until one is chosen.
@@ -102,17 +105,25 @@ export function ModelSelector({
   const hasAdvancedOptions =
     activeModelSupportsReasoning || activeModelSupportsTemperature;
 
-  // Get preselected models by provider (from settings)
-  const preselectedByProvider = useMemo(
+  // All fetched models minus the ones hidden in Settings.
+  const visibleByProvider = useMemo(
     () =>
-      Object.entries(selectedModelsByProvider)
-        .map(([provider, models]) => ({
-          provider: provider as ProviderType,
-          models: (models || []).filter(Boolean),
-        }))
-        .filter(({ models }) => models.length > 0),
-    [selectedModelsByProvider]
+      getVisibleModels({
+        modelsByProvider,
+        hiddenModelsByProvider,
+        activeModelPair,
+      }),
+    [modelsByProvider, hiddenModelsByProvider, activeModelPair]
   );
+  const q = query.trim().toLowerCase();
+  const shownGroups = q
+    ? visibleByProvider
+        .map((g) => ({
+          ...g,
+          models: g.models.filter((m) => m.toLowerCase().includes(q)),
+        }))
+        .filter((g) => g.models.length > 0)
+    : visibleByProvider;
 
   const handleModelClick = (model: string, provider: ProviderType) => {
     if (isEmail) setEmailModel(provider, model);
@@ -123,12 +134,8 @@ export function ModelSelector({
     // hide them before the user can see or adjust them.
   };
 
-  const selectedProviderInfo = shownPair
-    ? PROVIDER_INFO[shownPair[0]]
-    : undefined;
-
   // Show error state if no models configured
-  if (preselectedByProvider.length === 0) {
+  if (visibleByProvider.length === 0) {
     return (
       <div
         className={`rounded-xl px-4 py-3 ${className}`}
@@ -156,61 +163,7 @@ export function ModelSelector({
   };
   return (
     <>
-      {variant === "normal" ? (
-        <>
-          {/* Current Model Display */}
-          <button
-            type="button"
-            onClick={() => setIsOpen(true)}
-            className="bg-agent-surface-container border-agent-outline-variant mb-4 flex w-full gap-3 rounded-xl border p-3 text-left transition-all hover:shadow-sm active:scale-[0.99]"
-          >
-            {shownPair ? (
-              <>
-                <div className="bg-agent-surface-low flex h-10 w-10 shrink-0 items-center justify-center rounded-lg">
-                  {ActiveIcon && <ActiveIcon className="size-6" />}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-agent-on-surface-variant text-xs font-semibold tracking-wide uppercase">
-                    {selectedProviderInfo?.name || shownPair[0]}
-                    {isInherited && " · primary model"}
-                  </p>
-                  <p
-                    className="text-sm font-semibold"
-                    style={{ color: "var(--color-agent-on-surface)" }}
-                  >
-                    {shownPair[1]}
-                  </p>
-                  {selectedProviderInfo?.description && (
-                    <p className="text-agent-on-surface-variant mt-1 text-xs">
-                      {selectedProviderInfo.description}
-                    </p>
-                  )}
-                </div>
-              </>
-            ) : (
-              <span
-                className="flex-1 text-sm font-medium"
-                style={{ color: "var(--color-agent-on-surface-variant)" }}
-              >
-                {label}
-              </span>
-            )}
-            <Icon
-              name="chevronDown"
-              className="text-agent-on-surface-variant h-4 w-4 shrink-0"
-            />
-          </button>
-
-          {/* Help text */}
-          <p
-            className="mb-4 text-xs"
-            style={{ color: "var(--color-agent-on-surface-variant)" }}
-          >
-            Pick from your pre-selected options. Need to add more? Visit
-            settings.
-          </p>
-        </>
-      ) : variant === "compact" ? (
+      {variant === "compact" ? (
         <button
           type="button"
           onClick={() => setIsOpen(true)}
@@ -231,18 +184,28 @@ export function ModelSelector({
           </div>
           <Icon name="chevronDown" className="h-4 w-4 opacity-60" />
         </button>
-      ) : variant === "minimal" ? (
-        <>
-          {shownPair?.[1]} [{shownPair?.[0]}]{" "}
-          <Button
-            size="sm"
+      ) : (
+        <p
+          className={`text-agent-on-surface-variant flex flex-wrap items-center gap-1 text-xs ${className}`}
+        >
+          {ActiveIcon && <ActiveIcon className="size-3.5" />}
+          <span>
+            {isEmail ? "Email AI uses " : "Using "}
+            <span className="text-agent-on-surface font-medium">
+              {shownPair ? shownPair[1] : "no model"}
+            </span>
+            {isInherited && " (primary)"}
+            {" · "}
+          </span>
+          <button
+            type="button"
             onClick={() => setIsOpen(true)}
-            className="p-0.5 px-1 text-[10px]"
+            className="text-agent-primary font-semibold hover:underline"
           >
-            switch
-          </Button>
-        </>
-      ) : null}
+            Change
+          </button>
+        </p>
+      )}
 
       {/* Modal Window */}
       <Modal
@@ -263,7 +226,7 @@ export function ModelSelector({
               style={{ color: "var(--color-agent-primary)" }}
               onClick={() => setIsOpen(false)}
             >
-              Manage in Settings
+              Hide models in Settings
             </Link>
           </p>
 
@@ -290,7 +253,16 @@ export function ModelSelector({
             </div>
           )}
 
-          {preselectedByProvider.map(({ provider, models }) => {
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search models…"
+            aria-label="Search models"
+            className="border-agent-outline-variant bg-agent-surface-container text-agent-on-surface w-full rounded-lg border px-3 py-2 text-sm outline-none"
+          />
+
+          {shownGroups.map(({ provider, models }) => {
             const providerInfo = PROVIDER_INFO[provider];
 
             return (

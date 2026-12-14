@@ -23,7 +23,7 @@ import type { ReasoningEffort } from "@pranavraut033/llm-core";
 const logger = createLogger("ModelStore");
 
 type ProviderModels = Record<ProviderType, string[]>;
-type SelectedModelsArray = Partial<Record<ProviderType, string[]>>;
+type HiddenModelsByProvider = Partial<Record<ProviderType, string[]>>;
 export type ModelProviderPair = [ProviderType, string]; // [provider, model]
 // Keyed by "provider:model" — reasoning effort is a model-specific preference,
 // not a global one (a non-reasoning model has nothing to set it to).
@@ -60,8 +60,9 @@ interface ModelState {
   // Dedicated model for Email Tracking & Classification (falls back to activeModelPair if null)
   emailModelPair: ModelProviderPair | null;
 
-  // Selected models list by provider (for multi-select UIs)
-  selectedModelsByProvider: SelectedModelsArray;
+  // Models the user hid from the picker, per provider. Everything fetched is
+  // shown unless listed here (see getVisibleModels).
+  hiddenModelsByProvider: HiddenModelsByProvider;
 
   // Reasoning effort preference, per "provider:model"
   reasoningEffortByModel: ReasoningEffortByModel;
@@ -93,7 +94,7 @@ interface ModelState {
   forceFetchModels: (...providers: ProviderType[]) => Promise<void>;
   setSelectedModel: (provider: ProviderType, model: string) => void;
   setEmailModel: (provider: ProviderType | null, model: string | null) => void;
-  setProviderModels: (provider: ProviderType, models: string[]) => void;
+  setHiddenModels: (provider: ProviderType, models: string[]) => void;
   setReasoningEffort: (
     provider: ProviderType,
     model: string,
@@ -118,8 +119,6 @@ interface ModelState {
   getSelectedModel: () => string | null;
   getSelectedProvider: () => ProviderType | null;
   getEmailModelPair: () => ModelProviderPair | null;
-  getSelectedModelsForProvider: (provider: ProviderType) => string[] | null;
-  getAllSelectedModels: () => SelectedModelsArray;
   getReasoningEffort: (
     provider: ProviderType,
     model: string
@@ -144,7 +143,7 @@ export const useModelStore = create<ModelState>()(
   persist(
     (set, get) => ({
       modelsByProvider: { ...EMPTY_MODELS_MAPS },
-      selectedModelsByProvider: {},
+      hiddenModelsByProvider: {},
       reasoningEffortByModel: {},
       temperatureByModel: {},
       topPByModel: {},
@@ -238,10 +237,10 @@ export const useModelStore = create<ModelState>()(
         }
       },
 
-      setProviderModels: (provider: ProviderType, models: string[]) => {
+      setHiddenModels: (provider: ProviderType, models: string[]) => {
         set((state) => ({
-          selectedModelsByProvider: {
-            ...state.selectedModelsByProvider,
+          hiddenModelsByProvider: {
+            ...state.hiddenModelsByProvider,
             [provider]: models,
           },
         }));
@@ -338,17 +337,6 @@ export const useModelStore = create<ModelState>()(
 
         return selectedModel ? selectedModel[0] : null;
       },
-      getSelectedModelsForProvider: (
-        provider: ProviderType
-      ): string[] | null => {
-        const { selectedModelsByProvider } = get();
-        return selectedModelsByProvider[provider] || null;
-      },
-      getAllSelectedModels: (): SelectedModelsArray => {
-        const { selectedModelsByProvider } = get();
-        return selectedModelsByProvider;
-      },
-
       getReasoningEffort: (
         provider: ProviderType,
         model: string
@@ -424,7 +412,7 @@ export const useModelStore = create<ModelState>()(
       partialize: (state) => ({
         activeModelPair: state.activeModelPair,
         emailModelPair: state.emailModelPair,
-        selectedModelsByProvider: state.selectedModelsByProvider,
+        hiddenModelsByProvider: state.hiddenModelsByProvider,
         reasoningEffortByModel: state.reasoningEffortByModel,
         temperatureByModel: state.temperatureByModel,
         topPByModel: state.topPByModel,
@@ -433,3 +421,35 @@ export const useModelStore = create<ModelState>()(
     }
   )
 );
+
+/**
+ * Models the picker lists: every fetched model minus the ones the user hid.
+ * Copy-paste (MANUAL) has nothing to fetch, so it shows only while active.
+ */
+export function getVisibleModels(
+  state: Pick<
+    ModelState,
+    "modelsByProvider" | "hiddenModelsByProvider" | "activeModelPair"
+  >
+): { provider: ProviderType; models: string[] }[] {
+  const { modelsByProvider, hiddenModelsByProvider, activeModelPair } = state;
+  const groups = Object.entries(modelsByProvider)
+    .filter(([p]) => p !== ProviderType.MANUAL)
+    .map(([p, models]) => {
+      const provider = p as ProviderType;
+      const hidden = new Set(hiddenModelsByProvider[provider] ?? []);
+      return {
+        provider,
+        models: (models ?? []).filter(
+          (m) => m && m !== "fallback" && !hidden.has(m)
+        ),
+      };
+    });
+  if (activeModelPair?.[0] === ProviderType.MANUAL) {
+    groups.push({
+      provider: ProviderType.MANUAL,
+      models: [activeModelPair[1]],
+    });
+  }
+  return groups.filter((g) => g.models.length > 0);
+}

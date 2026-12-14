@@ -156,7 +156,7 @@ export function FitCheckDrawer({
               </p>
             </div>
 
-            <ModelSelector label="Select model" variant="compact" />
+            <ModelSelector />
 
             <button
               onClick={handleStart}

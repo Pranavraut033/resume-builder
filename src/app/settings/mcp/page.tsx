@@ -231,11 +231,9 @@ export default function SettingsMcpPage() {
     null
   );
   const [loaded, setLoaded] = useState(false);
-  const { activeModelPair, setProviderModels, setSelectedModel } =
-    useModelStore();
+  const { activeModelPair, setSelectedModel } = useModelStore();
   const manualActive = activeModelPair?.[0] === ProviderType.MANUAL;
   const useCopyPaste = () => {
-    setProviderModels(ProviderType.MANUAL, [MANUAL_MODEL]);
     setSelectedModel(ProviderType.MANUAL, MANUAL_MODEL);
   };
 

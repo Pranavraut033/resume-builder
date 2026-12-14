@@ -78,7 +78,7 @@ export function GenerateCoverLetterModal({
   return (
     <Modal isOpen={open} onClose={onClose} title="Generate cover letter">
       <div className="flex flex-col gap-3">
-        <ModelSelector label="Model" />
+        <ModelSelector />
 
         <div>
           <label className="text-agent-on-surface-variant mb-1 block text-xs font-medium">

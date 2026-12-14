@@ -157,7 +157,7 @@ export function ChatPanel({ onClose: _close }: ChatPanelProps) {
           <p className="text-agent-on-surface-variant mb-4 text-xs font-semibold tracking-widest uppercase">
             Model
           </p>
-          <ModelSelector className="w-full" />
+          <ModelSelector />
 
           <p className="text-agent-on-surface-variant mt-6 mb-4 text-xs leading-relaxed">
             The selected model will be used for all chat operations in this
@@ -203,7 +203,7 @@ export function ChatPanel({ onClose: _close }: ChatPanelProps) {
           <div className="border-agent-outline-variant shrink-0 border-t px-3 pt-2 pb-3">
             {isProviderReady ? (
               <p className="text-agent-on-surface-variant mb-2 text-[10px]">
-                Using <ModelSelector variant="minimal" />.
+                <ModelSelector />
               </p>
             ) : providerError ? (
               <p className="text-agent-error mb-2 flex items-center gap-2 text-[10px]">

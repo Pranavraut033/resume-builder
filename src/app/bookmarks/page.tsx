@@ -10,7 +10,6 @@ import BookmarkToolbar from "@/components/bookmarks/BookmarkToolbar";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/ToastProvider";
-import { useLLMPageChrome } from "@/contexts/LLMPageChromeContext";
 import useDeleteJob from "@/hooks/useDeleteJob";
 import { useProfileQuery } from "@/hooks/useProfileQuery";
 import { useProfileSelection } from "@/hooks/useProfileSelection";
@@ -22,8 +21,6 @@ import { JobDetailsSchema } from "@/types/resume";
 const CLEANUP_DEFAULT_DAYS = 30;
 
 export default function BookmarksPage() {
-  useLLMPageChrome(true);
-
   const [urlInput, setUrlInput] = useState("");
   const [search, setSearch] = useState("");
   const [fitLevels, setFitLevels] = useState<FitLevel[]>([]);

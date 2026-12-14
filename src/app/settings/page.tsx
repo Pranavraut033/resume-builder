@@ -164,13 +164,13 @@ export default function SettingsPage() {
 
   const {
     modelsByProvider,
-    selectedModelsByProvider,
+    hiddenModelsByProvider,
     error,
     isLoading,
     loadModels,
     refreshModels,
     clearError,
-    setProviderModels,
+    setHiddenModels,
     activeModelPair,
   } = useModelStore();
 
@@ -807,16 +807,18 @@ export default function SettingsPage() {
               {(modelsByProvider.ollama?.length ?? 0) > 0 && (
                 <div>
                   <p className="text-agent-on-surface-variant mb-2 text-xs font-medium">
-                    Select Model
+                    Hidden models
                   </p>
                   <MultiSelect
-                    value={selectedModelsByProvider.ollama ?? []}
+                    value={hiddenModelsByProvider.ollama ?? []}
                     onChange={(models) =>
-                      setProviderModels(ProviderType.OLLAMA, models)
+                      setHiddenModels(ProviderType.OLLAMA, models)
                     }
                     options={modelsByProvider.ollama ?? []}
                     placeholder={
-                      isLoading ? "Loading…" : "Select Ollama models"
+                      isLoading
+                        ? "Loading…"
+                        : "All models shown — pick any to hide"
                     }
                     disabled={isLoading}
                   />

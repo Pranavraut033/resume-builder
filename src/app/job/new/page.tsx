@@ -8,7 +8,7 @@ import { Suspense, useEffect, useState } from "react";
 import { getJobById } from "@/actions/job";
 import { getAllProfiles } from "@/actions/profile";
 import { fetchJobDescriptionFromUrl } from "@/actions/urlFetcher";
-import { SelectedModelCard } from "@/components/SelectedModelCard";
+import { ModelSelector } from "@/components/ModelSelector";
 import { BackButton, Button } from "@/components/ui";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useProfileQuery } from "@/hooks/useProfileQuery";
@@ -469,8 +469,7 @@ function NewJobPageInner() {
 
         {/* ── Right column: model & tips ── */}
         <div className="hidden w-72 shrink-0 space-y-4 lg:block">
-          {/* Selected Model Card */}
-          <SelectedModelCard />
+          <ModelSelector />
 
           {/* How it works card */}
           <div

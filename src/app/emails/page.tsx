@@ -330,11 +330,7 @@ export default function EmailsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <ModelSelector
-            scope="email"
-            variant="compact"
-            label="Email AI model"
-          />
+          <ModelSelector scope="email" />
           <EmailSyncButton />
         </div>
       </div>

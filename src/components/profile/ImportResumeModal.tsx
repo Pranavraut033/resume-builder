@@ -89,11 +89,7 @@ export function ImportResumeModal({
           information to populate your profile.
         </p>
 
-        <ModelSelector onModelSelected={() => {}} className="mb-4" />
-
-        <p className="text-agent-on-surface-variant mt-2 text-xs">
-          Note: Resume parsing uses the model and provider selected above.
-        </p>
+        <ModelSelector />
 
         <div>
           <label
