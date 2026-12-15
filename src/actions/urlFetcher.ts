@@ -251,6 +251,13 @@ export async function fetchJobDescriptionFromUrl(
       .replace(/<footer\b[^<]*(?:(?!<\/footer>)<[^<]*)*<\/footer>/gi, "")
       .replace(/<aside\b[^<]*(?:(?!<\/aside>)<[^<]*)*<\/aside>/gi, "")
       .replace(/<form\b[^<]*(?:(?!<\/form>)<[^<]*)*<\/form>/gi, "")
+      // Keep line breaks where the page had blocks: this text is stored and
+      // shown as the job description, not just parsed.
+      .replace(/\s+/g, " ")
+      .replace(
+        /<(?:br|\/?(?:p|div|li|ul|ol|h[1-6]|section|article|tr|table))\b[^>]*>/gi,
+        "\n"
+      )
       // Remove all HTML tags
       .replace(/<[^>]+>/g, " ")
       // Decode common HTML entities
@@ -260,8 +267,9 @@ export async function fetchJobDescriptionFromUrl(
       .replace(/&gt;/g, ">")
       .replace(/&quot;/g, '"')
       .replace(/&#39;/g, "'")
-      // Remove multiple spaces
-      .replace(/\s+/g, " ")
+      // Collapse spaces and blank lines
+      .replace(/[^\S\n]+/g, " ")
+      .replace(/ ?\n[ \n]*/g, "\n")
       // Trim
       .trim();
 

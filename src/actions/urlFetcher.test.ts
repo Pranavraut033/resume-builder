@@ -117,4 +117,29 @@ describe("fetchJobDescriptionFromUrl", () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(fetchSpy.mock.calls[0][1]).toMatchObject({ redirect: "manual" });
   });
+
+  it("keeps the page's line structure, since the text is stored as the job description", async () => {
+    mockedLookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
+    // Over the fetcher's minimum content length, like the test above.
+    const duties = "Own the payments platform from design to production. "
+      .repeat(3)
+      .trim();
+    global.fetch = vi.fn().mockResolvedValueOnce({
+      status: 200,
+      ok: true,
+      headers: new Headers({ "content-type": "text/html" }),
+      text: async () =>
+        `<html><body><h1>Backend  Engineer</h1><p>${duties}</p><ul><li>Kafka</li><li>Go</li></ul></body></html>`,
+    }) as unknown as typeof fetch;
+
+    const result = await fetchJobDescriptionFromUrl("https://example.com/job");
+
+    expect(result.success).toBe(true);
+    expect(
+      result.content
+        ?.split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+    ).toEqual(["Backend Engineer", duties, "Kafka", "Go"]);
+  });
 });
