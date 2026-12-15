@@ -59,7 +59,7 @@ export const FLOW_CATALOG: McpFlow[] = [
   {
     name: "bookmark",
     description:
-      "Save a job posting URL for later without generating anything — fetch_url, parse it, then submit parse_job with input.bookmark: true to create a BOOKMARKED job. One LLM call per URL.",
+      "Save a job posting for later without generating anything: get_prompt parse_job with input.url, then submit parse_job with the returned draftId and input.bookmark: true.",
     purposes: ["parse_job"],
   },
   {

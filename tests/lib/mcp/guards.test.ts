@@ -12,6 +12,8 @@ import {
 } from "@/types/documentAnalysis";
 import { ResumeJSON } from "@/types/resume";
 
+import type { TailorPatch } from "@/lib/resume/tailorPatch";
+
 function makeResume(overrides: Partial<ResumeJSON> = {}): ResumeJSON {
   return {
     header: {
@@ -89,7 +91,16 @@ describe("applyGuard", () => {
 });
 
 describe("guardTailoredResume", () => {
-  it("carries the base profile's sectionLayout over onto the tailored resume", () => {
+  const noChange: TailorPatch = {
+    headline: null,
+    summary: null,
+    experience: [],
+    skills: null,
+    projects: [],
+    drop: { experience: [], projects: [], certifications: [], education: [] },
+  };
+
+  it("applies the changes and keeps everything else from the base profile", () => {
     const base = makeResume({
       sectionLayout: {
         order: ["header", "experience"],
@@ -98,49 +109,38 @@ describe("guardTailoredResume", () => {
         columns: {},
       },
     });
-    const tailored = makeResume({
-      sectionLayout: { order: ["header"], hidden: [], custom: [], columns: {} },
+
+    const { resume, skipped } = guardTailoredResume(base, {
+      ...noChange,
+      summary: "Payments engineer.",
     });
 
-    const result = guardTailoredResume(base, tailored);
-
-    expect(result.sectionLayout).toEqual(base.sectionLayout);
+    expect(resume).toEqual({ ...base, summary: "Payments engineer." });
+    expect(skipped).toEqual([]);
   });
 
-  it("throws (via assertResumeNotGutted) when the tailored resume empties out sections the base profile had", () => {
+  it("refuses to empty a section and reports what it skipped", () => {
     const base = makeResume();
-    const gutted = makeResume({
-      experience: [],
+
+    const { resume, skipped } = guardTailoredResume(base, {
+      ...noChange,
       skills: [],
-      education: [],
-      summary: "",
+      drop: { ...noChange.drop, experience: [0], education: [0] },
     });
 
-    expect(() => guardTailoredResume(base, gutted)).toThrow(/emptied out/);
+    expect(resume).toEqual(base);
+    expect(skipped).toEqual(["drop experience[0]", "drop all education"]);
   });
 
-  it("surfaces a gutted-resume rejection as { ok: false } via applyGuard, not a thrown error", () => {
-    const base = makeResume();
-    const gutted = makeResume({
-      experience: [],
-      skills: [],
-      education: [],
-      summary: "",
-    });
+  it("surfaces an invalid base profile as { ok: false } via applyGuard", () => {
+    const broken = { ...makeResume(), summary: undefined };
 
-    const result = applyGuard(() => guardTailoredResume(base, gutted));
+    const result = applyGuard(() =>
+      guardTailoredResume(broken as unknown as ResumeJSON, noChange)
+    );
 
     expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toMatch(/emptied out/);
-    }
-  });
-
-  it("does not throw for a resume that is merely pruned, not gutted", () => {
-    const base = makeResume();
-    const pruned = makeResume({ projects: [] });
-
-    expect(() => guardTailoredResume(base, pruned)).not.toThrow();
+    if (!result.ok) expect(result.error).toMatch(/summary/);
   });
 });
 

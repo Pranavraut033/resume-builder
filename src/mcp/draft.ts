@@ -26,6 +26,10 @@ export type DraftField =
   | "tailoredResume";
 
 export interface Draft {
+  // The posting exactly as fetched or pasted at get_prompt. parse_job's
+  // submit cuts the stored description out of it, so the host never has to
+  // send the posting back.
+  sourceText?: string;
   jobDetails?: JobDetailsJSON;
   // Field name kept as `atsAnalysis` even though this now carries a Deep
   // Analysis result — it's what gets carried forward into

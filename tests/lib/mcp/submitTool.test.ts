@@ -1,10 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { getDraft } from "@/mcp/draft";
-import { getPromptTool, McpDeps, submitTool } from "@/mcp/server";
+import {
+  getJobStateTool,
+  getPromptTool,
+  listJobsTool,
+  McpDeps,
+  submitTool,
+  toToolResult,
+} from "@/mcp/server";
 import { DEFAULT_CUSTOMIZATION } from "@/types/customization";
 import { DocumentAnalysisJSON } from "@/types/documentAnalysis";
 import { FitCheckJSON } from "@/types/fitCheck";
+import { JobExtractionJSON } from "@/types/jobExtraction";
 import { JobDetailsJSON, ResumeJSON } from "@/types/resume";
 
 function makeResume(overrides: Partial<ResumeJSON> = {}): ResumeJSON {
@@ -228,11 +236,10 @@ describe("submitTool — add_job draft chain", () => {
       )
     ).toBe(true);
 
-    const tailored = makeResume({ summary: "Tailored summary." });
     const step3 = await submitTool(deps, {
       purpose: "generate_tailored_resume",
       draftId,
-      result: tailored,
+      result: { summary: "Tailored summary." },
     });
     expect(step3.ok).toBe(true);
     if (!step3.ok) throw new Error("unreachable");
@@ -422,8 +429,8 @@ describe("submitTool — validation and guards", () => {
     expect(deps.saveAtsAnalysis).not.toHaveBeenCalled();
   });
 
-  it("rejects a gutted tailored resume via the guard, without persisting", async () => {
-    const deps = makeDeps({
+  const existingJob = () =>
+    makeDeps({
       getJob: vi.fn().mockResolvedValue({ id: 1, profileId: 1 }),
       getResumeByJobId: vi.fn().mockResolvedValue({
         id: 1,
@@ -433,60 +440,68 @@ describe("submitTool — validation and guards", () => {
       }),
     });
 
-    const gutted = makeResume({
-      experience: [],
-      skills: [],
-      education: [],
-      summary: "",
-    });
+  it("applies tailoring changes to the base profile, reads missing keys as unchanged, and reports what it skipped", async () => {
+    const deps = existingJob();
 
     const result = await submitTool(deps, {
       purpose: "generate_tailored_resume",
       jobId: 1,
-      result: gutted,
-    });
-
-    expect(result.ok).toBe(false);
-    if (result.ok) throw new Error("unreachable");
-    expect(result.errors[0]).toMatch(/emptied out/);
-    expect(deps.updateResume).not.toHaveBeenCalled();
-  });
-
-  it("reports guardChanges when sectionLayout is carried over from the base profile", async () => {
-    const deps = makeDeps({
-      getJob: vi.fn().mockResolvedValue({ id: 1, profileId: 1 }),
-      getResumeByJobId: vi.fn().mockResolvedValue({
-        id: 1,
-        contentJson: makeResume(),
-        customizations: { ...DEFAULT_CUSTOMIZATION, id: 1 },
-        atsAnalysis: null,
-      }),
-      getProfileById: vi.fn().mockResolvedValue({
-        ...makeResume({
-          sectionLayout: {
-            order: ["header"],
-            hidden: [],
-            custom: [],
-            columns: {},
-          },
-        }),
-        label: "Jamie",
-      }),
-    });
-
-    const tailored = makeResume({ sectionLayout: null });
-
-    const result = await submitTool(deps, {
-      purpose: "generate_tailored_resume",
-      jobId: 1,
-      result: tailored,
+      result: {
+        experience: [{ index: 0, achievements: ["Cut latency 40%."] }],
+        drop: { experience: [0] },
+      },
     });
 
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error("unreachable");
-    expect(result.guardChanges).toBeDefined();
-    expect(result.guardChanges![0]).toMatch(/sectionLayout/);
-    expect(deps.updateResume).toHaveBeenCalledTimes(1);
+    expect(result.guardChanges).toEqual(["not applied: drop experience[0]"]);
+    const saved = (deps.updateResume as ReturnType<typeof vi.fn>).mock
+      .calls[0][1] as ResumeJSON;
+    expect(saved.experience).toEqual([
+      { ...makeResume().experience[0], achievements: ["Cut latency 40%."] },
+    ]);
+    expect(saved.summary).toBe(makeResume().summary);
+  });
+
+  it.each([
+    ["a whole resume", makeResume({ summary: "Tailored." })],
+    ["an unrelated object", { probe: true }],
+  ])("rejects %s instead of tailoring changes", async (_name, submitted) => {
+    const deps = existingJob();
+
+    const result = await submitTool(deps, {
+      purpose: "generate_tailored_resume",
+      jobId: 1,
+      result: submitted,
+    });
+
+    expect(result.ok).toBe(false);
+    expect(deps.updateResume).not.toHaveBeenCalled();
+  });
+
+  it("rejects changes written against a different base profile than the one selected at submit", async () => {
+    const deps = makeDeps({
+      getProfileById: vi.fn(async (id: number | null) => ({
+        ...makeResume({ summary: `Profile ${id ?? 1}` }),
+        label: "Jamie",
+      })) as unknown as McpDeps["getProfileById"],
+    });
+    const step1 = await submitTool(deps, {
+      purpose: "parse_job",
+      result: jobDetails,
+    });
+    if (!step1.ok) throw new Error("unreachable");
+
+    const result = await submitTool(deps, {
+      purpose: "generate_tailored_resume",
+      draftId: step1.draftId,
+      result: { summary: "Tailored." },
+      input: { profileId: 2 },
+    });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error("unreachable");
+    expect(result.errors[0]).toMatch(/different version of the base profile/);
   });
 });
 
@@ -527,7 +542,7 @@ describe("submitTool — generate_cover_letter edge cases", () => {
     await submitTool(deps, {
       purpose: "generate_tailored_resume",
       draftId,
-      result: makeResume(),
+      result: { summary: "Tailored summary." },
     });
 
     const result = await submitTool(deps, {
@@ -555,7 +570,7 @@ describe("submitTool — generate_cover_letter edge cases", () => {
     await submitTool(deps, {
       purpose: "generate_tailored_resume",
       draftId,
-      result: makeResume(),
+      result: { summary: "Tailored summary." },
     });
 
     const result = await submitTool(deps, {
@@ -667,7 +682,7 @@ describe("submitTool — bookmark flow", () => {
 });
 
 describe("submitTool — analyze_document (document_fix persistence + guard)", () => {
-  it("guards the submitted findings (re-stamp + lint merge) before persisting via saveAtsAnalysis, and returns the merged result inline", async () => {
+  it("guards the submitted findings (re-stamp + lint merge) before persisting via saveAtsAnalysis, and returns only the lint findings", async () => {
     const deps = makeDeps({
       getJob: vi
         .fn()
@@ -726,7 +741,9 @@ describe("submitTool — analyze_document (document_fix persistence + guard)", (
     expect(spacingFindings).toHaveLength(1);
     expect(spacingFindings[0].source).toBe("lint");
 
-    expect(result.result).toEqual(saved);
+    expect(result.lintFindings).toEqual(
+      saved.findings.filter((finding) => finding.source === "lint")
+    );
   });
 
   it("does not persist an add_job-phase (no resume yet) submission, but still re-stamps and carries it forward via the draft", async () => {
@@ -841,5 +858,172 @@ describe("submitTool — nextPrompt", () => {
     if (!terminal.ok) throw new Error("unreachable");
     expect(terminal.next).toBeNull();
     expect(terminal.nextPrompt).toBeUndefined();
+  });
+});
+
+describe("parse_job — the host never sends the posting back", () => {
+  const url = "https://example.com/jobs/1";
+  const posting = `We are hiring a Staff Backend Engineer. ${"You will own payments and work with Kafka. ".repeat(10)}Apply with your resume today please.`;
+  const extraction: JobExtractionJSON = {
+    job_title: "Staff Backend Engineer",
+    seniority_level: "Staff",
+    employment_type: "",
+    workplace_type: "Remote",
+    company_name: "Nimbus Systems",
+    company_industry: "",
+    company_description: "",
+    city: "",
+    state_or_region: "",
+    country: "",
+    responsibilities: ["Own payments"],
+    must_have_skills: ["Kafka"],
+    nice_to_have_skills: [],
+    soft_skills: [],
+    language_requirements: [],
+    required_experience_years: null,
+    benefits: [],
+    recruiter_name: "",
+    recruiter_role: "",
+    contact_email: "",
+    contact_phone: "",
+    description_start: "We are hiring a Staff Backend Engineer",
+    description_end: "Apply with your resume today please",
+  };
+  const fetching = () =>
+    makeDeps({
+      fetchJobDescription: vi.fn().mockResolvedValue({
+        success: true,
+        content: `Menu\n${posting}\nFooter`,
+      }),
+    });
+  const createdJob = (deps: McpDeps) =>
+    (deps.createJob as ReturnType<typeof vi.fn>).mock.calls[0][0];
+
+  it("fetches input.url, then bookmarks from the draft without the host sending the posting back", async () => {
+    const deps = fetching();
+
+    const prompt = await getPromptTool(deps, {
+      purpose: "parse_job",
+      input: { url },
+    });
+    expect(prompt.userPrompt).toContain(posting);
+
+    const result = await submitTool(deps, {
+      purpose: "parse_job",
+      draftId: prompt.draftId,
+      result: extraction,
+      input: { bookmark: true },
+    });
+
+    expect(result.ok).toBe(true);
+    expect(deps.fetchJobDescription).toHaveBeenCalledTimes(1);
+    expect(createdJob(deps).url).toBe(url);
+    expect(createdJob(deps).jobDetails.raw_description).toBe(posting);
+    expect(createdJob(deps).jobDetails.job.employment_type).toBeNull();
+  });
+
+  it("doesn't repeat pasted text in the prompt, but still saves it", async () => {
+    const deps = makeDeps();
+
+    const prompt = await getPromptTool(deps, {
+      purpose: "parse_job",
+      input: { jobDescription: posting },
+    });
+    expect(prompt.userPrompt).not.toContain("own payments");
+    expect(prompt.userPrompt).toMatch(/already have in this conversation/);
+
+    const result = await submitTool(deps, {
+      purpose: "parse_job",
+      draftId: prompt.draftId,
+      result: extraction,
+    });
+    expect(result.ok).toBe(true);
+    expect(getDraft(prompt.draftId)?.jobDetails?.raw_description).toBe(posting);
+  });
+
+  it("re-fetches the url when an older host submits without a draftId", async () => {
+    const deps = fetching();
+
+    const result = await submitTool(deps, {
+      purpose: "parse_job",
+      result: extraction,
+      input: { bookmark: true, url },
+    });
+
+    expect(result.ok).toBe(true);
+    expect(createdJob(deps).jobDetails.raw_description).toBe(posting);
+  });
+
+  it("says what to pass when the posting isn't available at all", async () => {
+    const result = await submitTool(makeDeps(), {
+      purpose: "parse_job",
+      result: extraction,
+    });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error("unreachable");
+    expect(result.errors[0]).toMatch(
+      /draftId.*input\.url.*input\.jobDescription/
+    );
+  });
+
+  it("surfaces a failed fetch instead of returning an empty prompt", async () => {
+    const deps = makeDeps({
+      fetchJobDescription: vi
+        .fn()
+        .mockResolvedValue({ success: false, error: "HTTP 403" }),
+    });
+
+    await expect(
+      getPromptTool(deps, { purpose: "parse_job", input: { url } })
+    ).rejects.toThrow(/HTTP 403.*paste the posting/);
+  });
+});
+
+describe("response size", () => {
+  it("lists the newest 25 jobs with a total, and narrows by query and limit", async () => {
+    const all = Array.from({ length: 30 }, (_, i) => ({
+      id: i,
+      role: i === 29 ? "Data Engineer" : "Backend Engineer",
+      company: { name: `Company ${i}` },
+      status: "APPLIED",
+      createdAt: new Date(0),
+    }));
+    const deps = makeDeps({ getAllJob: vi.fn().mockResolvedValue(all) });
+
+    const page = await listJobsTool(deps);
+    expect(page.total).toBe(30);
+    expect(page.jobs).toHaveLength(25);
+
+    const found = await listJobsTool(deps, { query: "data" });
+    expect(found.jobs.map((job) => job.jobId)).toEqual([29]);
+    expect((await listJobsTool(deps, { limit: 2 })).jobs).toHaveLength(2);
+  });
+
+  it("returns the job as compact text in get_job_state", async () => {
+    const deps = makeDeps({
+      getJob: vi.fn().mockResolvedValue({
+        id: 1,
+        role: "Staff Backend Engineer",
+        status: "APPLIED",
+        company: { name: "Nimbus Systems" },
+        details: jobDetails,
+      }),
+    });
+
+    const state = await getJobStateTool(deps, { jobId: 1 });
+    expect(state.jobDetails).toContain("Staff Backend Engineer");
+    expect(state.jobDetails).toContain("own payments");
+  });
+
+  it("never lets a photo through, wherever it sits in the payload", () => {
+    const photo = "data:image/png;base64,AAAA";
+    const { text } = toToolResult({
+      rejected: [{ op: { path: "/header/photoDataUrl", value: photo } }],
+      changes: [{ path: "/header", after: { photoDataUrl: photo } }],
+    }).content[0];
+
+    expect(text).not.toContain("base64");
+    expect(text.match(/\[photo\]/g)).toHaveLength(2);
   });
 });

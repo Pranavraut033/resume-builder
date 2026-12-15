@@ -77,8 +77,10 @@ function makeDeps(profile: ReturnType<typeof makeProfile> | null): {
 }
 
 describe("getProfileTool", () => {
-  it("returns the full profile (label split out) plus pathLines", async () => {
-    const profile = makeProfile();
+  it("returns every field untruncated as path lines, and only says whether there is a photo", async () => {
+    const longSummary = "Senior backend engineer. ".repeat(20).trim();
+    const profile = makeProfile({ summary: longSummary });
+    profile.header.photoDataUrl = "data:image/png;base64,AAAA";
     const { deps } = makeDeps(profile);
 
     const result = await getProfileTool(deps, { profileId: 1 });
@@ -87,7 +89,9 @@ describe("getProfileTool", () => {
     if (!result.ok) return;
     expect(result.profileId).toBe(1);
     expect(result.label).toBe("Default Profile");
-    expect(result.profile).not.toHaveProperty("label");
+    expect(result.pathLines).toContain(`/summary: "${longSummary}"`);
+    expect(result.hasPhoto).toBe(true);
+    expect(JSON.stringify(result)).not.toContain("base64");
     expect(result.pathLines).toContain('/header/name: "Jamie Rivera"');
   });
 
@@ -123,11 +127,36 @@ describe("previewProfileEditTool", () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.applied).toHaveLength(1);
+    expect(result.changes).toEqual([
+      {
+        path: "/summary",
+        before: "Senior backend engineer.",
+        after: "Updated summary.",
+      },
+    ]);
     expect(result.rejected).toHaveLength(0);
-    expect(result.after.summary).toBe("Updated summary.");
-    expect(result.before.summary).toBe("Senior backend engineer.");
     expect(updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("shows the right previous value for inserts, overwriting adds and shifted indices", async () => {
+    const { deps } = makeDeps(makeProfile({ hobbies: ["a", "b", "c"] }));
+
+    const result = await previewProfileEditTool(deps, {
+      profileId: 1,
+      ops: [
+        { op: "remove", path: "/hobbies/0" },
+        { op: "replace", path: "/hobbies/0", value: "B" },
+        { op: "add", path: "/hobbies/-", value: "d" },
+        { op: "add", path: "/summary", value: "New." },
+      ],
+    });
+
+    expect(result.ok && result.changes).toEqual([
+      { path: "/hobbies/0", before: "a", after: null },
+      { path: "/hobbies/0", before: "b", after: "B" },
+      { path: "/hobbies/-", before: null, after: "d" },
+      { path: "/summary", before: "Senior backend engineer.", after: "New." },
+    ]);
   });
 
   it("reports rejected ops without throwing", async () => {
@@ -182,7 +211,7 @@ describe("applyProfileEditTool", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.persisted).toBe(true);
-    expect(result.backupWarning).toMatch(/Backup & Restore/);
+    expect(result.applied).toEqual(["/summary"]);
     expect(updateProfile).toHaveBeenCalledTimes(1);
     expect(updateProfile.mock.calls[0][0]).toBe(1);
     expect(updateProfile.mock.calls[0][1].summary).toBe("Updated.");

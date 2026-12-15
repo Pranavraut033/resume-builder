@@ -13,6 +13,7 @@
  * exercised here.
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { getValueByPointer } from "fast-json-patch";
 import { z } from "zod";
 
 // Side-effect import: extract_fields_to_edit self-registers on module load
@@ -49,13 +50,21 @@ import {
 } from "@/lib/llm/chat-bot/prompts/keywordMappingPrompt";
 import { PromptContext, PromptPurpose, PromptSystem } from "@/lib/llm/prompts";
 import { applyResumeOps, resumePathLines, ResumeOp } from "@/lib/resume/editor";
+import { TailorPatch, TailorPatchSchema } from "@/lib/resume/tailorPatch";
 import {
   DocumentAnalysisJSON,
   DocumentAnalysisSchema,
+  DocumentFinding,
 } from "@/types/documentAnalysis";
 import { FitCheckSchema } from "@/types/fitCheck";
 import { HumanizerSchema } from "@/types/humanizer";
 import {
+  JobExtractionJSON,
+  JobExtractionSchema,
+  toJobDetails,
+} from "@/types/jobExtraction";
+import {
+  jobDetailsToCompactPositional,
   JobDetailsJSON,
   JobDetailsSchema,
   ResumeJSON,
@@ -94,6 +103,7 @@ export interface McpDeps {
   saveAtsAnalysis: typeof dbSaveAtsAnalysis;
   updateCoverLetter: typeof dbUpdateCoverLetter;
   updateProfile: typeof dbUpdateProfile;
+  fetchJobDescription: typeof fetchJobDescriptionFromUrl;
 }
 
 export const defaultDeps: McpDeps = {
@@ -109,6 +119,7 @@ export const defaultDeps: McpDeps = {
   saveAtsAnalysis: dbSaveAtsAnalysis,
   updateCoverLetter: dbUpdateCoverLetter,
   updateProfile: dbUpdateProfile,
+  fetchJobDescription: fetchJobDescriptionFromUrl,
 };
 
 // ── Purpose surface (Non-goal: no base-profile-builder purposes, no
@@ -133,15 +144,27 @@ const RESULT_SCHEMAS: Record<
   Exclude<McpPurpose, "generate_cover_letter">,
   z.ZodTypeAny
 > = {
-  parse_job: JobDetailsSchema,
+  parse_job: JobExtractionSchema,
   analyze_document: DocumentAnalysisSchema,
   analyze_fit: FitCheckSchema,
-  generate_tailored_resume: ResumeSchema,
+  generate_tailored_resume: TailorPatchSchema,
   humanize_content: HumanizerSchema,
   extract_fields_to_edit: EditFieldOutputSchema,
 };
 
-function schemaFor(purpose: McpPurpose): z.ZodTypeAny {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** A host that parsed the job before this server asked for the small extraction shape sends full `JobDetailsJSON`, nested under `job`. */
+function isFullJobDetails(result: unknown): boolean {
+  return isRecord(result) && "job" in result;
+}
+
+function schemaFor(purpose: McpPurpose, result: unknown): z.ZodTypeAny {
+  if (purpose === "parse_job" && isFullJobDetails(result)) {
+    return JobDetailsSchema;
+  }
   return purpose === "generate_cover_letter"
     ? z.string().min(1)
     : RESULT_SCHEMAS[purpose];
@@ -160,16 +183,10 @@ const McpResultSchema = z.union([
   z.string().min(1),
 ]);
 
-// generate_tailored_resume goes through z.toJSONSchema(ResumeSchema)
-// directly (native, same convention as every other resume schema call site
-// in this repo — see packages/llm-core's gemini.ts/ollama.ts); everything
-// else uses the same native helper rather than the zod-to-json-schema
-// package, whose published types target zod/v3's ZodSchema and don't
-// type-check against this repo's zod v4 schemas.
+// The native helper rather than the zod-to-json-schema package, whose
+// published types target zod/v3's ZodSchema and don't type-check against
+// this repo's zod v4 schemas.
 function getOutputSchemaJson(purpose: McpPurpose): unknown {
-  if (purpose === "generate_tailored_resume") {
-    return z.toJSONSchema(ResumeSchema);
-  }
   if (purpose === "generate_cover_letter") return null;
   return z.toJSONSchema(RESULT_SCHEMAS[purpose]);
 }
@@ -200,6 +217,40 @@ function coerceResult(purpose: McpPurpose, result: unknown): unknown {
   } catch {
     return result;
   }
+}
+
+/**
+ * Hosts aren't held to the output schema the way an API's structured output
+ * is, and "return only what you change" invites leaving keys out. Read a
+ * missing key as "unchanged" instead of making the host resubmit. An object
+ * with no patch key at all is left alone, so it still fails validation.
+ */
+function fillTailorPatch(result: unknown): unknown {
+  if (!isRecord(result)) return result;
+  if (!Object.keys(TailorPatchSchema.shape).some((key) => key in result)) {
+    return result;
+  }
+  return {
+    headline: null,
+    summary: null,
+    skills: null,
+    ...result,
+    projects: result.projects ?? [],
+    experience: Array.isArray(result.experience)
+      ? result.experience.map((entry) =>
+          isRecord(entry)
+            ? { description: null, achievements: null, ...entry }
+            : entry
+        )
+      : (result.experience ?? []),
+    drop: {
+      experience: [],
+      projects: [],
+      certifications: [],
+      education: [],
+      ...(isRecord(result.drop) ? result.drop : {}),
+    },
+  };
 }
 
 // ── input passthrough (get_prompt/submit's `input`) ─────────────────────────
@@ -283,7 +334,7 @@ async function hydrateContext(
       const profile = resumeRow
         ? undefined
         : ((await deps.getProfileById(
-            input.profileId ?? job?.profileId ?? null
+            input.profileId ?? draft?.profileId ?? job?.profileId ?? null
           )) ?? undefined);
       const resumeFullValue =
         input.resumeFull ?? resumeRow?.contentJson ?? profile ?? null;
@@ -304,7 +355,7 @@ async function hydrateContext(
 
     case "generate_tailored_resume": {
       const profile = await deps.getProfileById(
-        input.profileId ?? job?.profileId ?? null
+        input.profileId ?? draft?.profileId ?? job?.profileId ?? null
       );
       const baseProfileValue = input.baseProfile ?? profile ?? null;
       const jobDetailsValue =
@@ -387,6 +438,8 @@ export interface GetPromptResult {
   userPrompt: string;
   outputSchema: unknown;
   next: PromptPurpose | null;
+  // Set by parse_job when it was given a url or text to keep.
+  draftId?: string;
 }
 
 async function resolvePrompt(
@@ -424,13 +477,50 @@ export async function getPromptTool(
     input?: unknown;
   }
 ): Promise<GetPromptResult> {
-  return resolvePrompt(
+  const { purpose, jobId } = args;
+  if (purpose !== "parse_job") {
+    const draft = getDraft(args.draftId);
+    const { profileId } = McpInputSchema.parse(args.input ?? {});
+    if (args.draftId && profileId) updateDraft(args.draftId, { profileId });
+    return resolvePrompt(deps, purpose, jobId, args.input, draft);
+  }
+
+  // Keep the posting in a draft so it crosses the conversation once: a
+  // fetched page appears only in this prompt, pasted text only in the call
+  // that brought it here.
+  const input = McpInputSchema.parse(args.input ?? {});
+  const fetched =
+    !input.jobDescription && input.url
+      ? await fetchPosting(deps, input.url)
+      : undefined;
+  const sourceText = input.jobDescription ?? fetched;
+
+  const prompt = await resolvePrompt(
     deps,
-    args.purpose,
-    args.jobId,
-    args.input,
-    getDraft(args.draftId)
+    purpose,
+    jobId,
+    { ...input, jobDescription: fetched },
+    null
   );
+  if (!sourceText) return prompt;
+
+  const draftId = getDraft(args.draftId) ? args.draftId! : createDraft();
+  updateDraft(draftId, {
+    sourceText,
+    ...(input.url ? { url: input.url } : {}),
+    ...(input.profileId ? { profileId: input.profileId } : {}),
+  });
+  return { ...prompt, draftId };
+}
+
+async function fetchPosting(deps: McpDeps, url: string): Promise<string> {
+  const fetched = await deps.fetchJobDescription(url);
+  if (!fetched.success || !fetched.content) {
+    throw new Error(
+      `Could not fetch ${url}: ${fetched.error ?? "the page had no text"}. Ask the user to paste the posting and pass it as input.jobDescription.`
+    );
+  }
+  return fetched.content;
 }
 
 // ── submit ───────────────────────────────────────────────────────────────
@@ -442,8 +532,11 @@ export interface SubmitSuccess {
   hint?: string;
   next: PromptPurpose | null;
   nextPrompt?: GetPromptResult;
+  // Submitted changes that were not applied.
   guardChanges?: string[];
-  result?: unknown;
+  // This server's own findings on an existing resume. They replace any
+  // submitted finding for the same text; the rest were saved as submitted.
+  lintFindings?: DocumentFinding[];
   // Set on the bookmark flow's submit when input.url already matched an
   // existing job — jobId then points at that pre-existing row, not a new one.
   duplicate?: boolean;
@@ -518,7 +611,9 @@ export async function submitTool(
   }
 ): Promise<SubmitResult> {
   const { purpose, jobId } = args;
-  const result = coerceResult(purpose, args.result);
+  const coerced = coerceResult(purpose, args.result);
+  const result =
+    purpose === "generate_tailored_resume" ? fillTailorPatch(coerced) : coerced;
 
   // A string surviving coerceResult for a non-string purpose means it
   // looked like a string to begin with but wasn't valid JSON — most likely
@@ -535,7 +630,7 @@ export async function submitTool(
     };
   }
 
-  const parsed = schemaFor(purpose).safeParse(result);
+  const parsed = schemaFor(purpose, result).safeParse(result);
   if (!parsed.success) {
     return { ok: false, errors: formatZodError(parsed.error) };
   }
@@ -566,7 +661,25 @@ export async function submitTool(
       };
     }
   }
+  // Remember the profile so every later prompt in this flow shows the same one.
+  if (jobId == null && draftId && input.profileId) {
+    updateDraft(draftId, { profileId: input.profileId });
+  }
   const draft = jobId == null ? getDraft(draftId) : null;
+
+  const parsedJobDetails = async (): Promise<JobDetailsJSON> => {
+    if (isFullJobDetails(result)) return parsed.data as JobDetailsJSON;
+    const sourceText =
+      draft?.sourceText ??
+      input.jobDescription ??
+      (input.url ? await fetchPosting(deps, input.url) : undefined);
+    if (!sourceText) {
+      throw new Error(
+        "The posting text isn't available to save with this job. Pass the draftId that get_prompt returned for parse_job, or input.url, or input.jobDescription with the full posting text."
+      );
+    }
+    return toJobDetails(parsed.data as JobExtractionJSON, sourceText);
+  };
 
   const withNextPrompt = async (
     base: Omit<SubmitSuccess, "nextPrompt">
@@ -630,9 +743,10 @@ export async function submitTool(
             return { ok: false, errors: resolvedProfile.errors };
           }
 
+          const jobDetails = await parsedJobDetails();
           const created = await withBusyRetry(() =>
             deps.createJob({
-              jobDetails: parsed.data as JobDetailsJSON,
+              jobDetails,
               url,
               profileId: resolvedProfile.profileId,
               status: "BOOKMARKED",
@@ -645,9 +759,10 @@ export async function submitTool(
         // No standalone write for jobDetails alone — see generate_cover_letter
         // below for where a brand-new job is actually created. The draft
         // carries this validated JobDetailsJSON forward automatically.
+        const jobDetails = await parsedJobDetails();
         if (draftId)
           updateDraft(draftId, {
-            jobDetails: parsed.data as JobDetailsJSON,
+            jobDetails,
             ...(input.url ? { url: input.url } : {}),
           });
         return withNextPrompt({ ok: true, jobId: null, draftId, next: next() });
@@ -658,10 +773,8 @@ export async function submitTool(
           // document_fix flow: the resume being analyzed already exists —
           // guard it (re-stamp every submitted finding to source: "llm",
           // merge in this server's own lintResume() findings as the only
-          // "lint"-sourced ones, see guards.ts) before persisting, and
-          // return the merged result inline so the caller can turn it into
-          // ops (align_resume_terms for form-only swaps, apply_resume_ops
-          // otherwise) without a second round trip.
+          // "lint"-sourced ones, see guards.ts) before persisting. Only the
+          // lint findings go back: the caller wrote the others.
           const resumeRow = await deps.getResumeByJobId(jobId);
           const guardedResult = guardDocumentAnalysis(
             resumeRow.contentJson,
@@ -673,7 +786,9 @@ export async function submitTool(
             ok: true,
             jobId,
             next: nextPurposeFor(purpose, { hasResume: true }),
-            result: guardedResult,
+            lintFindings: guardedResult.findings.filter(
+              (finding) => finding.source === "lint"
+            ),
           });
         }
         // add_job phase: no resume exists yet to attach this analysis to
@@ -699,6 +814,7 @@ export async function submitTool(
           input.baseProfile ??
           (await deps.getProfileById(
             input.profileId ??
+              draft?.profileId ??
               (jobId != null ? (await deps.getJob(jobId)).profileId : null) ??
               null
           ));
@@ -711,18 +827,27 @@ export async function submitTool(
           };
         }
 
+        // The patch addresses entries by index, so it only means something
+        // against the exact profile the prompt showed.
+        const shown = draft?.lastSent.baseProfile;
+        if (shown && shown !== JSON.stringify(baseProfile)) {
+          return {
+            ok: false,
+            errors: [
+              "These changes were written against a different version of the base profile than the one selected now, so their indices may point at the wrong entries. Call get_prompt for generate_tailored_resume again with this draftId (and the same input.profileId), then submit changes against the profile it returns.",
+            ],
+          };
+        }
+
         const guarded = applyGuard(() =>
-          guardTailoredResume(baseProfile, parsed.data as ResumeJSON)
+          guardTailoredResume(baseProfile, parsed.data as TailorPatch)
         );
         if (!guarded.ok) return { ok: false, errors: [guarded.error] };
 
-        const submittedLayout = (parsed.data as ResumeJSON).sectionLayout;
+        const { resume: tailoredResume, skipped } = guarded.value;
         const guardChanges =
-          JSON.stringify(submittedLayout) !==
-          JSON.stringify(guarded.value.sectionLayout)
-            ? [
-                "sectionLayout carried over from base profile (display-only field, not model-authored)",
-              ]
+          skipped.length > 0
+            ? skipped.map((change) => `not applied: ${change}`)
             : undefined;
 
         if (jobId != null) {
@@ -730,7 +855,7 @@ export async function submitTool(
           await withBusyRetry(() =>
             deps.updateResume(
               jobId,
-              guarded.value,
+              tailoredResume,
               resumeRow.customizations,
               "MCP tailor"
             )
@@ -752,7 +877,7 @@ export async function submitTool(
         // can't be split across this write and generate_cover_letter's.
         // The draft carries this guarded resume forward to the final
         // submit, which performs the actual createJob call.
-        if (draftId) updateDraft(draftId, { tailoredResume: guarded.value });
+        if (draftId) updateDraft(draftId, { tailoredResume });
         return withNextPrompt({
           ok: true,
           jobId: null,
@@ -874,7 +999,7 @@ export async function applyResumeOpsTool(
     );
   }
 
-  return { applied, rejected };
+  return { applied: applied.map(({ path }) => path), rejected };
 }
 
 // ── align_resume_terms ──────────────────────────────────────────────────
@@ -893,7 +1018,7 @@ export async function applyResumeOpsTool(
 
 export interface AlignResumeTermsResult {
   ok: true;
-  applied: ResumeOp[];
+  applied: string[];
   rejected: { op: ResumeOp; reason: string }[];
 }
 export interface AlignResumeTermsError {
@@ -928,7 +1053,7 @@ export async function alignResumeTermsTool(
     );
   }
 
-  return { ok: true, applied, rejected };
+  return { ok: true, applied: applied.map(({ path }) => path), rejected };
 }
 
 // ── get_profile / preview_profile_edit / apply_profile_edit ────────────────
@@ -992,8 +1117,10 @@ export async function getProfileTool(
     ok: true as const,
     profileId,
     label,
-    profile: resume,
-    pathLines: resumePathLines(resume),
+    // Every field except the photo, untruncated: an edit has to start from
+    // the real text.
+    pathLines: resumePathLines(resume, { maxLeafLen: Infinity }),
+    hasPhoto: Boolean(resume.header.photoDataUrl),
   };
 }
 
@@ -1001,10 +1128,9 @@ interface ProfileEditPreview {
   ok: true;
   profileId: number;
   label: string;
-  applied: ResumeOp[];
+  // One entry per op that would apply; null means "nothing there".
+  changes: { path: string; before: unknown; after: unknown }[];
   rejected: { op: ResumeOp; reason: string }[];
-  before: ResumeJSON;
-  after: ResumeJSON;
 }
 interface ProfileEditError {
   ok: false;
@@ -1020,27 +1146,40 @@ export async function previewProfileEditTool(
     return { ok: false, error: `No profile found with id ${args.profileId}.` };
   }
 
-  const { label, resume: before } = splitProfileLabel(profile);
-  const { resume: after, applied, rejected } = applyResumeOps(before, args.ops);
+  const { label, resume } = splitProfileLabel(profile);
 
-  return {
-    ok: true,
-    profileId: args.profileId,
-    label,
-    applied,
-    rejected,
-    before,
-    after,
-  };
+  // One op at a time, so "before" is right even after an earlier op in the
+  // same call shifted the indices.
+  const changes: ProfileEditPreview["changes"] = [];
+  const rejected: ProfileEditPreview["rejected"] = [];
+  let current = resume;
+  for (const op of args.ops) {
+    const result = applyResumeOps(current, [op]);
+    rejected.push(...result.rejected);
+    if (result.applied.length === 0) continue;
+    // "add" inserts into a list but overwrites an existing field.
+    const parent = getValueByPointer(
+      current,
+      op.path.slice(0, op.path.lastIndexOf("/"))
+    );
+    const inserts = op.op === "add" && Array.isArray(parent);
+    changes.push({
+      path: op.path,
+      before: inserts ? null : (getValueByPointer(current, op.path) ?? null),
+      after: op.op === "remove" ? null : op.value,
+    });
+    current = result.resume;
+  }
+
+  return { ok: true, profileId: args.profileId, label, changes, rejected };
 }
 
 interface ProfileEditResult {
   ok: true;
   profileId: number;
-  applied: ResumeOp[];
+  applied: string[];
   rejected: { op: ResumeOp; reason: string }[];
   persisted: boolean;
-  backupWarning: string;
 }
 
 export async function applyProfileEditTool(
@@ -1069,10 +1208,9 @@ export async function applyProfileEditTool(
   return {
     ok: true,
     profileId: args.profileId,
-    applied,
+    applied: applied.map(({ path }) => path),
     rejected,
     persisted: applied.length > 0,
-    backupWarning: PROFILE_BACKUP_WARNING,
   };
 }
 
@@ -1088,19 +1226,30 @@ export async function listProfilesTool(deps: McpDeps) {
   return profiles.map((p) => ({ profileId: p.id, label: p.label }));
 }
 
+const DEFAULT_JOB_LIMIT = 25;
+
+/** Newest first. `total` counts every match, so a host can tell when the list was cut. */
 export async function listJobsTool(
   deps: McpDeps,
-  args: { profileId?: number } = {}
+  args: { profileId?: number; query?: string; limit?: number } = {}
 ) {
-  const jobs = await deps.getAllJob(args.profileId ?? null);
-  return jobs.map((job) => ({
-    jobId: job.id,
-    role: job.role,
-    company: job.company.name,
-    status: job.status,
-    createdAt: job.createdAt,
-    updatedAt: job.updatedAt,
-  }));
+  const query = args.query?.trim().toLowerCase();
+  const all = await deps.getAllJob(args.profileId ?? null);
+  const matches = query
+    ? all.filter((job) =>
+        `${job.role} ${job.company.name}`.toLowerCase().includes(query)
+      )
+    : all;
+  return {
+    total: matches.length,
+    jobs: matches.slice(0, args.limit ?? DEFAULT_JOB_LIMIT).map((job) => ({
+      jobId: job.id,
+      role: job.role,
+      company: job.company.name,
+      status: job.status,
+      createdAt: job.createdAt,
+    })),
+  };
 }
 
 export async function fetchUrlTool(args: { url: string }) {
@@ -1122,7 +1271,7 @@ export async function getJobStateTool(deps: McpDeps, args: { jobId: number }) {
     role: job.role,
     status: job.status,
     company: job.company.name,
-    jobDetails: job.details,
+    jobDetails: job.details ? jobDetailsToCompactPositional(job.details) : null,
     resume: resumeRow
       ? {
           pathLines: resumePathLines(resumeRow.contentJson),
@@ -1141,10 +1290,14 @@ export function listFlowsTool() {
 
 // ── McpServer wiring ─────────────────────────────────────────────────────
 
-function toToolResult(payload: unknown) {
-  return {
-    content: [{ type: "text" as const, text: JSON.stringify(payload) }],
-  };
+/** Every tool response goes through here, so an embedded photo (hundreds of kilobytes of base64) can't reach the host from any of them. */
+export function toToolResult(payload: unknown) {
+  const text = JSON.stringify(payload, (_key, value: unknown) =>
+    typeof value === "string" && value.startsWith("data:image/")
+      ? "[photo]"
+      : value
+  );
+  return { content: [{ type: "text" as const, text }] };
 }
 
 const purposeSchema = z.enum(MCP_PURPOSES);
@@ -1166,7 +1319,7 @@ export function buildServer(deps: McpDeps = defaultDeps): McpServer {
     {
       title: "List flows",
       description:
-        "List every flow (add_job, edit, document_fix, humanize, cover_letter, bookmark, fit_check) and the ordered purposes each one walks through get_prompt/submit. Base-profile editing (get_profile / preview_profile_edit / apply_profile_edit) is NOT in this catalog — it needs no LLM prompt from this server (you already have the full profile from get_profile), so it's a standalone propose-then-confirm tool trio instead of a get_prompt/submit purpose sequence. align_resume_terms is also not in this catalog — it's a standalone tool, not a get_prompt/submit purpose (see its own description).",
+        "List the flows and the ordered purposes each walks through get_prompt/submit. Profile editing and align_resume_terms are standalone tools, so they are not listed.",
       annotations: readOnly,
     },
     async () => toToolResult(listFlowsTool())
@@ -1177,7 +1330,7 @@ export function buildServer(deps: McpDeps = defaultDeps): McpServer {
     {
       title: "Get prompt",
       description:
-        "Get the system/user prompt and expected output JSON Schema for a purpose, hydrated from this app's DB (via jobId) and/or `input`. Reason over it yourself, then call submit with your JSON result. Usually unnecessary mid-flow — submit's response already includes nextPrompt.",
+        "Get the prompt and output JSON Schema for a purpose, filled in from the database (jobId), a draft (draftId) and `input`. Reason over it yourself, then submit your JSON result. Mid-flow you rarely need this: submit returns the next one as `nextPrompt`. For parse_job pass input.url (fetched here, no fetch_url needed) or, for pasted text, input.jobDescription; then pass the returned draftId to submit.",
       inputSchema: {
         purpose: purposeSchema,
         jobId: z.number().int().positive().optional(),
@@ -1194,7 +1347,7 @@ export function buildServer(deps: McpDeps = defaultDeps): McpServer {
     {
       title: "Submit",
       description:
-        "Submit your JSON result for a purpose. Validated against its schema, guarded (e.g. rejects a gutted tailored resume), persisted when a jobId exists, and returns the next purpose's prompt inline as `nextPrompt` (or nothing when the flow ends in apply_resume_ops instead). Before a job exists, pass the returned `draftId` on every call instead of re-uploading jobDetails/atsAnalysis/the tailored resume yourself. To just bookmark a job (no resume/cover letter), submit purpose: \"parse_job\" with input: { url, bookmark: true } — creates a BOOKMARKED job immediately and returns next: null; a URL that already has a job returns that job's id with duplicate: true instead of creating a second one.",
+        "Validate and save your JSON result for a purpose, and get the next purpose's prompt back as `nextPrompt`. Until a job exists, pass the returned draftId on every call; it carries the posting, job details, analysis and resume. generate_tailored_resume takes only your changes to the base profile; any that couldn't be applied come back in `guardChanges`. To bookmark a job without generating anything, submit parse_job with input: { url, bookmark: true }; a URL already saved returns that job with duplicate: true.",
       inputSchema: {
         purpose: purposeSchema,
         jobId: z.number().int().positive().optional(),
@@ -1212,7 +1365,7 @@ export function buildServer(deps: McpDeps = defaultDeps): McpServer {
     {
       title: "Apply resume ops",
       description:
-        "Apply RFC-6902 JSON Patch-style ops (replace/add/remove, path from resumePathLines) to a job's resume one at a time. Never throws — bad ops land in `rejected` with a reason, good ops still apply.",
+        "Apply JSON Patch ops (replace/add/remove, paths as in get_job_state's pathLines) to a job's resume. Returns the applied paths; bad ops land in `rejected` with a reason while the good ones still apply.",
       inputSchema: {
         jobId: z.number().int().positive(),
         ops: z.array(ResumeOpSchema),
@@ -1233,7 +1386,7 @@ export function buildServer(deps: McpDeps = defaultDeps): McpServer {
     {
       title: "Align resume terms",
       description:
-        'Turn Deep Analysis "keyword"/"correctness" findings you already have into resume ops and apply them directly — no re-prompt needed, no fix_ats_issues round trip. Arguments match AtsFixMappingSchema (item/op/path/value per finding, same as the old fix_ats_issues output). ADDITIVE-ONLY, guarded server-side: normalize the resume\'s CURRENT value at each op\'s path and the op\'s proposed value (lowercase, strip punctuation/whitespace into word tokens) — an op is legal ONLY when the current value\'s tokens are a STRICT SUBSET of the new value\'s, i.e. it adds an alternate surface form on top of what\'s already there (acronym -> expansion, expansion -> acronym+expansion, an alias the JD uses) and never drops or replaces a word. "CPA" -> "Certified Public Accountant (CPA)" and "K8s" -> "Kubernetes (K8s)" both pass; "Managed the deploy pipeline" -> "Architected a 40% faster pipeline" is a rewrite, not an alignment, and is REJECTED. A "remove" op is always rejected (never additive). The WHOLE call is rejected — nothing applied — if any single op fails the rule; fix or drop that op and resubmit. For a genuine rewrite, a new claim, or a non-string field, use apply_resume_ops directly instead — this tool exists ONLY for additive term alignment.',
+        'Apply Deep Analysis term-alignment findings to a job\'s resume. ADDITIVE ONLY, enforced: each new value must keep every word already at that path and add at least one. "K8s" -> "Kubernetes (K8s)" passes; "Managed the deploy pipeline" -> "Architected a 40% faster pipeline" is a rewrite and is rejected, as is any "remove". One bad op rejects the whole call with nothing applied: fix or drop it and resubmit. For rewrites, new claims or non-string fields use apply_resume_ops.',
       inputSchema: {
         jobId: z.number().int().positive(),
         ops: AtsFixMappingSchema.shape.ops,
@@ -1254,7 +1407,7 @@ export function buildServer(deps: McpDeps = defaultDeps): McpServer {
     {
       title: "Get profile",
       description:
-        "Fetch the full base profile (id defaults to the first profile if omitted) — every field plus pathLines (JSON-Pointer path per leaf, same format apply_resume_ops expects) so you can construct edit ops without guessing the shape. MCP-only: there is no equivalent in-app chat intent, since the app's own Profile page already covers this for a human user.",
+        "Get the base profile (the first one if no id) as one JSON Pointer path per field with its full text, ready for building edit ops. The photo is reported only as hasPhoto.",
       inputSchema: {
         profileId: z.number().int().positive().optional(),
       },
@@ -1268,7 +1421,7 @@ export function buildServer(deps: McpDeps = defaultDeps): McpServer {
     {
       title: "Preview profile edit",
       description:
-        "Dry-run RFC-6902 JSON Patch-style ops (replace/add/remove, path from get_profile's pathLines) against the base profile WITHOUT writing anything — returns applied/rejected plus the before/after profile so you can show the user a diff. Call this before apply_profile_edit, never skip straight to applying.",
+        "Dry-run JSON Patch ops (paths from get_profile) against the base profile without writing. Returns before/after for each change to show the user. Always call this before apply_profile_edit.",
       inputSchema: {
         profileId: z.number().int().positive(),
         ops: z.array(ResumeOpSchema),
@@ -1289,7 +1442,7 @@ export function buildServer(deps: McpDeps = defaultDeps): McpServer {
     {
       title: "Apply profile edit",
       description:
-        'Persist RFC-6902 JSON Patch-style ops to the base profile — permanent, no undo. Requires confirm: true on this exact call or nothing is written (returns an error instead); use preview_profile_edit first and have the user review the diff. IMPORTANT: before calling this with confirm: true, tell the user to back up their data first via this app\'s Settings page → "Backup & Restore" (full-database JSON export) — this tool does not create one for them.',
+        'Write JSON Patch ops to the base profile. Permanent, no undo. Preview first and let the user review the diff, and tell them to back up via Settings → "Backup & Restore" (JSON export) before you pass confirm: true. Without confirm: true nothing is written.',
       inputSchema: {
         profileId: z.number().int().positive(),
         ops: z.array(ResumeOpSchema),
@@ -1311,7 +1464,7 @@ export function buildServer(deps: McpDeps = defaultDeps): McpServer {
     {
       title: "List profiles",
       description:
-        "List every base profile (id + label) this app knows about. Call before creating a job (generate_cover_letter's final submit) whenever there's more than one — pass the right id as input.profileId, or the created job won't show up in the app's dashboard (it's filtered by the currently-selected profile there).",
+        "List base profiles (id and label). With more than one, pass the right id as input.profileId when adding or bookmarking a job, or it won't show up in the app's dashboard.",
       annotations: readOnly,
     },
     async () => toToolResult(await listProfilesTool(deps))
@@ -1322,9 +1475,11 @@ export function buildServer(deps: McpDeps = defaultDeps): McpServer {
     {
       title: "List jobs",
       description:
-        "List every job (optionally scoped to a profile) — id, role, company, status.",
+        "List jobs, newest first (25 by default), with `total` matches. Narrow with `query` (role or company) or `profileId`.",
       inputSchema: {
         profileId: z.number().int().positive().optional(),
+        query: z.string().optional(),
+        limit: z.number().int().positive().max(200).optional(),
       },
       annotations: readOnly,
     },
@@ -1336,7 +1491,7 @@ export function buildServer(deps: McpDeps = defaultDeps): McpServer {
     {
       title: "Fetch URL",
       description:
-        "Fetch a job posting URL server-side and return its extracted text content. Use this when a host's own fetch is blocked (e.g. LinkedIn, or other sites requiring a browser/CORS) so a job description can still be parsed. HTTP/HTTPS only; internal/private network addresses are rejected.",
+        "Fetch a public HTTP/HTTPS page server-side and return its text. For a job posting, get_prompt with input.url does this for you.",
       inputSchema: {
         url: z.string().url(),
       },
@@ -1350,7 +1505,7 @@ export function buildServer(deps: McpDeps = defaultDeps): McpServer {
     {
       title: "Get job state",
       description:
-        "Get a job's details, resume path lines, Skim score, and whether a cover letter exists — enough context to orient without re-fetching everything.",
+        "Get a job's details and posting, its resume as path lines, the saved Deep Analysis, and whether a cover letter exists.",
       inputSchema: {
         jobId: z.number().int().positive(),
       },

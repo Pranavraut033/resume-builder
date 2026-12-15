@@ -93,7 +93,10 @@ describe("applyResumeOpsTool", () => {
 
     const result = await applyResumeOpsTool(deps, { jobId: 1, ops });
 
-    expect(result.applied).toHaveLength(2);
+    expect(result.applied).toEqual([
+      "/summary",
+      "/experience/0/achievements/-",
+    ]);
     expect(result.rejected).toHaveLength(1);
     expect(result.rejected[0].op).toEqual(outOfRangeOp);
     expect(typeof result.rejected[0].reason).toBe("string");

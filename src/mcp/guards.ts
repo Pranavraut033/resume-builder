@@ -15,6 +15,7 @@ import {
 import { assertResumeNotGutted } from "@/lib/llm/domainOps";
 import { lintResume } from "@/lib/proofread/lint";
 import { ResumeOp } from "@/lib/resume/editor";
+import { applyTailorPatch, TailorPatch } from "@/lib/resume/tailorPatch";
 import {
   DocumentAnalysisJSON,
   DocumentFinding,
@@ -43,19 +44,18 @@ export function applyGuard<T>(fn: () => T): GuardResult<T> {
 }
 
 /**
- * `generate_tailored_resume` guard: reject a tailored resume that has been
- * silently gutted relative to the base profile it was built from (see
- * `assertResumeNotGutted`'s own doc comment — Zod happily accepts an empty
- * resume as "valid"), then carry the base profile's `sectionLayout` over
- * verbatim — this is a display-only field the model has no business
- * inventing a value for (same reasoning as `domainOps.generateResume`).
+ * `generate_tailored_resume` guard: apply the submitted changes to the base
+ * profile, same as `domainOps.generateResume`. `skipped` names the changes
+ * that weren't allowed or didn't resolve, so the host can be told.
  */
 export function guardTailoredResume(
   baseProfile: ResumeJSON,
-  tailored: ResumeJSON
-): ResumeJSON {
-  assertResumeNotGutted(baseProfile, tailored);
-  return { ...tailored, sectionLayout: baseProfile.sectionLayout };
+  patch: TailorPatch
+): { resume: ResumeJSON; skipped: string[] } {
+  const skipped: string[] = [];
+  const resume = applyTailorPatch(baseProfile, patch, skipped);
+  assertResumeNotGutted(baseProfile, resume);
+  return { resume, skipped };
 }
 
 // Duplicated from domainOps.ts's private helper of the same name (kept in
