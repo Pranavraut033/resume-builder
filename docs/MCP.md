@@ -28,9 +28,10 @@ The server exposes 12 tools: `list_flows`, `get_prompt`, `submit`,
 `apply_resume_ops`, `align_resume_terms`, `list_profiles`, `list_jobs`,
 `fetch_url`, `get_job_state`, `get_profile`, `preview_profile_edit`,
 `apply_profile_edit`.
-`fetch_url` fetches a job posting URL server-side and
-returns its extracted text when a host's own fetch is blocked (e.g.
-LinkedIn). There is no standalone `validate` tool — `submit` already runs
+For a job posting, `get_prompt({ purpose: "parse_job", input: { url } })`
+fetches the page server-side and returns the prompt with a `draftId`; the
+draft keeps the posting, so the model never sends it back. `fetch_url` does
+the same fetch on its own, for any other page a host can't reach. There is no standalone `validate` tool — `submit` already runs
 the same schema check
 before persisting anything, so a failed `submit` doubles as the dry run.
 Before a job exists yet (mid-`add_job`), `submit` mints a short-lived
@@ -41,7 +42,7 @@ yourself, and `submit`'s response includes the next step's prompt inline as
 
 To just save a job posting URL for later without generating a resume (the
 `bookmark` flow — the MCP equivalent of pasting a URL into `/bookmarks`),
-submit `parse_job`'s result with `input: { url, bookmark: true }`: it creates
+submit `parse_job`'s result with that `draftId` and `input: { bookmark: true }`: it creates
 a `BOOKMARKED` job immediately and stops (`next: null`), one LLM call per
 URL. Re-submitting a URL that's already bookmarked returns the existing job
 (`duplicate: true`) instead of creating a second one.
@@ -60,7 +61,7 @@ Base-profile editing (`get_profile` / `preview_profile_edit` /
 `apply_profile_edit`) is MCP-only — the in-app chat already has its own
 Profile page for this, so there's no equivalent chat intent. Fetch the
 profile with `get_profile`, dry-run your proposed edit ops with
-`preview_profile_edit` (writes nothing, returns a before/after diff), then
+`preview_profile_edit` (writes nothing, returns before/after for each change), then
 call `apply_profile_edit` with `confirm: true` to actually persist it —
 without `confirm: true` on that same call, nothing is written. Before
 confirming, the connected host should tell you to back up your data first

@@ -31,8 +31,11 @@ resolved prompt, ready to reason over. Do not:
 
 1. Call `get_prompt({ purpose })` to start a flow (or use the `nextPrompt`
    already returned by the previous `submit`).
-2. Follow `systemPrompt`/`userPrompt` exactly.
-3. Produce JSON matching `outputSchema`.
+2. Follow `systemPrompt`/`userPrompt` exactly. Where a prompt says something
+   was already provided earlier in the conversation, reuse that copy: the
+   server leaves out what it has already sent you.
+3. Produce JSON matching `outputSchema`. Don't add or echo anything the schema
+   doesn't ask for.
 4. Call `submit({ purpose, jobId?, draftId?, result })`. A failed `submit`
    reports the same validation errors a separate dry-run would — fix and
    retry rather than calling anything else first.
@@ -41,14 +44,16 @@ resolved prompt, ready to reason over. Do not:
    are direct tool calls — `apply_resume_ops`/`align_resume_terms` — not
    another `get_prompt`/`submit` purpose).
 
-**Before a job exists** (mid-`add_job`, no `jobId` yet), `submit` mints a
-`draftId` on first use and returns it — pass that same `draftId` on every
+**Before a job exists** (mid-`add_job`, no `jobId` yet), the server keeps a
+draft. `get_prompt` for `parse_job` returns its `draftId` (`submit` mints one
+if you have none) — pass that same `draftId` on every
 following `get_prompt`/`submit` call in the flow instead of re-sending
 `jobDetails`/the Deep Analysis result/the tailored resume yourself; the
 server carries them forward and only actually creates the job on the flow's
 last step (`generate_cover_letter`). If more than one profile exists, that
 last `submit` needs `input.profileId` — call `list_profiles()` first and ask
-the user which one if it's not obvious.
+the user which one if it's not obvious, and pass it from the first call: the tailoring
+step edits entries of that profile by index, so it can't change midway.
 
 **Once a job exists** (every other flow below), pass its `jobId` instead —
 the server hydrates prompts from the database automatically.
@@ -63,11 +68,17 @@ no generation) when the user's own words say so explicitly: "bookmark",
 "remember this/these", "save for later", or similar — not merely because the
 message contains the word "add" or "job". If in doubt, ask.
 
-- **add_job** — paste a job posting, get a tailored resume + cover letter:
+- **add_job** — paste a job posting, get a tailored resume + cover letter.
+  Start with `get_prompt({ purpose: "parse_job", input: { url } })`, which
+  fetches the page itself, or `input: { jobDescription }` for text the user
+  pasted. Don't call `fetch_url` first and don't send the posting back in
+  `submit`: the draft holds it. Then
   `parse_job` → `analyze_document` (Deep Analysis run against the base
   profile, before a resume is tailored) → `generate_tailored_resume` →
-  `generate_cover_letter`. No `jobId` until the final `submit`, which
-  returns the new one.
+  `generate_cover_letter`. The tailoring result is a list of changes to the
+  base profile, not a whole resume; anything you leave out stays as it is, and
+  `guardChanges` names changes the server refused. No `jobId` until the final
+  `submit`, which returns the new one.
 - **edit** — targeted field edits ("update my third bullet under X"): call
   `get_job_state` if you don't know the resume's field paths yet, then
   `get_prompt({ purpose: "extract_fields_to_edit" })` → `apply_resume_ops`.
@@ -77,8 +88,9 @@ message contains the word "add" or "job". If in doubt, ask.
   findings — this server's own deterministic lint findings are merged in
   automatically) → `submit` (never touches the resume's own content — it
   re-stamps every submitted finding to `source: "llm"`, merges in this
-  server's deterministic lint findings, persists the merged result, and
-  returns it inline as `result`). From there, turn the findings you want
+  server's deterministic lint findings and persists the merged result. It
+  returns only the lint findings, as `lintFindings`; they replace any of yours
+  for the same text, and the rest were saved as you sent them). From there, turn the findings you want
   fixed into ops yourself: form-only alignment
   swaps (acronym ↔ expansion, an alias the JD uses — e.g. "CPA" →
   "Certified Public Accountant (CPA)") go through the `align_resume_terms`
@@ -108,9 +120,11 @@ message contains the word "add" or "job". If in doubt, ask.
   least one genuinely evidence-based strength.
 - **bookmark** — save a job posting URL for later, no resume/cover letter
   generated: a single `parse_job` step, persisted immediately. When the user
-  hands you one or more URLs to save/bookmark, for each one: `fetch_url` →
-  `get_prompt({ purpose: "parse_job" })` → reason → `submit({ purpose:
-"parse_job", result, input: { url, bookmark: true, profileId? } })`. This
+  hands you one or more URLs to save/bookmark, for each one:
+  `get_prompt({ purpose: "parse_job", input: { url } })` → reason →
+  `submit({ purpose: "parse_job", draftId, result, input: { bookmark: true,
+profileId? } })`. If the page can't be fetched, ask the user to paste the
+  posting and pass it as `input.jobDescription` along with `input.url`. This
   submit does **not** return a `nextPrompt` — `next` is `null` on purpose,
   don't chain into `analyze_document`. Call `list_profiles()` once up front
   if more than one profile exists and reuse that `profileId` for every URL
@@ -127,15 +141,16 @@ and edit the user's base profile directly — not part of `list_flows`'s
 catalog, since there's no LLM prompt to resolve for it (you already have
 the full profile content). Never skip straight to `apply_profile_edit`:
 
-1. `get_profile({ profileId? })` — full profile content plus `pathLines`
-   (same JSON-Pointer format `apply_resume_ops` uses) so you can construct
-   ops without guessing field paths. Omit `profileId` to get the first/only
+1. `get_profile({ profileId? })` — every field with its full text as
+   `pathLines` (same JSON-Pointer format `apply_resume_ops` uses) so you can
+   construct ops without guessing field paths. The photo shows only as
+   `hasPhoto`. Omit `profileId` to get the first/only
    profile; call `list_profiles()` first if you need to disambiguate.
 2. Reason about the user's requested edit and build RFC-6902 ops
    (`replace`/`add`/`remove`) against those paths.
 3. `preview_profile_edit({ profileId, ops })` — dry-run, writes nothing,
-   returns `applied`/`rejected` plus the before/after profile. Show the user
-   the diff.
+   returns `changes` (`path`, `before`, `after`) and `rejected`. Show the user
+   the changes.
 4. Before calling `apply_profile_edit`, tell the user to back up their data
    first via this app's Settings page → "Backup & Restore" (full-database
    JSON export) — a profile edit through this tool has no undo. Get their
@@ -147,6 +162,9 @@ the full profile content). Never skip straight to `apply_profile_edit`:
 
 ## Handling rejections and uncertainty
 
+- **Finding a job**: `list_jobs` returns the newest 25 and a `total`. If the
+  job isn't there, narrow with `query` (role or company) instead of raising
+  `limit`.
 - **`apply_resume_ops` rejections**: retry a rejected op once (e.g.
   re-derive its path from a fresh `get_job_state`) before giving up. Tell
   the user what didn't apply and why rather than dropping it silently.

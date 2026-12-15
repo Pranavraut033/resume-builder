@@ -136,20 +136,21 @@ sequenceDiagram
     participant Draft as draft.ts
     participant DB as SQLite (via McpDeps)
 
-    Host->>Submit: get_prompt(parse_job, input.jobDescription)
-    Submit-->>Host: prompt (no draft yet)
+    Host->>Submit: get_prompt(parse_job, input.url or input.jobDescription)
+    Submit->>Draft: createDraft(), updateDraft({ sourceText, url })
+    Submit-->>Host: prompt + draftId
 
-    Host->>Submit: submit(parse_job, result=jobDetails)
-    Submit->>Draft: createDraft() [no draftId, no jobId ⇒ mint one]
+    Host->>Submit: submit(parse_job, draftId, result=extracted fields)
+    Note over Submit: toJobDetails(result, draft.sourceText) —<br/>the posting is never sent back by the host
     Submit->>Draft: updateDraft({ jobDetails })
-    Submit-->>Host: { draftId, next: "analyze_ats", nextPrompt }
+    Submit-->>Host: { draftId, next: "analyze_document", nextPrompt }
 
-    Host->>Submit: submit(analyze_ats, draftId, result=atsAnalysis)
+    Host->>Submit: submit(analyze_document, draftId, result=findings)
     Submit->>Draft: updateDraft({ atsAnalysis })
     Submit-->>Host: { next: "generate_tailored_resume", nextPrompt }
 
-    Host->>Submit: submit(generate_tailored_resume, draftId, result)
-    Note over Submit: guardTailoredResume() —<br/>rejects a gutted resume,<br/>carries sectionLayout from base profile
+    Host->>Submit: submit(generate_tailored_resume, draftId, result=changes)
+    Note over Submit: guardTailoredResume() —<br/>applies the changes to the base profile;<br/>rejected if that isn't the profile the prompt showed
     Submit->>Draft: updateDraft({ tailoredResume: guarded })
     Submit-->>Host: { next: "generate_cover_letter", nextPrompt, guardChanges? }
 
@@ -284,8 +285,7 @@ graph TD
     end
 
     subgraph bookmark["bookmark (no jobId — like add_job's first step,\nbut stops there)"]
-        B1["fetch_url(url)"] --> B2["get_prompt(parse_job)"]
-        B2 --> B3["submit(parse_job,<br/>input: { url, bookmark: true })"]
+        B2["get_prompt(parse_job,<br/>input: { url })"] --> B3["submit(parse_job, draftId,<br/>input: { bookmark: true })"]
         B3 --> B4{"findJobByUrl(url)<br/>already exists?"}
         B4 -->|yes| B5["ok:true — existing jobId,<br/>duplicate:true, no write"]
         B4 -->|no| B6["createJob({ ...jobDetails, url,<br/>status: BOOKMARKED })<br/>next: null"]
@@ -307,14 +307,14 @@ against a `Resume` row's.
 
 This is MCP-only by design — the in-app chat has its own Profile page UI,
 so there's no matching `IntentLabel`. `apply_profile_edit` refuses to write
-unless the SAME call passes `confirm: true`; its description and response
-both tell the calling host to have the user back up first via Settings →
+unless the SAME call passes `confirm: true`; its description and its
+refusal both tell the calling host to have the user back up first via Settings →
 "Backup & Restore" (the existing full-database JSON export) before
 confirming, since a profile edit has no undo from this server.
 
 ```mermaid
 graph TD
-    S1["get_profile(profileId?)<br/>full ResumeJSON + pathLines"] --> S2["preview_profile_edit(profileId, ops)<br/>dry-run, returns before/after diff,<br/>writes nothing"]
+    S1["get_profile(profileId?)<br/>every field as pathLines"] --> S2["preview_profile_edit(profileId, ops)<br/>dry-run, returns before/after per change,<br/>writes nothing"]
     S2 --> S3{"user reviewed the diff<br/>and has a backup?"}
     S3 -->|no| S2
     S3 -->|yes| S4["apply_profile_edit(profileId, ops,<br/>confirm: true)<br/>persists via updateProfile()"]
@@ -339,7 +339,7 @@ flowchart TD
     SchemaCheck -->|fail| SchemaErr["ok:false — per-field Zod errors"]
     SchemaCheck -->|pass| Guard{"purpose needs a guard?"}
 
-    Guard -->|"generate_tailored_resume"| GuardTailor["guardTailoredResume()<br/>assertResumeNotGutted() +<br/>carry over sectionLayout"]
+    Guard -->|"generate_tailored_resume"| GuardTailor["guardTailoredResume()<br/>applyTailorPatch() to the base profile +<br/>assertResumeNotGutted()"]
     Guard -->|"proofread_resume"| GuardProof["guardProofreadResult()<br/>merge lintResume() findings,<br/>re-stamp every issue's source"]
     Guard -->|other purposes| Persist
 
@@ -370,10 +370,13 @@ classDiagram
         +updateResume(jobId, resume, customizations, label)
         +saveAtsAnalysis(jobId, analysis)
         +updateCoverLetter(jobId, text, customizations)
+        +updateProfile(id, resume, label)
+        +fetchJobDescription(url)
     }
     note for McpDeps "Every handler takes this as an\nexplicit argument instead of\nimporting the DB layer directly —\nbuildServer() wires the real\nfunctions in, tests inject fakes."
 
     class Draft {
+        +string? sourceText
         +JobDetailsJSON? jobDetails
         +ATSAnalysisJSON? atsAnalysis
         +ResumeJSON? tailoredResume
@@ -390,7 +393,7 @@ classDiagram
         +PromptPurpose? next
         +GetPromptResult? nextPrompt
         +string[]? guardChanges
-        +unknown? result
+        +DocumentFinding[]? lintFindings
         +boolean? duplicate
     }
 
@@ -404,6 +407,7 @@ classDiagram
         +string userPrompt
         +unknown outputSchema
         +PromptPurpose? next
+        +string? draftId
     }
 
     class McpFlow {

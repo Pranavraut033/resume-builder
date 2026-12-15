@@ -38,7 +38,7 @@ instantiate a provider class directly, always go through the factory.
   parallel) and await the user's paste via `src/components/llm/ManualBridgeDialog.tsx` (mounted in `AppShell`).
   A paste that fails JSON/zod is re-queued with the error and the previous paste. Cancel → `AbortError`. Usage
   is always zero tokens. `getEmailModelPair` never falls back to it: background email classification would pop a
-  dialog per email. It's enabled from `/settings/mcp` ("Use copy-paste mode":   `setSelectedModel`). It's not listed among Settings' key providers (`requiresAuth: false`).
+  dialog per email. It's enabled from `/settings/mcp` ("Use copy-paste mode": `setSelectedModel`). It's not listed among Settings' key providers (`requiresAuth: false`).
 - `customProvider.ts` — `ProviderType.CUSTOM`, a user-configurable OpenAI-compatible slot for any
   compatible endpoint (e.g. NVIDIA NIM, a local proxy) the built-in provider list doesn't name. Its base URL
   is stored client-side in `localStorage` via `src/lib/llm/customEndpoint.ts` (`getCustomBaseUrl`/
@@ -69,7 +69,7 @@ Never store a key anywhere else, never put one in SQLite, and never include one 
 | `src/lib/llm/llmService.ts`       | High-level entry points built on `domainOps`: `parseJobDescription()`, `generateResume()`, `generateCoverLetter()`, ATS analysis, `humanizeContent()`, resume proofreading.                                                                                                                   |
 | `src/lib/llm/clientLLM.ts`        | Client-side call plumbing.                                                                                                                                                                                                                                                                    |
 | `src/lib/llm/atsLLMClient.ts`     | ATS-specific client wrapper.                                                                                                                                                                                                                                                                  |
-| `src/lib/llm/verifiedResume.ts`   | Post-generation verification pass (`verifiedResume.test.ts`).                                                                                                                                                                                                                                 |
+| `src/lib/llm/verifiedResume.ts`   | Tailor → fact-check → at most one correction. Both follow-ups see only the fields tailoring changed, and are skipped when there are none.                                                                                                                                                     |
 | `src/lib/llm/ResumeHistory.ts`    | In-memory resume undo/redo history backing the chat `undo` intent.                                                                                                                                                                                                                            |
 | `src/lib/llm/tokenTracker.ts`     | Records usage per call, persisted through the `tokenUsage` server action. Understands cache-read/cache-creation and reasoning tokens per provider (see `TokenUsage` in [data-layer.md](data-layer.md)).                                                                                       |
 | `src/lib/llm/emailClassifier.ts`  | Client-side classification of a synced email into `EmailClassificationSchema` (recruiting email? company, stage, etc.) for the email tracker — see `JobEmail` in [data-layer.md](data-layer.md).                                                                                              |
@@ -100,6 +100,23 @@ Never store a key anywhere else, never put one in SQLite, and never include one 
   `resolveDefaultCoverLetterStyle()` — defaults to `anschreiben` when the job is DE/EU **and** the job ad text
   itself reads as German (word-list heuristic, not a language detector), otherwise `standard`. Always
   overridable in the dropdown.
+
+### What each call sends and returns (token budget)
+
+Don't undo these without measuring; each removed a real cost or bug.
+
+- **Job parsing** returns `JobExtractionSchema` (`src/types/jobExtraction.ts`), not the stored `JobDetailsSchema`.
+  `toJobDetails()` maps it, and cuts the description out of the source text using two short verbatim markers, so the
+  model never writes the posting back. "Not stated" is `""`/`[]`, not null: **Anthropic rejects a constrained schema
+  with more than 16 union-typed or 24 optional fields** (`src/types/llmSchemaLimits.test.ts` guards this).
+- **Tailoring** returns a `TailorPatchSchema` (`src/lib/resume/tailorPatch.ts`), only what changes, by index into the
+  base resume. `applyTailorPatch()` turns it into `applyResumeOps()` ops. Dates, employers, job titles, contact details,
+  photo and layout can't be changed because the patch can't name them.
+- **Job context** for every later call is `jobDetailsToCompactPositional()`: a few labelled lines plus the posting. The
+  structured fields are only sent when the posting is too short to stand alone.
+- **Resume context** has three forms: `resumeFull` (untruncated path lines, for quoting and naming exact paths),
+  `baseProfile` (`resumeToIndexedText()`, for editing by index) and `resume` (compact, for reading).
+- **`header.photoDataUrl` must never reach a prompt.** It is up to ~450k characters of base64. `injection.test.ts` checks.
 
 Per-field resume generation (`generate_summary`/`generate_experience`/`generate_skills`/`generate_projects`/
 `generate_education`, `src/lib/contextExtractor.ts`, `src/lib/fieldPromptSystem.ts`,
