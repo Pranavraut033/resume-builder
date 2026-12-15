@@ -400,8 +400,8 @@ describe("prompt template snapshots", () => {
     const liteText = `${lite.systemPrompt}${lite.userPrompt}`;
     const fullText = `${full.systemPrompt}${full.userPrompt}`;
 
-    expect(liteText).not.toContain("CROSS-ROLE DUPLICATE CONTENT");
-    expect(fullText).toContain("CROSS-ROLE DUPLICATE CONTENT");
+    expect(liteText).not.toContain("WHOLE-DOCUMENT CHECKS");
+    expect(fullText).toContain("WHOLE-DOCUMENT CHECKS");
     expect(liteText).not.toContain("BASE PROFILE");
     expect(fullText).toContain("BASE PROFILE");
     expect(liteText).not.toMatch(/\{\{|\}\}/);

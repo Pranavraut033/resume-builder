@@ -12,6 +12,7 @@ import { LLMProvider } from "@pranavraut033/llm-core";
 
 import { PromptSystem, ResolvedPrompt } from "@/lib/llm/prompts";
 import { lintResume } from "@/lib/proofread/lint";
+import { applyTailorPatch, TailorPatchSchema } from "@/lib/resume/tailorPatch";
 import {
   DocumentAnalysisJSON,
   DocumentAnalysisPromptInput,
@@ -24,6 +25,7 @@ import {
   FitCheckSchema,
 } from "@/types/fitCheck";
 import { HumanizerSchema } from "@/types/humanizer";
+import { JobExtractionSchema, toJobDetails } from "@/types/jobExtraction";
 import {
   ResumePromptInput,
   CoverLetterPromptInput,
@@ -36,7 +38,7 @@ import {
   ResumeParsingResult,
   HumanizeContentResult,
 } from "@/types/llm";
-import { JobDetailsSchema, ResumeSchema, ResumeJSON } from "@/types/resume";
+import { ResumeImportSchema, ResumeJSON } from "@/types/resume";
 
 // ponytail: ResumeSchema allows empty arrays (a resume mid-edit is valid), so
 // Zod alone can't catch a model that silently drops every section — observed
@@ -84,23 +86,14 @@ export async function generateResume(
   const { result, usage } = await provider.runStructuredLLM(
     resolvedPrompt,
     options,
-    ResumeSchema,
-    "ResumeSchema"
+    TailorPatchSchema,
+    "TailorPatchSchema"
   );
 
-  // ponytail: sectionLayout is a required key in the structured-output schema
-  // (nullable, not optional) but the prompt never explains it — nothing tells
-  // the model what "order"/"hidden" mean. A model left to guess can emit e.g.
-  // `{ order: ["header"] }`, which buildSections() then renders as a resume
-  // with only the header section visible, even though every other field came
-  // back fully populated. This is a display concern the model has no
-  // business touching, so always carry over the base profile's layout
-  // instead of trusting whatever the model invented for it.
-  result.sectionLayout = input.baseProfile.sectionLayout;
+  const tailored = applyTailorPatch(input.baseProfile, result);
+  assertResumeNotGutted(input.baseProfile, tailored);
 
-  assertResumeNotGutted(input.baseProfile, result);
-
-  return { result, usage };
+  return { result: tailored, usage };
 }
 
 /**
@@ -229,10 +222,10 @@ export async function parseJobDetails(
   const { result, usage } = await provider.runStructuredLLM(
     template,
     options,
-    JobDetailsSchema,
-    "JobDetailsSchema"
+    JobExtractionSchema,
+    "JobExtractionSchema"
   );
-  return { result, usage };
+  return { result: toJobDetails(result, description), usage };
 }
 
 export async function parseResume(
@@ -246,14 +239,17 @@ export async function parseResume(
   const { result, usage } = await provider.runStructuredLLM(
     template,
     options,
-    ResumeSchema,
-    "ResumeSchema"
+    ResumeImportSchema,
+    "ResumeImportSchema"
   );
-  // ponytail: same reasoning as generateResume above — a freshly parsed
-  // resume has no prior layout to inherit, so force the default rather than
-  // whatever the model guessed for this UI-only field.
-  result.sectionLayout = null;
-  return { result, usage };
+  return {
+    result: {
+      ...result,
+      header: { ...result.header, photoDataUrl: null },
+      sectionLayout: null,
+    },
+    usage,
+  };
 }
 
 export async function humanizeContent(

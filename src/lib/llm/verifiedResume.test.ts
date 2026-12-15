@@ -5,8 +5,13 @@ import { LLMUsageInfo } from "@/actions/tokenUsage";
 import { ProviderType, ResumePromptInput } from "@/types/llm";
 import { JobDetailsJSON, ResumeJSON } from "@/types/resume";
 
-import { ResumeFactFlag } from "./verifiedResume";
-import { generateVerifiedResume, VerifiedResumeDeps } from "./verifiedResume";
+import {
+  checkResumeHallucinations,
+  correctResume,
+  generateVerifiedResume,
+  ResumeFactFlag,
+  VerifiedResumeDeps,
+} from "./verifiedResume";
 
 const usage: LLMUsageInfo = {
   promptTokens: 10,
@@ -111,5 +116,143 @@ describe("generateVerifiedResume", () => {
     expect(result.atsAfter).toBe(75);
     // generateResume + checkResumeHallucinations, each 10 prompt tokens
     expect(result.usage.promptTokens).toBe(20);
+  });
+});
+
+describe("checking and correcting only what tailoring changed", () => {
+  const role = (company: string, achievements: string[]) => ({
+    company,
+    role: "Engineer",
+    startDate: "2020",
+    endDate: null,
+    description: "",
+    achievements,
+  });
+  const base = {
+    header: {
+      name: "Jane",
+      headline: "Engineer",
+      email: "j@example.com",
+      phone: null,
+      location: null,
+      linkedin: null,
+      github: null,
+      website: null,
+      workAuthorization: null,
+      nationality: null,
+      dateOfBirth: null,
+      photoDataUrl: null,
+    },
+    summary: "Base summary",
+    experience: [
+      role("Newest", ["Built A"]),
+      role("Dropped", ["Built B"]),
+      role("Oldest", ["Built C", "Built D"]),
+    ],
+    projects: [],
+    skills: [{ name: "React", category: null, tier: null }],
+    education: [],
+    certifications: [],
+    publications: null,
+    languages: null,
+    volunteer: null,
+    awards: null,
+    hobbies: null,
+    sectionLayout: null,
+  } as ResumeJSON;
+  // The middle role is gone, so "Oldest" is experience[1] here and [2] in base.
+  const edited: ResumeJSON = {
+    ...base,
+    experience: [
+      base.experience[0],
+      role("Oldest", ["Led a team of 50", "Built C"]),
+    ],
+    skills: [...base.skills, { name: "Kafka", category: null, tier: null }],
+  };
+
+  function fakeProvider(result: unknown) {
+    const prompts: string[] = [];
+    const llm = {
+      runStructuredLLM: async (prompt: { userPrompt: string }) => {
+        prompts.push(prompt.userPrompt);
+        return { result, usage };
+      },
+    } as unknown as LLMProvider;
+    return { llm, prompts };
+  }
+
+  it("makes no call when nothing changed or entries were only dropped", async () => {
+    const { llm, prompts } = fakeProvider({ flags: [] });
+
+    const { flags, usage: spent } = await checkResumeHallucinations(
+      llm,
+      {
+        baseProfile: base,
+        tailored: { ...base, experience: [base.experience[0]] },
+      },
+      { model: "m" }
+    );
+
+    expect(prompts).toHaveLength(0);
+    expect(flags).toEqual([]);
+    expect(spent).toBeNull();
+  });
+
+  it("sends only new text to check, and ignores flags on unchanged fields", async () => {
+    const real = { field: "experience[1]", claim: "team of 50", issue: "new" };
+    const { llm, prompts } = fakeProvider({
+      flags: [
+        { ...real, field: "experience[1].achievements[0]" },
+        { field: "summary", claim: "x", issue: "y" },
+      ],
+    });
+
+    const { flags } = await checkResumeHallucinations(
+      llm,
+      { baseProfile: base, tailored: edited },
+      { model: "m" }
+    );
+
+    const changed = prompts[0].split("CHANGED FIELDS:")[1];
+    expect(changed).toContain("experience[1]: Engineer @ Oldest");
+    expect(changed).toContain("Led a team of 50");
+    expect(changed).toContain("skills: Kafka");
+    expect(changed).not.toContain("Built C");
+    expect(changed).not.toContain("Newest");
+    expect(flags).toEqual([real]);
+  });
+
+  it("applies a correction to flagged fields only, by tailored index", async () => {
+    const { llm } = fakeProvider({
+      headline: null,
+      summary: "Sneaky rewrite",
+      skills: null,
+      experience: [
+        { index: 0, description: null, achievements: ["Sneaky"] },
+        { index: 1, description: null, achievements: ["Built D", "Built C"] },
+      ],
+      projects: [],
+      drop: {
+        experience: [1],
+        projects: [],
+        certifications: [],
+        education: [],
+      },
+    });
+
+    const { result } = await correctResume(
+      llm,
+      { baseProfile: base, tailored: edited },
+      [{ field: "experience[1]", claim: "team of 50", issue: "new" }],
+      { model: "m" }
+    );
+
+    expect(result).toEqual({
+      ...edited,
+      experience: [
+        edited.experience[0],
+        role("Oldest", ["Built D", "Built C"]),
+      ],
+    });
   });
 });

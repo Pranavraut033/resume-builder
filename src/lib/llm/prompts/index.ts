@@ -39,6 +39,7 @@ export { templateRegistry } from "./registry";
 // Convenience functions
 
 import { resumePathLines } from "@/lib/resume/editor";
+import { resumeToIndexedText } from "@/lib/resume/tailorPatch";
 import {
   resumeJsonToCompactPositional,
   jobDetailsToCompactPositional,
@@ -84,25 +85,28 @@ function normalizedFieldsToString(
       context.additionalInstructions
     ),
     userInput: sanitizeUntrustedText(context.userInput),
+    // Indexed, with headline and skill category/tier: the tailoring template
+    // edits those and names entries by index.
     baseProfile: context.baseProfile
-      ? resumeJsonToCompactPositional(context.baseProfile)
+      ? sanitizeUntrustedText(resumeToIndexedText(context.baseProfile))
       : "",
     resume: context.resume ? resumeJsonToCompactPositional(context.resume) : "",
     // Unlike `resume` above, this is NOT routed through
-    // resumeJsonToCompactPositional — that serializer strips exactly the
-    // whitespace/punctuation/casing detail a Deep Analysis correctness pass
-    // needs to catch.
-    // Full JSON.stringify, then the same sanitizer chokepoint as every other
-    // untrusted field so a `---`/``` line inside the resume can't escape the
-    // fence it's interpolated into.
+    // resumeJsonToCompactPositional: Deep Analysis quotes text verbatim and
+    // names the leaf it came from, so it gets every non-empty leaf, untruncated,
+    // as `path: "value"`. Path lines never include the photo.
     resumeFull: context.resumeFull
-      ? sanitizeUntrustedText(JSON.stringify(context.resumeFull, null, 2))
+      ? sanitizeUntrustedText(
+          resumePathLines(context.resumeFull, {
+            maxLeafLen: Infinity,
+            omitEmpty: true,
+          })
+        )
       : "",
     // One line per string leaf as an RFC-6902 JSON Pointer (see
     // src/lib/resume/editor.ts::resumePathLines) — path-editing templates
-    // (deep-analysis, humanizer) feed this alongside resumeFull so the model
-    // can name the exact leaf a finding/change lives at instead of only
-    // echoing text back. App-generated from resumeFull, so no sanitization
+    // (humanizer) feed this so the model can name the exact leaf a change
+    // lives at instead of only echoing text back. App-generated from resumeFull, so no sanitization
     // needed.
     resumePathLines: context.resumeFull
       ? sanitizeUntrustedText(resumePathLines(context.resumeFull))

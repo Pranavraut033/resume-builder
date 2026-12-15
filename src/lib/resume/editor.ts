@@ -123,9 +123,11 @@ export function applyResumeOps(
 
 const MAX_LEAF_LEN = 160;
 
-function truncate(value: string): string {
-  if (value.length <= MAX_LEAF_LEN) return value;
-  return `${value.slice(0, MAX_LEAF_LEN)}…`;
+export interface ResumePathLinesOptions {
+  /** Pass `Infinity` when the reader must be able to quote values verbatim. */
+  maxLeafLen?: number;
+  /** Drop null leaves and array-length lines, for readers that only quote existing text. */
+  omitEmpty?: boolean;
 }
 
 /**
@@ -134,12 +136,21 @@ function truncate(value: string): string {
  * `/json/pointer/path: "value"`. This is what the edit-oriented prompts feed
  * the model instead of pretty-printed field JSON — the model reads a path,
  * never echoes the value.
+ *
+ * `photoDataUrl` is deliberately never listed: it's hundreds of kilobytes of
+ * base64 that no prompt or tool response should carry.
  */
-export function resumePathLines(resume: ResumeJSON): string {
+export function resumePathLines(
+  resume: ResumeJSON,
+  { maxLeafLen = MAX_LEAF_LEN, omitEmpty = false }: ResumePathLinesOptions = {}
+): string {
   const lines: string[] = [];
 
+  const truncate = (value: string) =>
+    value.length <= maxLeafLen ? value : `${value.slice(0, maxLeafLen)}…`;
+
   const leaf = (path: string, value: string | null | undefined) => {
-    if (value === undefined) return;
+    if (value === undefined || (omitEmpty && !value)) return;
     // Null leaves must still be listed (not skipped) — otherwise the model
     // has no way to know a path like /skills/12/category exists at all when
     // it's currently unset, and can't reliably enumerate every item in a
@@ -150,7 +161,7 @@ export function resumePathLines(resume: ResumeJSON): string {
   };
 
   const arrayLength = (path: string, length: number) => {
-    lines.push(`${path}: ${length} items`);
+    if (!omitEmpty) lines.push(`${path}: ${length} items`);
   };
 
   // ── header ──────────────────────────────────────────────────────────────
@@ -211,6 +222,8 @@ export function resumePathLines(resume: ResumeJSON): string {
     leaf(`/education/${i}/institution`, edu.institution);
     leaf(`/education/${i}/degree`, edu.degree);
     leaf(`/education/${i}/field`, edu.field);
+    leaf(`/education/${i}/startDate`, edu.startDate);
+    leaf(`/education/${i}/endDate`, edu.endDate);
     leaf(`/education/${i}/gpa`, edu.gpa);
   });
 
@@ -230,7 +243,11 @@ export function resumePathLines(resume: ResumeJSON): string {
       leaf(`/publications/${i}/title`, pub.title);
       leaf(`/publications/${i}/venue`, pub.venue);
       leaf(`/publications/${i}/date`, pub.date);
+      leaf(`/publications/${i}/url`, pub.url);
       leaf(`/publications/${i}/doi`, pub.doi);
+      pub.authors.forEach((author, j) =>
+        leaf(`/publications/${i}/authors/${j}`, author)
+      );
     });
   }
 
@@ -249,6 +266,8 @@ export function resumePathLines(resume: ResumeJSON): string {
     resume.volunteer.forEach((vol, i) => {
       leaf(`/volunteer/${i}/organization`, vol.organization);
       leaf(`/volunteer/${i}/role`, vol.role);
+      leaf(`/volunteer/${i}/startDate`, vol.startDate);
+      leaf(`/volunteer/${i}/endDate`, vol.endDate);
       leaf(`/volunteer/${i}/description`, vol.description);
     });
   }
@@ -259,6 +278,7 @@ export function resumePathLines(resume: ResumeJSON): string {
     resume.awards.forEach((award, i) => {
       leaf(`/awards/${i}/title`, award.title);
       leaf(`/awards/${i}/issuer`, award.issuer);
+      leaf(`/awards/${i}/date`, award.date);
       leaf(`/awards/${i}/description`, award.description);
     });
   }
@@ -273,6 +293,7 @@ export function resumePathLines(resume: ResumeJSON): string {
   if (resume.sectionLayout) {
     arrayLength("/sectionLayout/custom", resume.sectionLayout.custom.length);
     resume.sectionLayout.custom.forEach((section, i) => {
+      leaf(`/sectionLayout/custom/${i}/title`, section.title);
       arrayLength(`/sectionLayout/custom/${i}/items`, section.items.length);
       section.items.forEach((item, j) =>
         leaf(`/sectionLayout/custom/${i}/items/${j}`, item)

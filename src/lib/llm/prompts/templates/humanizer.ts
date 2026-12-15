@@ -18,7 +18,6 @@ GOAL:
 Rewrite the input so it reads like the candidate wrote it themselves — eliminating AI tells while preserving every factual claim, metric, and technical detail exactly as given.
 
 OUTPUT CONTRACT:
-- Return ONLY valid JSON matching the HumanizerJSON schema — no markdown, no prose, no explanation
 - The rewritten field must be plain text matching the structure of the input (bullets stay bullets, sentences stay sentences)
 - Same length or shorter — humanizing never means adding filler
 
@@ -27,7 +26,7 @@ DATA INTEGRITY (non-negotiable):
 - You may only change wording, sentence structure, and phrasing — never substance
 - Fabrication or omission of any factual detail is a critical failure
 
-AI PATTERN REMOVAL — check the input against each rule below, in order, and fix every match:
+AI PATTERN REMOVAL — fix every match:
 1. Inflation verbs: ${AI_TELL_VERBS} → replace with a direct verb (built, led, ran, cut, shipped)
 2. Filler adverbs and phrases: successfully, effectively, proactively, seamlessly, "in order to", "the ability to" → cut entirely or replace with the plain form ("to", "can")
 3. Em dash or en dash as a stylistic separator: "Built the API — reducing latency by 40%" → "Built the API, cutting latency by 40%". Zero em/en dashes in the output.
@@ -62,13 +61,9 @@ instead of matched by text alone:
 ---
 {{/if}}
 
-TASK:
-1. Check the content against every rule in your instructions, in order
-2. Rewrite each flagged phrase — simpler verb, tighter structure, varied rhythm — without altering any fact
-3. Verify every metric, technology, and outcome from the input is present and unchanged in the output
-4. List every change you made in the "changes" array, one entry per fix. Every change must include a "path": {{#if resumePathLines}}copy it VERBATIM from RESUME PATHS when the change matches one of those leaves, otherwise set it to null{{else}}set it to null (no RESUME PATHS were provided){{/if}}
+List every change in "changes", one entry per fix. Set "path" to {{#if resumePathLines}}the matching RESUME PATHS path, or null if none matches{{else}}null{{/if}}.
 
-Return ONLY valid JSON matching the HumanizerSchema. Example:
+Example:
 {
   "rewritten": "Built the payment retry queue in Go, cutting failed-charge recovery time from 6 hours to 12 minutes.",
   "changes": [

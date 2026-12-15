@@ -11,16 +11,15 @@ import type {
 export interface PromptContext {
   baseProfile?: ResumeJSON | null;
   resume?: ResumeJSON | null;
-  // Full (non-compacted) resume — only the deep-analysis template uses this;
-  // it needs exact whitespace/punctuation, which resumeToCompactPositional
-  // strips. See normalizedFieldsToString in ./index.ts.
+  // Resume for templates that quote it verbatim (deep-analysis) or edit it by
+  // path (humanizer). Rendered as `path: "value"` lines, never raw JSON. See
+  // normalizedFieldsToString in ./index.ts.
   resumeFull?: ResumeJSON | null;
   // Not a caller-supplied field — `normalizedFieldsToString` (./index.ts)
   // always derives this from `resumeFull` (one line per string leaf as an
   // RFC-6902 JSON Pointer, see src/lib/resume/editor.ts::resumePathLines).
-  // Declared here purely so `requiredContext: ["resumeFull", "resumePathLines", ...]`
-  // type-checks against `ContextPath<PromptContext>` — setting it directly
-  // on a context object has no effect, it's always overwritten.
+  // Setting it directly on a context object has no effect, it's always
+  // overwritten.
   resumePathLines?: string;
   jobDetails?: JobDetailsJSON | null;
   // Optional guidance-only context for generate_tailored_resume: "hints for

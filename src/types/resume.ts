@@ -380,6 +380,11 @@ export const ResumeSchema = z.object({
 
 export type ResumeJSON = z.infer<typeof ResumeSchema>;
 
+/** What a model fills in when importing a resume: no photo or layout, which text can't supply. */
+export const ResumeImportSchema = ResumeSchema.omit({
+  sectionLayout: true,
+}).extend({ header: ContactInfoSchema.omit({ photoDataUrl: true }) });
+
 export type ResumeField = keyof typeof ResumeSchema.shape;
 
 export const RESUME_FIELD_NAMES = Object.keys(
@@ -503,15 +508,53 @@ export function resumeJsonToCompactPositional(resume: ResumeJSON): string {
   `);
 }
 
+// Below this many characters the posting text isn't a usable description on
+// its own (a stub, or a bad extraction), so the parsed fields go along too.
+const MIN_POSTING_CHARS = 300;
+
+/**
+ * The job as every downstream prompt sees it: a few labelled facts plus the
+ * posting itself. The parsed requirement/stack/benefit lists were extracted
+ * from that same posting, so sending both would bill the content twice.
+ */
 export function jobDetailsToCompactPositional(
   jobDetails: JobDetailsJSON
 ): string {
-  // Sanitized before returning: this compact string is interpolated
-  // unescaped (`{{{jobDetails}}}`) into `---`-fenced prompt blocks —
-  // `raw_description` (and other free-text company/job fields) is the
-  // user-pasted job description verbatim, the primary vector for a stray
-  // `---`/``` line breaking the fence. See @/lib/llm/prompts/sanitize.ts.
-  return sanitizeUntrustedText(`
+  const { job, company, location, contact, raw_description } = jobDetails;
+  const hasPosting = (raw_description ?? "").trim().length >= MIN_POSTING_CHARS;
+
+  const text = hasPosting
+    ? [
+        ["Title", job.job_title],
+        ["Seniority", job.seniority_level],
+        ["Company", company.company_name],
+        ["Industry", company.company_industry],
+        [
+          "Location",
+          [location.city, location.state_or_region, location.country]
+            .filter(Boolean)
+            .join(", "),
+        ],
+        [
+          "Work type",
+          [job.employment_type, job.workplace_type].filter(Boolean).join(", "),
+        ],
+        ["Contact", contact.recruiter_name],
+      ]
+        .filter(([, value]) => value)
+        .map(([label, value]) => `${label}: ${value}`)
+        .join("\n") + `\n\nPosting:\n${raw_description}`
+    : jobDetailsToStructuredText(jobDetails);
+
+  // Sanitized before returning: this is interpolated unescaped
+  // (`{{{jobDetails}}}`) into `---`-fenced prompt blocks, and the posting is
+  // user-pasted or fetched text, the primary vector for a stray `---`/```
+  // line breaking the fence. See @/lib/llm/prompts/sanitize.ts.
+  return sanitizeUntrustedText(text);
+}
+
+function jobDetailsToStructuredText(jobDetails: JobDetailsJSON): string {
+  return `
   ${[jobDetails.job.job_title, jobDetails.job.job_role_category, jobDetails.job.seniority_level, jobDetails.job.employment_type, jobDetails.job.workplace_type, jobDetails.job.reposted_status, jobDetails.job.application_volume_indicator].filter(Boolean).join("|")}
   ${[jobDetails.company.company_name, jobDetails.company.company_industry, jobDetails.company.company_description, jobDetails.company.company_market_position, jobDetails.company.company_location_city, jobDetails.company.company_location_country, jobDetails.company.office_location_details].filter(Boolean).join("|")}
   ${[jobDetails.location.city, jobDetails.location.state_or_region, jobDetails.location.country, jobDetails.location.onsite_required].filter(Boolean).join("|")}
@@ -522,5 +565,5 @@ export function jobDetailsToCompactPositional(
   ${[jobDetails.benefits.compensation_type, jobDetails.benefits.work_environment, jobDetails.benefits.career_growth_opportunities, jobDetails.benefits.flexibility?.join(";"), jobDetails.benefits.office_perks?.join(";"), jobDetails.benefits.team_culture?.join(";"), jobDetails.benefits.events_and_travel?.join(";")].filter(Boolean).join("|")}
   ${[jobDetails.contact.recruiter_name, jobDetails.contact.recruiter_role, jobDetails.contact.contact_email, jobDetails.contact.contact_phone, jobDetails.contact.contact_whatsapp_available].filter(Boolean).join("|")}
   ${jobDetails.raw_description}
-  `);
+  `;
 }
