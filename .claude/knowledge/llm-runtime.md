@@ -48,7 +48,7 @@ instantiate a provider class directly, always go through the factory.
   Studio, llama.cpp). The Settings "Base URL" field (`ProviderCard.tsx`) only renders for this provider type.
 
 Known provider ids: `openai`, `anthropic`, `gemini`, `grok`, `perplexity`, `ollama`, `groq`, `mistral`,
-`deepseek`, `openrouter`, `managed`, `custom`. Display metadata lives in `src/lib/llm/providerMetaInfo.ts`.
+`deepseek`, `openrouter`, `managed`, `custom`, `manual`. Display metadata lives in `src/lib/llm/providerMetaInfo.ts`.
 
 ## API key storage (`src/lib/keyStorage.ts`)
 
@@ -65,8 +65,8 @@ Never store a key anywhere else, never put one in SQLite, and never include one 
 
 | File                              | Purpose                                                                                                                                                                                                                                                                                       |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/lib/llm/domainOps.ts`        | Free functions per resume-domain operation: parsing, tailoring, ATS analysis (incl. knockout-risk and title-alignment), humanizer, proofreading, gap analysis. Provider-agnostic.                                                                                                             |
-| `src/lib/llm/llmService.ts`       | High-level entry points built on `domainOps`: `parseJobDescription()`, `generateResume()`, `generateCoverLetter()`, ATS analysis, `humanizeContent()`, resume proofreading.                                                                                                                   |
+| `src/lib/llm/domainOps.ts`        | Free functions per resume-domain operation: parsing, tailoring, cover letter, Deep Analysis (`analyzeDocument`), Fit Check (`analyzeFit`), humanizer. Provider-agnostic.                                                                                                                      |
+| `src/lib/llm/llmService.ts`       | High-level entry points built on `domainOps`: `parseJob()`, `parseResume()`, `generateVerifiedTailoredResume()`, `generateCoverLetter()`, `analyzeDocument()`, `analyzeFit()`, `humanizeContent()`, `generateApplicationMaterials()`.                                                         |
 | `src/lib/llm/clientLLM.ts`        | Client-side call plumbing.                                                                                                                                                                                                                                                                    |
 | `src/lib/llm/atsLLMClient.ts`     | ATS-specific client wrapper.                                                                                                                                                                                                                                                                  |
 | `src/lib/llm/verifiedResume.ts`   | Tailor → fact-check → at most one correction. Both follow-ups see only the fields tailoring changed, and are skipped when there are none.                                                                                                                                                     |
@@ -85,8 +85,8 @@ Never store a key anywhere else, never put one in SQLite, and never include one 
 - `registry.ts` — the `templateRegistry` singleton mapping `PromptPurpose` → template. Templates
   **self-register on import**, so a missing prompt is usually a missing import, not a missing file.
 - `types.ts` — `PromptContext`, `PromptPurpose`, `PromptTemplate`.
-- `templates/` — one module per purpose (`ats.ts`, `cover-letter.ts`, `gap-analysis.ts`, `resume-tailoring.ts`,
-  `humanizer.ts`, `parsing.ts`, …) with `__snapshots__/` locking rendered prompt text.
+- `templates/` — one module per purpose (`parsing.ts`, `resume-tailoring.ts`, `cover-letter.ts`,
+  `deep-analysis.ts`, `fit-check.ts`, `humanizer.ts`) with `__snapshots__/` locking rendered prompt text.
 - `lexicon.ts` — shared word-lists interpolated into more than one template (e.g. `AI_TELL_VERBS`, used by
   both `humanizer.ts` and `cover-letter.ts`) — add a shared list here instead of copying it per-template,
   which is how they drifted before.
@@ -126,13 +126,13 @@ field-level `PromptPurpose` without wiring a caller first.
 ## Applying model output to a resume
 
 `src/lib/resume/editor.ts`'s **`applyResumeOps()` is the single deterministic path-based resume mutator** —
-shared by proofread, humanizer, chat edit, ATS fix, gap fix, the tailor pipeline, and MCP. It uses RFC-6902
+shared by Deep Analysis fixes, humanizer, chat edit, the tailor pipeline, and MCP. It uses RFC-6902
 JSON Patch (`fast-json-patch`): the model names a JSON Pointer path per op instead of echoing whole
 text/arrays back. Each op is re-validated against `ResumeSchema`, and a bad op is rejected **without blocking
 the rest of the batch**. Never write a second mutation path.
 
 `src/lib/proofread/` — `lint.ts` (deterministic rule-based checks, auto-applied) and `applyFixes.ts`;
-LLM-judged issues go to `ProofreadDrawer.tsx` for review. `src/lib/humanizer/` holds the humanizer helpers.
+LLM-judged issues go to `DeepAnalysisDrawer.tsx` for review. `src/lib/humanizer/` holds the humanizer helpers.
 
 ## Mock interview — current state
 
