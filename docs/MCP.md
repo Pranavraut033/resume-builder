@@ -24,10 +24,10 @@ model should follow once it's talking to this server, and
 built (module map, request lifecycle, the `add_job` draft state machine,
 guard/validation flow) — this doc covers setup and security, not internals.
 
-The server exposes 12 tools: `list_flows`, `get_prompt`, `submit`,
+The server exposes 14 tools: `list_flows`, `get_prompt`, `submit`,
 `apply_resume_ops`, `align_resume_terms`, `list_profiles`, `list_jobs`,
-`fetch_url`, `get_job_state`, `get_profile`, `preview_profile_edit`,
-`apply_profile_edit`.
+`list_opportunities`, `dismiss_opportunities`, `fetch_url`, `get_job_state`,
+`get_profile`, `preview_profile_edit`, `apply_profile_edit`.
 For a job posting, `get_prompt({ purpose: "parse_job", input: { url } })`
 fetches the page server-side and returns the prompt with a `draftId`; the
 draft keeps the posting, so the model never sends it back. `fetch_url` does
@@ -46,6 +46,14 @@ submit `parse_job`'s result with that `draftId` and `input: { bookmark: true }`:
 a `BOOKMARKED` job immediately and stops (`next: null`), one LLM call per
 URL. Re-submitting a URL that's already bookmarked returns the existing job
 (`duplicate: true`) instead of creating a second one.
+
+To work through job-alert emails, `list_opportunities` returns the postings on
+the Opportunities page that are neither dismissed nor saved, as compact rows of
+id, title, company and location, filtered server-side. The model shortlists from
+those, the user picks, and `get_prompt` for `parse_job` takes
+`input.opportunityId` in place of a URL. `dismiss_opportunities` hides the rest
+from later scans and can restore them. Job boards (LinkedIn especially) may
+refuse a page fetch; paste the posting when that happens.
 
 The `fit_check` flow (`analyze_fit`) is deliberately not a keyword/format
 scorer — it reads an existing job's tailored resume against the JD the way

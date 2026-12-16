@@ -89,6 +89,7 @@ deliberately `prisma`-free so client components (e.g. the dashboard's fit filter
 
 `src/lib/db/job.ts` holds the non-`'use server'` query helpers the actions and the MCP server share
 (`src/mcp/db.ts` reaches these through `McpDeps`), tested in `src/lib/db/job.test.ts`.
+`src/lib/db/listing.ts` is the same for job-alert listings (MCP only, uncapped, throws on error).
 `src/lib/prisma.ts` is the singleton client.
 
 ## Changing the schema

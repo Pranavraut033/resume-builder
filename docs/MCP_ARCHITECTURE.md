@@ -29,7 +29,7 @@ graph TD
 
     DB["db.ts<br/>resolves DATABASE_URL, sets SQLite WAL<br/>MUST import first"]
 
-    SRV["server.ts — buildServer()<br/>11 tools, all business logic"]
+    SRV["server.ts — buildServer()<br/>14 tools, all business logic"]
 
     subgraph Support["src/mcp/ — support modules"]
         DRAFT["draft.ts<br/>in-memory add_job scratch state"]
@@ -63,23 +63,26 @@ graph TD
 
 ## 2. Tool surface
 
-11 tools, all registered in `buildServer()`. `readOnlyHint`/`idempotentHint`
+14 tools, all registered in `buildServer()`. `readOnlyHint`/`idempotentHint`
 annotations (native to `@modelcontextprotocol/sdk`) tell a host which calls
 are safe to retry or skip confirming.
 
-| Tool                   | Read-only?      | Purpose                                                                                |
-| ---------------------- | --------------- | -------------------------------------------------------------------------------------- |
-| `list_flows`           | ✅              | Static catalog of every flow and its purpose order                                     |
-| `get_prompt`           | ✅              | Resolve a purpose's `systemPrompt`/`userPrompt`/`outputSchema`                         |
-| `submit`               | ❌              | Validate → guard → persist a result; returns `nextPrompt` inline                       |
-| `apply_resume_ops`     | ❌ (idempotent) | Apply JSON-Patch-style ops to a job's resume                                           |
-| `list_profiles`        | ✅              | Base profiles, for `generate_cover_letter`'s/bookmark's profile disambiguation         |
-| `list_jobs`            | ✅              | Jobs already tracked in the app                                                        |
-| `fetch_url`            | ✅              | Fetch a job posting URL server-side (SSRF-guarded) when a host's own fetch is blocked  |
-| `get_job_state`        | ✅              | A job's details, resume path-lines, Skim score, cover-letter presence                  |
-| `get_profile`          | ✅              | Full base-profile content + pathLines (MCP-only, see §5)                               |
-| `preview_profile_edit` | ✅              | Dry-run profile edit ops, returns a before/after diff, writes nothing (MCP-only)       |
-| `apply_profile_edit`   | ❌              | Persist profile edit ops — requires `confirm: true`, warns to back up first (MCP-only) |
+| Tool                    | Read-only?      | Purpose                                                                                |
+| ----------------------- | --------------- | -------------------------------------------------------------------------------------- |
+| `list_flows`            | ✅              | Static catalog of every flow and its purpose order                                     |
+| `get_prompt`            | ✅              | Resolve a purpose's `systemPrompt`/`userPrompt`/`outputSchema`                         |
+| `submit`                | ❌              | Validate → guard → persist a result; returns `nextPrompt` inline                       |
+| `apply_resume_ops`      | ❌ (idempotent) | Apply JSON-Patch-style ops to a job's resume                                           |
+| `align_resume_terms`    | ❌ (idempotent) | Additive-only term swaps from Deep Analysis findings                                   |
+| `list_profiles`         | ✅              | Base profiles, for `generate_cover_letter`'s/bookmark's profile disambiguation         |
+| `list_jobs`             | ✅              | Jobs already tracked in the app                                                        |
+| `list_opportunities`    | ✅              | Open job-alert postings as compact rows, filtered server-side (MCP-only)               |
+| `dismiss_opportunities` | ❌ (idempotent) | Dismiss or restore job-alert postings (MCP-only)                                       |
+| `fetch_url`             | ✅              | Fetch a job posting URL server-side (SSRF-guarded) when a host's own fetch is blocked  |
+| `get_job_state`         | ✅              | A job's details, resume path-lines, Skim score, cover-letter presence                  |
+| `get_profile`           | ✅              | Full base-profile content + pathLines (MCP-only, see §5)                               |
+| `preview_profile_edit`  | ✅              | Dry-run profile edit ops, returns a before/after diff, writes nothing (MCP-only)       |
+| `apply_profile_edit`    | ❌              | Persist profile edit ops — requires `confirm: true`, warns to back up first (MCP-only) |
 
 There is deliberately no `validate` tool — `submit` already runs the same
 schema check before persisting, so a failed `submit` doubles as the dry
