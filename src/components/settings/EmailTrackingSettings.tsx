@@ -171,9 +171,7 @@ export function EmailTrackingSettings() {
         <SettingsRow
           label="Email AI Model"
           description="The model that classifies emails and reads job alerts. Uses your primary model unless you pick a dedicated one."
-          control={
-            <ModelSelector scope="email" />
-          }
+          control={<ModelSelector scope="email" />}
         />
 
         {/* Google OAuth Client — optional override when a bundled default exists */}
