@@ -12,6 +12,20 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    "version": "1.25.0",
+    "date": "2026-12-16",
+    "summary": "Let your AI go through your job alerts and suggest the best matches. Everything also uses fewer tokens.",
+    "bullets": [
+      "**New: scan your job alerts from a connected AI app.** Ask Claude or another connected app to go through your Opportunities. It shortlists the best fits by title, company and location, you pick, and it writes a tailored resume and cover letter for each pick. You still send the application yourself.",
+      "**New: search in the model picker,** so you don't have to scroll through a long list.",
+      "**New: old postings and emails stay out of the way.** Anything older than 28 days is hidden until you click **Show older**. Emails linked to a job always stay visible.",
+      "**Changed: fewer tokens per request.** Tailoring now returns only what changed, not your whole resume.",
+      "**Fixed: Opportunities and Emails show everything.** They used to stop at the newest 300 postings and 200 emails.",
+      "**Fixed: job postings opened from a link** keep their line breaks.",
+      "**Fixed: some requests to Claude models** could fail because they went over an API limit."
+    ]
+  },
+  {
     "version": "1.24.0",
     "date": "2026-12-14",
     "summary": "Use Udaan with no API key at all: connect the AI chat you already pay for, even claude.ai in a browser.",

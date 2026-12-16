@@ -2,6 +2,25 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.25.0] - 2026-12-16
+
+### Added
+
+- MCP tools to scan job-alert postings by title, company and location, dismiss the ones you reject, and start a tailored application from one: `list_opportunities`, `dismiss_opportunities`, and `opportunityId` in `get_prompt` ([98680f1])
+- A search box in the model picker ([6adf8ec])
+- Emails and Job Opportunities hide rows older than 28 days until you turn on "Show older"; emails linked to a job always stay visible ([746b393])
+
+### Changed
+
+- AI calls send shorter prompts, and tailoring returns only what changed instead of the whole resume ([6c8a287])
+- MCP tools return smaller responses, and tailoring over MCP accepts a patch instead of a full resume ([97fd94b])
+
+### Fixed
+
+- Job Opportunities showed only the newest 300 postings, and Emails only the newest 200; both now cover everything, 100 at a time ([84fb574], [95379a8])
+- Job postings fetched from a URL lost their line breaks ([a1ca6f5])
+- Anthropic models could reject requests whose response schema went over the API's limits ([6eff91b])
+
 ## [1.24.0] - 2026-12-14
 
 ### Added
