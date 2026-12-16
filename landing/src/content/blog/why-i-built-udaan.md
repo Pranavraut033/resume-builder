@@ -12,7 +12,7 @@ For most of the rows, the answer was the same file.
 Not because I didn't know better. Everyone knows you're supposed to tailor. I could see
 that the backend posting and the platform posting wanted different things pulled to the
 top, and I knew the person skimming my PDF for six seconds would notice if I hadn't
-bothered. I just didn't have 45 minutes per application to prove it.
+bothered. I just didn't have the time to prove it on every application.
 
 So the same document went out [CONFIRM: roughly how many times?] times, and I told myself
 the cover letter would make up the difference.

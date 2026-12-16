@@ -123,7 +123,7 @@ describe the work.
 
 **Read the knockout questions before the resume.** They do more filtering than anything
 else in this article. If a role requires a certification you don't have, that's information
-worth having before you spend 45 minutes tailoring.
+worth having before you spend time tailoring.
 
 **Use a single-column layout with standard headings.** Experience, Education, Skills. Save
 the two-column design for the version you email directly to a human, if you want one at
@@ -164,7 +164,7 @@ Tailoring gets you into the search results. Substance is what happens after.
 ---
 
 I built [Udaan](https://github.com/Pranavraut033/resume-builder) because doing all of the
-above by hand for every application takes 45 minutes nobody has. It's a free, open-source
+above by hand for every application takes time nobody has. It's a free, open-source
 desktop app that tailors your resume to a job description, checks it for the keyword gaps,
 knockout risks, and title mismatches described in this post, and keeps everything on your
 own machine. If the checklist above was useful on its own, that was the point.
