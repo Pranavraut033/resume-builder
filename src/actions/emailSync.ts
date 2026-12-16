@@ -405,9 +405,10 @@ export async function getEmailsForJob(jobId: number) {
   }
 }
 
-// ponytail: hidden rows are returned too — /emails filters them client-side so
-// "Show hidden" is instant. Fine at personal-inbox scale; paginate past ~200.
-export async function getAllTrackedEmails(limit = 200) {
+// Deliberately uncapped: /emails counts, searches and filters client-side (hidden
+// rows included), so a partial result would make all of those wrong.
+// ponytail: rows carry bodyText (<=4k chars); load bodies on expand past ~5k emails.
+export async function getAllTrackedEmails() {
   try {
     return await prisma.jobEmail.findMany({
       where: { kind: "APPLICATION" },
@@ -422,7 +423,6 @@ export async function getAllTrackedEmails(limit = 200) {
         },
       },
       orderBy: { receivedAt: "desc" },
-      take: limit,
     });
   } catch (err) {
     logger.error("Failed to fetch all emails", { err });

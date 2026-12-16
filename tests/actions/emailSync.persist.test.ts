@@ -8,15 +8,19 @@ vi.mock("@/lib/prisma", () => ({
       update: vi.fn().mockResolvedValue({}),
       findFirst: vi.fn(),
     },
-    jobEmail: { create: vi.fn(), count: vi.fn() },
+    jobEmail: { create: vi.fn(), count: vi.fn(), findMany: vi.fn() },
     jobListing: { findMany: vi.fn(), createMany: vi.fn() },
     job: { findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
   },
 }));
 
 const { prisma } = await import("@/lib/prisma");
-const { persistClassifiedEmails, getEmailSyncStatus, getJobListings } =
-  await import("@/actions/emailSync");
+const {
+  persistClassifiedEmails,
+  getEmailSyncStatus,
+  getJobListings,
+  getAllTrackedEmails,
+} = await import("@/actions/emailSync");
 
 function row(
   overrides: Partial<ClassifiedEmailInput> = {}
@@ -275,5 +279,16 @@ describe("getJobListings", () => {
 
     expect(listings).toHaveLength(3000);
     expect(listings[2999].savedJobId).toBe(7);
+  });
+});
+
+describe("getAllTrackedEmails", () => {
+  it("returns every application email, with no cap on the query", async () => {
+    const rows = Array.from({ length: 1000 }, (_, id) => ({ id }));
+    vi.mocked(prisma.jobEmail.findMany).mockImplementation(((args?: {
+      take?: number;
+    }) => Promise.resolve(rows.slice(0, args?.take))) as never);
+
+    await expect(getAllTrackedEmails()).resolves.toHaveLength(1000);
   });
 });

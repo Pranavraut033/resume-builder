@@ -40,25 +40,40 @@ import { hasDefaultGoogleClient } from "@/lib/email/gmailClient";
 import type { JobStatus } from "@/types/job";
 
 const EMAILS_KEY = ["trackedEmails"] as const;
+/** Cards mounted at a time; counts and filters always cover every email. */
+const PAGE_SIZE = 100;
 
 interface EmailGroup {
   key: string;
   job: TrackedEmail["job"];
+  /** Every email in the group; only `shown` is rendered. */
   emails: TrackedEmail[];
+  shown: TrackedEmail[];
 }
 
-/** Buckets by linked job in most-recent-email order, with "Unlinked" last. */
-function groupByJob(emails: TrackedEmail[]): EmailGroup[] {
+/**
+ * Buckets by linked job in most-recent-email order, with "Unlinked" last.
+ * `limit` is the number of cards to show across all groups, top down.
+ */
+function groupByJob(emails: TrackedEmail[], limit: number): EmailGroup[] {
   const groups = new Map<string, EmailGroup>();
+  const result: EmailGroup[] = [];
   for (const email of emails) {
     const key = email.jobId === null ? "unlinked" : String(email.jobId);
     const group = groups.get(key);
     if (group) group.emails.push(email);
-    else groups.set(key, { key, job: email.job, emails: [email] });
+    else groups.set(key, { key, job: email.job, emails: [email], shown: [] });
   }
   const unlinked = groups.get("unlinked");
   groups.delete("unlinked");
-  return [...groups.values(), ...(unlinked ? [unlinked] : [])];
+  let remaining = limit;
+  for (const group of [...groups.values(), ...(unlinked ? [unlinked] : [])]) {
+    if (remaining <= 0) break;
+    group.shown = group.emails.slice(0, remaining);
+    remaining -= group.shown.length;
+    result.push(group);
+  }
+  return result;
 }
 
 function EmailListSkeleton() {
@@ -83,6 +98,13 @@ export default function EmailsPage() {
 
   const [filters, setFilters] = useState<EmailFilters>(DEFAULT_EMAIL_FILTERS);
   const [grouped, setGrouped] = useState(false);
+  const [shownCount, setShownCount] = useState(PAGE_SIZE);
+  // Reset here, not in an effect on the data: hiding or linking refetches, and
+  // that must not throw the user back to the first page.
+  const changeFilters = (next: EmailFilters) => {
+    setFilters(next);
+    setShownCount(PAGE_SIZE);
+  };
 
   // Keyed on the sync status so a finished sync (which bumps lastSyncedAt /
   // totalEmails) refetches the list; keepPreviousData avoids a skeleton flash.
@@ -177,8 +199,8 @@ export default function EmailsPage() {
     [emails, filters]
   );
   const groups = useMemo(
-    () => (grouped ? groupByJob(visible) : []),
-    [grouped, visible]
+    () => (grouped ? groupByJob(visible, shownCount) : []),
+    [grouped, visible, shownCount]
   );
   const actionCount = emails.filter(
     (e) => e.actionRequired && !e.hiddenAt
@@ -265,7 +287,7 @@ export default function EmailsPage() {
         action={
           <Button
             variant="secondary"
-            onClick={() => setFilters(DEFAULT_EMAIL_FILTERS)}
+            onClick={() => changeFilters(DEFAULT_EMAIL_FILTERS)}
           >
             Clear filters
           </Button>
@@ -310,13 +332,17 @@ export default function EmailsPage() {
                 {group.emails.length}
               </span>
             </header>
-            {group.emails.map((email) => renderCard(email, false))}
+            {group.shown.map((email) => renderCard(email, false))}
           </section>
         ))}
       </div>
     );
   } else {
-    body = <div className="space-y-3">{visible.map((e) => renderCard(e))}</div>;
+    body = (
+      <div className="space-y-3">
+        {visible.slice(0, shownCount).map((e) => renderCard(e))}
+      </div>
+    );
   }
 
   return (
@@ -348,13 +374,24 @@ export default function EmailsPage() {
       {emails.length > 0 && (
         <EmailFilterBar
           filters={filters}
-          onChange={setFilters}
+          onChange={changeFilters}
           groupByJob={grouped}
           onGroupByJobChange={setGrouped}
         />
       )}
 
       {body}
+
+      {!isLoading && visible.length > shownCount && (
+        <div className="flex justify-center">
+          <Button
+            variant="secondary"
+            onClick={() => setShownCount((n) => n + PAGE_SIZE)}
+          >
+            Show more ({shownCount} of {visible.length})
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
