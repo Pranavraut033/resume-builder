@@ -11,6 +11,7 @@
 
 "use client";
 
+import { Combobox } from "@headlessui/react";
 import {
   supportsReasoning,
   supportsTemperature,
@@ -21,7 +22,11 @@ import { useMemo, useState } from "react";
 import { Icon } from "@/components/ui";
 import { Modal } from "@/components/ui/Modal";
 import { PROVIDER_INFO, PROVIDER_ICONS } from "@/lib/llm/providerMetaInfo";
-import { getVisibleModels, useModelStore } from "@/store/modelStore";
+import {
+  getVisibleModels,
+  type ModelProviderPair,
+  useModelStore,
+} from "@/store/modelStore";
 import { ProviderType } from "@/types/llm";
 
 import type { ReasoningEffort } from "@pranavraut033/llm-core";
@@ -76,6 +81,11 @@ export function ModelSelector({
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
 
+  const openPicker = () => {
+    setQuery("");
+    setIsOpen(true);
+  };
+
   const isEmail = scope === "email";
   // Email scope shows the inherited primary model until one is chosen.
   const chosenPair = isEmail ? emailModelPair : activeModelPair;
@@ -115,15 +125,20 @@ export function ModelSelector({
       }),
     [modelsByProvider, hiddenModelsByProvider, activeModelPair]
   );
-  const q = query.trim().toLowerCase();
-  const shownGroups = q
-    ? visibleByProvider
-        .map((g) => ({
-          ...g,
-          models: g.models.filter((m) => m.toLowerCase().includes(q)),
-        }))
-        .filter((g) => g.models.length > 0)
-    : visibleByProvider;
+  const modelCount = visibleByProvider.reduce((n, g) => n + g.models.length, 0);
+  // Every word must match, in any order, so "claude free" or "openrouter qwen"
+  // narrows a long list without knowing the exact model id.
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const shownGroups = visibleByProvider
+    .map(({ provider, models }) => ({
+      provider,
+      models: models.filter((model) => {
+        const text =
+          `${PROVIDER_INFO[provider].name} ${provider} ${model}`.toLowerCase();
+        return words.every((word) => text.includes(word));
+      }),
+    }))
+    .filter((g) => g.models.length > 0);
 
   const handleModelClick = (model: string, provider: ProviderType) => {
     if (isEmail) setEmailModel(provider, model);
@@ -166,7 +181,7 @@ export function ModelSelector({
       {variant === "compact" ? (
         <button
           type="button"
-          onClick={() => setIsOpen(true)}
+          onClick={openPicker}
           className={`flex items-center justify-between gap-3 rounded-lg px-4 py-2.5 text-sm font-medium transition-all hover:shadow-md active:scale-95 ${className}`}
           style={{
             background: "var(--color-agent-primary-container)",
@@ -176,7 +191,10 @@ export function ModelSelector({
         >
           <div className="flex items-center gap-2">
             <Icon name="slidersHorizontal" className="h-4 w-4" />
-            <span>
+            <span
+              className="max-w-64 truncate"
+              title={shownPair ? shownPair[1] : undefined}
+            >
               {isEmail && "Email AI: "}
               {shownPair ? `${shownPair[0]} - ${shownPair[1]}` : label}
               {isInherited && " (primary)"}
@@ -199,7 +217,7 @@ export function ModelSelector({
           </span>
           <button
             type="button"
-            onClick={() => setIsOpen(true)}
+            onClick={openPicker}
             className="text-agent-primary font-semibold hover:underline"
           >
             Change
@@ -253,64 +271,71 @@ export function ModelSelector({
             </div>
           )}
 
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search models…"
-            aria-label="Search models"
-            className="border-agent-outline-variant bg-agent-surface-container text-agent-on-surface w-full rounded-lg border px-3 py-2 text-sm outline-none"
-          />
-
-          {shownGroups.map(({ provider, models }) => {
-            const providerInfo = PROVIDER_INFO[provider];
-
-            return (
-              <div key={provider}>
-                {/* Provider Header */}
-                <div className="mb-3 flex items-center gap-2">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-lg text-xs font-semibold text-white">
-                    {getProviderIcon(provider)}
-                  </div>
-                  <p
-                    className="text-sm font-semibold"
-                    style={{ color: "var(--color-agent-on-surface)" }}
-                  >
-                    {providerInfo.name}
+          {/* Always-open list: scrolls inside its own box so the advanced
+              options stay reachable with OpenRouter's hundreds of models. */}
+          <Combobox<ModelProviderPair | null>
+            value={chosenPair}
+            by={(a, b) => a?.[0] === b?.[0] && a?.[1] === b?.[1]}
+            onChange={(pair) => pair && handleModelClick(pair[1], pair[0])}
+          >
+            <div className="border-agent-outline-variant overflow-hidden rounded-lg border">
+              <Combobox.Input
+                autoFocus
+                // Headless rewrites the input from displayValue after a pick;
+                // returning the query keeps the box and the filter in sync.
+                displayValue={() => query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setQuery("");
+                }}
+                placeholder={`Search ${modelCount} models…`}
+                aria-label="Search models"
+                autoComplete="off"
+                className="border-agent-outline-variant bg-agent-surface-container text-agent-on-surface focus-visible:ring-agent-primary w-full border-b px-3 py-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset"
+              />
+              <Combobox.Options
+                static
+                className="max-h-72 overflow-y-auto pb-1 outline-none"
+              >
+                {shownGroups.length === 0 && (
+                  <p className="text-agent-on-surface-variant px-3 py-6 text-center text-sm">
+                    No models match &ldquo;{query.trim()}&rdquo;.
                   </p>
-                </div>
-
-                {/* Model Pills */}
-                <div className="flex flex-wrap gap-2">
-                  {models.map((model) => {
-                    const isSelected =
-                      chosenPair?.[0] === provider && chosenPair?.[1] === model;
-
-                    return (
-                      <button
-                        key={`${provider}-${model}`}
-                        onClick={() => handleModelClick(model, provider)}
-                        className="rounded-full px-4 py-2 text-sm font-medium transition-all hover:shadow-sm active:scale-95"
-                        style={{
-                          background: isSelected
-                            ? "var(--color-agent-primary)"
-                            : "var(--color-agent-surface-container)",
-                          color: isSelected
-                            ? "var(--color-agent-on-primary)"
-                            : "var(--color-agent-on-surface)",
-                          border: isSelected
-                            ? "2px solid var(--color-agent-primary)"
-                            : "1px solid var(--color-agent-outline-variant)",
-                        }}
+                )}
+                {shownGroups.map(({ provider, models }) => (
+                  <div
+                    key={provider}
+                    role="group"
+                    aria-label={PROVIDER_INFO[provider].name}
+                  >
+                    <div className="bg-agent-surface text-agent-on-surface-variant sticky top-0 z-10 flex items-center gap-2 px-3 py-2 text-xs font-semibold">
+                      {getProviderIcon(provider)}
+                      {PROVIDER_INFO[provider].name}
+                      <span className="ml-auto font-normal tabular-nums">
+                        {models.length}
+                      </span>
+                    </div>
+                    {models.map((model) => (
+                      <Combobox.Option
+                        key={model}
+                        value={[provider, model] as ModelProviderPair}
+                        className="text-agent-on-surface hover:bg-agent-surface-container data-focus:bg-agent-surface-container data-selected:text-agent-primary flex cursor-pointer scroll-mt-8 items-center justify-between gap-3 px-3 py-2 text-sm data-selected:font-semibold"
                       >
-                        {model}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
+                        {({ selected }) => (
+                          <>
+                            <span className="min-w-0 break-all">{model}</span>
+                            {selected && (
+                              <Icon name="check" className="h-4 w-4 shrink-0" />
+                            )}
+                          </>
+                        )}
+                      </Combobox.Option>
+                    ))}
+                  </div>
+                ))}
+              </Combobox.Options>
+            </div>
+          </Combobox>
 
           {/* Advanced options — only for the active model, and only the
               controls that model actually supports (e.g. reasoning models

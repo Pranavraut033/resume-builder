@@ -27,7 +27,7 @@ describe("ModelSelector scope", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: /Email AI:/ }));
-    fireEvent.click(screen.getByRole("button", { name: "gpt-4o-mini" }));
+    fireEvent.mouseDown(screen.getByRole("option", { name: "gpt-4o-mini" }));
 
     const state = useModelStore.getState();
     expect(state.emailModelPair).toEqual(["openai", "gpt-4o-mini"]);
@@ -54,7 +54,7 @@ describe("ModelSelector scope", () => {
     fireEvent.click(screen.getByRole("button", { name: /openai - gpt-4o/ }));
     // Control for the test below: the primary scope does show these options.
     expect(screen.getByText(/Advanced options/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "gpt-4o-mini" }));
+    fireEvent.mouseDown(screen.getByRole("option", { name: "gpt-4o-mini" }));
 
     const state = useModelStore.getState();
     expect(state.activeModelPair).toEqual(["openai", "gpt-4o-mini"]);
@@ -71,7 +71,28 @@ describe("ModelSelector scope", () => {
     seed(null, ["o3"]);
     render(<ModelSelector variant="compact" />);
     fireEvent.click(screen.getByRole("button", { name: /openai - gpt-4o/ }));
-    expect(screen.getByRole("button", { name: "gpt-4o-mini" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "o3" })).toBeNull();
+    expect(screen.getByRole("option", { name: "gpt-4o-mini" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "o3" })).toBeNull();
+  });
+
+  it("search matches every word in any order, across provider and model", () => {
+    render(<ModelSelector variant="compact" />);
+    fireEvent.click(screen.getByRole("button", { name: /openai - gpt-4o/ }));
+    const search = screen.getByRole("combobox", { name: "Search models" });
+
+    fireEvent.change(search, { target: { value: "mini openai" } });
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "gpt-4o-mini",
+    ]);
+
+    // Picking keeps the search text, so the box and the filtered list agree.
+    fireEvent.mouseDown(screen.getByRole("option"));
+    expect(useModelStore.getState().activeModelPair?.[1]).toBe("gpt-4o-mini");
+    expect((search as HTMLInputElement).value).toBe("mini openai");
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+
+    fireEvent.change(search, { target: { value: "nope" } });
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+    expect(screen.getByText(/No models match/)).toBeTruthy();
   });
 });
