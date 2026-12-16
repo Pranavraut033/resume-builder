@@ -142,7 +142,7 @@ resume. The fuller mock-interview feature (a `/practice` route, `interviewSessio
 `feature/mock-interview` branch and **does not exist on `main`** — do not cite those paths here.
 
 Its intended knowledge base is drafted outside this repo at
-`/Users/pranavraut/Documents/Workspace/interview-kb/interview-playbook.md` and is not wired into any prompt
+`/Users/pranavraut/Documents/Workspace/interview-kb/playbooks/interview-playbook.md` and is not wired into any prompt
 yet. Design decision on record: ground it via an on-demand retrieval tool, **not** by stuffing the playbook
 into every turn's system prompt (small/local models this app supports have short effective context and poor
 mid-context recall).
