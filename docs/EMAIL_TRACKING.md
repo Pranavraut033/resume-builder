@@ -120,7 +120,9 @@ URL — LinkedIn re-sends the same job with a new `trackingId` every time. **Sav
 fetch → parse → `BOOKMARKED` job path as `/bookmarks`.
 
 The page fetches every listing (no cap), so its counts, search and filters are exact; only the cards are
-rendered a page at a time ("Show more").
+rendered a page at a time ("Show more"). Both this page and `/emails` hide rows older than 28 days
+(`MAX_EMAIL_AGE_DAYS`, the same constant that bounds a sync) until "Show older" is on; emails linked to a job
+are always shown.
 
 ## Troubleshooting
 

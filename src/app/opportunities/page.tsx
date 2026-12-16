@@ -19,7 +19,6 @@ import { ModelSelector } from "@/components/ModelSelector";
 import { ListingCard } from "@/components/opportunities/ListingCard";
 import {
   DEFAULT_LISTING_FILTERS,
-  hasActiveListingFilters,
   ListingFilterBar,
   matchesListingFilters,
   type ListingFilters,
@@ -34,6 +33,7 @@ import { useProfileSelection } from "@/hooks/useProfileSelection";
 import { formatTimestamp } from "@/lib";
 import { hasDefaultGoogleClient } from "@/lib/email/gmailClient";
 import { normalizeListingUrl } from "@/lib/email/listingUrl";
+import { MAX_EMAIL_AGE_DAYS } from "@/lib/email/syncWindow";
 import { useBookmarkQueueStore } from "@/store/bookmarkQueueStore";
 import { useModelStore } from "@/store/modelStore";
 
@@ -221,16 +221,22 @@ export default function OpportunitiesPage() {
         iconName="checkCircle"
         title="Nothing matches"
         description={
-          hasActiveListingFilters(filters)
+          filters.showOlder
             ? "No listings match these filters."
-            : "Nothing to show."
+            : `No listings from the last ${MAX_EMAIL_AGE_DAYS} days match.`
         }
         action={
           <Button
             variant="secondary"
-            onClick={() => changeFilters(DEFAULT_LISTING_FILTERS)}
+            onClick={() =>
+              changeFilters(
+                filters.showOlder
+                  ? DEFAULT_LISTING_FILTERS
+                  : { ...filters, showOlder: true }
+              )
+            }
           >
-            Clear filters
+            {filters.showOlder ? "Clear filters" : "Show older"}
           </Button>
         }
       />

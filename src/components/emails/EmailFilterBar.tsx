@@ -1,5 +1,6 @@
 import { Icon } from "@/components/ui/Icon";
 import cn from "@/lib/cn";
+import { isPastMaxAge, MAX_EMAIL_AGE_DAYS } from "@/lib/email/syncWindow";
 
 import { EMAIL_STAGES } from "./stageMeta";
 
@@ -8,6 +9,7 @@ import type { TrackedEmail } from "@/actions/emailSync";
 export interface EmailFilters {
   search: string;
   showHidden: boolean;
+  showOlder: boolean;
   actionRequired: boolean;
   unlinked: boolean;
   stages: string[];
@@ -16,6 +18,7 @@ export interface EmailFilters {
 export const DEFAULT_EMAIL_FILTERS: EmailFilters = {
   search: "",
   showHidden: false,
+  showOlder: false,
   actionRequired: false,
   unlinked: false,
   stages: [],
@@ -25,10 +28,18 @@ export function hasActiveEmailFilters(filters: EmailFilters): boolean {
   return (
     filters.search.trim() !== "" ||
     filters.showHidden ||
+    filters.showOlder ||
     filters.actionRequired ||
     filters.unlinked ||
     filters.stages.length > 0
   );
+}
+
+/** Unlinked mail past the age window. Linked mail is application history, so it never goes stale. */
+export function isStaleEmail(
+  email: Pick<TrackedEmail, "jobId" | "receivedAt">
+): boolean {
+  return email.jobId === null && isPastMaxAge(email.receivedAt);
 }
 
 /** Pure predicate — kept apart from the page so it's unit-testable without mounting. */
@@ -38,6 +49,7 @@ export function matchesEmailFilters(
     | "hiddenAt"
     | "actionRequired"
     | "jobId"
+    | "receivedAt"
     | "stage"
     | "subject"
     | "sender"
@@ -47,6 +59,7 @@ export function matchesEmailFilters(
   filters: EmailFilters
 ): boolean {
   if (!filters.showHidden && email.hiddenAt) return false;
+  if (!filters.showOlder && isStaleEmail(email)) return false;
   if (filters.actionRequired && !email.actionRequired) return false;
   if (filters.unlinked && email.jobId !== null) return false;
   if (
@@ -164,6 +177,14 @@ export function EmailFilterBar({
           }
         >
           Show hidden
+        </Chip>
+        <Chip
+          active={filters.showOlder}
+          onClick={() =>
+            onChange({ ...filters, showOlder: !filters.showOlder })
+          }
+        >
+          Show older than {MAX_EMAIL_AGE_DAYS} days
         </Chip>
         <span className="bg-agent-outline-variant mx-1 h-4 w-px" aria-hidden />
         {EMAIL_STAGES.map((stage) => (

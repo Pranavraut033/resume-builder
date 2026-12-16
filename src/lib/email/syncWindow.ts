@@ -10,6 +10,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const OVERLAP_MS = 5 * 60 * 1000;
 
 /**
+ * /emails and /opportunities hide rows past the same window unless "Show older"
+ * is on: the position has likely closed.
+ */
+export function isPastMaxAge(date: Date, now: number = Date.now()): boolean {
+  return date.getTime() < now - MAX_EMAIL_AGE_DAYS * DAY_MS;
+}
+
+/**
  * `resumeFrom` is where the pass left off (ISO), or null when it never ran.
  * Resumes 5 minutes early so mail arriving mid-sync isn't missed, but never
  * earlier than the age floor.

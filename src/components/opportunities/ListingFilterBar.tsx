@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { Icon } from "@/components/ui/Icon";
 import cn from "@/lib/cn";
+import { isPastMaxAge, MAX_EMAIL_AGE_DAYS } from "@/lib/email/syncWindow";
 
 import {
   locationGroups,
@@ -15,6 +16,7 @@ import type { JobListingRow } from "@/actions/emailSync";
 export interface ListingFilters {
   search: string;
   showDismissed: boolean;
+  showOlder: boolean;
   hideSaved: boolean;
   sources: string[];
   /** `locationKey`s (lowercase). Any-of: a listing matches if one of its groups is selected. */
@@ -24,6 +26,7 @@ export interface ListingFilters {
 export const DEFAULT_LISTING_FILTERS: ListingFilters = {
   search: "",
   showDismissed: false,
+  showOlder: false,
   hideSaved: false,
   sources: [],
   locations: [],
@@ -33,6 +36,7 @@ export function hasActiveListingFilters(filters: ListingFilters): boolean {
   return (
     filters.search.trim() !== "" ||
     filters.showDismissed ||
+    filters.showOlder ||
     filters.hideSaved ||
     filters.sources.length > 0 ||
     filters.locations.length > 0
@@ -43,11 +47,18 @@ export function hasActiveListingFilters(filters: ListingFilters): boolean {
 export function matchesListingFilters(
   listing: Pick<
     JobListingRow,
-    "hiddenAt" | "savedJobId" | "source" | "title" | "companyName" | "location"
+    | "firstSeenAt"
+    | "hiddenAt"
+    | "savedJobId"
+    | "source"
+    | "title"
+    | "companyName"
+    | "location"
   >,
   filters: ListingFilters
 ): boolean {
   if (!filters.showDismissed && listing.hiddenAt) return false;
+  if (!filters.showOlder && isPastMaxAge(listing.firstSeenAt)) return false;
   if (filters.hideSaved && listing.savedJobId !== null) return false;
   if (
     filters.sources.length > 0 &&
@@ -170,6 +181,14 @@ export function ListingFilterBar({
           }
         >
           Show dismissed
+        </Chip>
+        <Chip
+          active={filters.showOlder}
+          onClick={() =>
+            onChange({ ...filters, showOlder: !filters.showOlder })
+          }
+        >
+          Show older than {MAX_EMAIL_AGE_DAYS} days
         </Chip>
         {availableSources.length > 1 && (
           <>

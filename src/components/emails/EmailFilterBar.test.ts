@@ -15,6 +15,7 @@ const base = {
   sender: "recruiter@acme.com",
   companyName: null as string | null,
   snippet: "We'd love to chat next week",
+  receivedAt: new Date(),
 };
 
 describe("matchesEmailFilters", () => {
@@ -31,6 +32,18 @@ describe("matchesEmailFilters", () => {
         showHidden: true,
       })
     ).toBe(true);
+  });
+
+  it("hides unlinked emails over 28 days old unless showOlder is on", () => {
+    const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
+    const old = { ...base, jobId: null, receivedAt: daysAgo(29) };
+    const show = (e: typeof base, showOlder = false) =>
+      matchesEmailFilters(e, { ...DEFAULT_EMAIL_FILTERS, showOlder });
+    expect(show(old)).toBe(false);
+    expect(show(old, true)).toBe(true);
+    expect(show({ ...old, receivedAt: daysAgo(27) })).toBe(true);
+    // Linked to a job: application history, always shown.
+    expect(show({ ...old, jobId: 1 })).toBe(true);
   });
 
   it("actionRequired keeps only emails that need action", () => {

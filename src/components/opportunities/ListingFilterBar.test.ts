@@ -14,6 +14,7 @@ const base = {
   title: "Senior Frontend Engineer",
   companyName: "Stripe",
   location: "Berlin",
+  firstSeenAt: new Date(),
 };
 const f = (over: Partial<ListingFilters>): ListingFilters => ({
   ...DEFAULT_LISTING_FILTERS,
@@ -33,6 +34,16 @@ describe("matchesListingFilters", () => {
     expect(matchesListingFilters(dismissed, f({ showDismissed: true }))).toBe(
       true
     );
+  });
+
+  it("hides listings over 28 days old unless showOlder", () => {
+    const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
+    const old = { ...base, firstSeenAt: daysAgo(29) };
+    expect(matchesListingFilters(old, f({}))).toBe(false);
+    expect(matchesListingFilters(old, f({ showOlder: true }))).toBe(true);
+    expect(
+      matchesListingFilters({ ...base, firstSeenAt: daysAgo(27) }, f({}))
+    ).toBe(true);
   });
 
   it("hideSaved drops listings that already have a job", () => {

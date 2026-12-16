@@ -21,7 +21,7 @@ import { EmailCard } from "@/components/emails/EmailCard";
 import {
   DEFAULT_EMAIL_FILTERS,
   EmailFilterBar,
-  hasActiveEmailFilters,
+  isStaleEmail,
   matchesEmailFilters,
   type EmailFilters,
 } from "@/components/emails/EmailFilterBar";
@@ -36,6 +36,7 @@ import { useEmailSync } from "@/hooks/useEmailSync";
 import { useProfileSelection } from "@/hooks/useProfileSelection";
 import { formatTimestamp } from "@/lib";
 import { hasDefaultGoogleClient } from "@/lib/email/gmailClient";
+import { MAX_EMAIL_AGE_DAYS } from "@/lib/email/syncWindow";
 
 import type { JobStatus } from "@/types/job";
 
@@ -203,7 +204,7 @@ export default function EmailsPage() {
     [grouped, visible, shownCount]
   );
   const actionCount = emails.filter(
-    (e) => e.actionRequired && !e.hiddenAt
+    (e) => e.actionRequired && !e.hiddenAt && !isStaleEmail(e)
   ).length;
 
   const isLoading = isStatusLoading || isEmailsLoading;
@@ -280,16 +281,22 @@ export default function EmailsPage() {
         iconName="checkCircle"
         title="All clear"
         description={
-          hasActiveEmailFilters(filters)
+          filters.showOlder
             ? "No emails match these filters."
-            : "Nothing to show."
+            : `No emails from the last ${MAX_EMAIL_AGE_DAYS} days match.`
         }
         action={
           <Button
             variant="secondary"
-            onClick={() => changeFilters(DEFAULT_EMAIL_FILTERS)}
+            onClick={() =>
+              changeFilters(
+                filters.showOlder
+                  ? DEFAULT_EMAIL_FILTERS
+                  : { ...filters, showOlder: true }
+              )
+            }
           >
-            Clear filters
+            {filters.showOlder ? "Clear filters" : "Show older"}
           </Button>
         }
       />
