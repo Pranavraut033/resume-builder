@@ -96,3 +96,24 @@ describe("ModelSelector scope", () => {
     expect(screen.getByText(/No models match/)).toBeTruthy();
   });
 });
+
+describe("ModelSelector with no AI connected", () => {
+  it.each(["compact", "note"] as const)(
+    "%s links to the connect page",
+    (variant) => {
+      useModelStore.setState({
+        modelsByProvider: {},
+        hiddenModelsByProvider: {},
+        activeModelPair: null,
+        emailModelPair: null,
+      } as never);
+      render(<ModelSelector variant={variant} />);
+      const link = screen.getByRole("link", { name: "Connect your AI" });
+      expect(link.getAttribute("href")).toBe("/settings/mcp");
+      // Only the note carries extra text; the header button stays small.
+      expect(screen.queryByText(/No AI set up yet/) === null).toBe(
+        variant === "compact"
+      );
+    }
+  );
+});

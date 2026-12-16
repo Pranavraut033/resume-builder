@@ -133,7 +133,7 @@ mid-generation loses it silently. Fine for one job in flight at a time on a loca
 - **Zustand** (`src/store/`): `emailSyncStore.ts` (app-wide `isSyncing`/`isConnecting` for email sync — `runEmailSync` is the only writer of `isSyncing`; components read via `useEmailSync`, never keep their own copy; the background launch check and timer live once in `EmailSyncScheduler`), `modelStore.ts` (selected provider/model + per-model reasoning-effort,
   temperature, top-p), `notificationStore.ts`, `bookmarkQueueStore.ts`, `mcpServerStore.ts`.
 - **React context** (`src/contexts/`): `JobPageContext.tsx`, `ThemeContext.tsx`, `AppUpdaterContext.tsx`.
-- **Model picker** (`ModelSelector.tsx`): exactly one button (`variant="compact"`) in the app header (always on; `AppShell.tsx`) and the job page top bar (`InlineJobPageLayout.tsx`). Everywhere else uses the default `variant="note"` — a one-line "Using X · Change" that opens the same modal (`scope="email"` for the Email AI model). The modal lists every fetched model minus `hiddenModelsByProvider` (`getVisibleModels` in `modelStore.ts`), with a search box; Settings' per-provider `MultiSelect` picks models to **hide**, not show.
+- **Model picker** (`ModelSelector.tsx`): exactly one button (`variant="compact"`) in the app header (always on; `AppShell.tsx`) and the job page top bar (`InlineJobPageLayout.tsx`). Everywhere else uses the default `variant="note"` — a one-line "Using X · Change" that opens the same modal (`scope="email"` for the Email AI model). With no AI connected they become a neutral "Connect your AI" link button and a one-line muted note, both to `/settings/mcp`; never add another prompt or banner for it. The modal lists every fetched model minus `hiddenModelsByProvider` (`getVisibleModels` in `modelStore.ts`), with a search box; Settings' per-provider `MultiSelect` picks models to **hide**, not show.
 - **Headless UI `Combobox`**: options select on **mousedown**, so tests need `fireEvent.mouseDown` (`fireEvent.click` does
   nothing). It also rewrites the input from `displayValue` after a pick; in a list that stays open (`Combobox.Options static`),
   return the query (`displayValue={() => query}`) or the box goes blank while the filter keeps the old text.
@@ -144,8 +144,8 @@ mid-generation loses it silently. Fine for one job in flight at a time on a loca
   `useAppUpdater`.
 - **`react-hooks/set-state-in-effect` is an ESLint error here.** Don't reset state in a `useEffect` when an
   input changes: render a child keyed by that input (`ManualBridgeDialog` keys `BridgeModal` by request id).
-  For a `localStorage` flag, read it with `useSyncExternalStore` and a server snapshot (the home
-  `ConnectAiBanner`).
+  For a `localStorage` flag, read it with `useSyncExternalStore` and a server snapshot (see
+  `useProfileSelection`).
 
 ## Styling
 

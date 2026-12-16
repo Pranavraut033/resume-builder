@@ -21,7 +21,7 @@ const COLORS = [
   "bg-amber-200 text-amber-900",
   "bg-purple-200 text-purple-900",
   "bg-pink-200 text-pink-900",
-  "bg-blocky-300 text-blocky-900",
+  "bg-teal-200 text-teal-900",
 ];
 
 function getInitials(name?: string | null) {

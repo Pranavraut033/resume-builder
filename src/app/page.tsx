@@ -2,7 +2,6 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
 
 import { getAllJob } from "@/actions/job";
 import ArrowRightIcon from "@/components/icons/ArrowRightIcon";
@@ -10,44 +9,9 @@ import BoltIcon from "@/components/icons/BoltIcon";
 import CalendarIcon from "@/components/icons/CalendarIcon";
 import SendIcon from "@/components/icons/SendIcon";
 import TrendingUpIcon from "@/components/icons/TrendingUpIcon";
-import { Alert } from "@/components/ui/Alert";
 import { useProfileSelection } from "@/hooks/useProfileSelection";
-import { useModelStore } from "@/store/modelStore";
 
 import JobTableClient from "../components/home/JobTableClient";
-
-const AI_BANNER_DISMISSED = "udaan.aiBannerDismissed";
-
-/** Nudges first-run users to the no-API-key paths. Hidden once a model is
- * picked or the user dismisses it (Claude Desktop/Codex users never pick an
- * in-app model, so they need the dismiss). */
-function ConnectAiBanner() {
-  const activeModelPair = useModelStore((s) => s.activeModelPair);
-  const [dismissed, setDismissed] = useState(false);
-  // localStorage only exists client-side; the server snapshot hides it.
-  const storedDismissed = useSyncExternalStore(
-    () => () => {},
-    () => localStorage.getItem(AI_BANNER_DISMISSED) === "1",
-    () => true
-  );
-  const show = !activeModelPair && !dismissed && !storedDismissed;
-  if (!show) return null;
-  return (
-    <Alert
-      variant="info"
-      onDismiss={() => {
-        localStorage.setItem(AI_BANNER_DISMISSED, "1");
-        setDismissed(true);
-      }}
-    >
-      Use the ChatGPT, Claude or Gemini subscription you already have. No API
-      key needed.{" "}
-      <Link href="/settings/mcp" className="font-semibold underline">
-        Connect your AI
-      </Link>
-    </Alert>
-  );
-}
 
 export default function Home() {
   const { selectedProfileId } = useProfileSelection();
@@ -66,7 +30,6 @@ export default function Home() {
 
   return (
     <div className="space-y-6">
-      <ConnectAiBanner />
       {/* Page header */}
       <div className="flex items-start justify-between">
         <div>

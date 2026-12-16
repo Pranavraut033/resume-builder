@@ -149,24 +149,27 @@ export function ModelSelector({
     // hide them before the user can see or adjust them.
   };
 
-  // Show error state if no models configured
+  // No AI set up yet is a normal first-run state, not an error: stay quiet.
   if (visibleByProvider.length === 0) {
-    return (
-      <div
-        className={`rounded-xl px-4 py-3 ${className}`}
-        style={{
-          background: "var(--color-agent-error-container)",
-          color: "var(--color-agent-on-error-container)",
-        }}
+    return variant === "compact" ? (
+      <Link
+        href="/settings/mcp"
+        title="Use your ChatGPT, Claude or Gemini subscription. No API key needed."
+        className={`border-agent-outline-variant bg-agent-surface-container text-agent-on-surface inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-all hover:shadow-md active:scale-95 ${className}`}
       >
-        <p className="text-xs">
-          No AI connected.{" "}
-          <Link href="/settings/mcp" className="font-semibold underline">
-            Connect your AI
-          </Link>{" "}
-          to use your ChatGPT, Claude or Gemini subscription. No API key needed.
-        </p>
-      </div>
+        <Icon name="slidersHorizontal" className="h-4 w-4" />
+        Connect your AI
+      </Link>
+    ) : (
+      <p className={`text-agent-on-surface-variant text-xs ${className}`}>
+        No AI set up yet ·{" "}
+        <Link
+          href="/settings/mcp"
+          className="text-agent-primary font-semibold hover:underline"
+        >
+          Connect your AI
+        </Link>
+      </p>
     );
   }
 
