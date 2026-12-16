@@ -200,6 +200,9 @@ Apple's requires a developer account. For a free tool I chose to document the tw
 bypass prominently instead, and telling people about the scary dialog before they meet it
 turns out to matter more than the dialog itself.
 
+> **Update, 16 December 2026:** macOS builds are signed with an Apple Developer ID and
+> notarized as of v1.24.0, so Gatekeeper no longer needs a bypass. The Windows installer is still self-signed, so SmartScreen still warns once.
+
 **Cross-platform code is not the same as cross-platform releases.** Tauri builds for all
 three and the release workflow has the Windows and Linux jobs written. Today only the macOS
 build is actually published, because "it compiles" and "I've tested it enough to hand to a

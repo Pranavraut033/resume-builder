@@ -4,7 +4,7 @@ import Base from '../layouts/Base.astro';
 import { getBase } from '../consts';
 
 const title = 'Install steps · Udaan';
-const description = 'Step-by-step install instructions for Udaan on macOS, Windows, and Linux, including how to get past the first-launch security warning.';
+const description = 'Step-by-step install instructions for Udaan on macOS, Windows, and Linux, including how to get past the one-time Windows SmartScreen warning.';
 
 const base = getBase(import.meta.env.BASE_URL);
 const entry = await getEntry('docs', 'install');
@@ -18,7 +18,7 @@ const { Content } = entry ? await render(entry) : { Content: null };
     </p>
     <p class="mt-6 font-mono text-xs tracking-[0.2em] text-ink-muted uppercase">Install steps</p>
     <h1 class="mt-5 font-display text-4xl tracking-tight text-balance sm:text-5xl">
-      Getting past the first launch.
+      Getting Udaan installed.
     </h1>
     {
       Content ? (

@@ -1,6 +1,5 @@
 ---
 import Base from '../layouts/Base.astro';
-import Media from '../components/Media.astro';
 import { RELEASES, getBase } from '../consts';
 import { getLatestReleaseAssets } from '../lib/releases';
 
@@ -9,11 +8,6 @@ const description = 'Download Udaan for macOS (Apple Silicon or Intel), Windows,
 
 const base = getBase(import.meta.env.BASE_URL);
 const downloads = await getLatestReleaseAssets();
-
-// macOS System Settings deep link — jumps straight to the Privacy &
-// Security pane where "Open Anyway" lives, instead of making people
-// hunt for it themselves.
-const MAC_SECURITY_SETTINGS_URL = 'x-apple.systempreferences:com.apple.preference.security?General';
 
 const platforms = [
   {
@@ -106,44 +100,12 @@ const platforms = [
         <div class="p-6 sm:p-8">
           <p class="font-mono text-xs tracking-[0.18em] text-term-accent uppercase">@@ one-time warning @@</p>
           <h2 class="mt-3 font-display text-2xl text-term-fg sm:text-3xl">
-            The OS will flag it. That's expected.
+            Windows will flag it. That's expected.
           </h2>
           <p class="mt-3 max-w-xl text-sm leading-relaxed text-term-muted">
-            Udaan is open-source and self-signed rather than signed by a paid publisher, so macOS says{' '}
-            <em class="text-term-fg not-italic">"cannot be verified"</em> and Windows shows SmartScreen, once,
-            on the very first launch.
+            Udaan is open-source, and its Windows installer is self-signed rather than signed by a paid publisher,
+            so SmartScreen shows a warning once, on the very first launch.
           </p>
-
-          <div class="mt-6 grid gap-4 sm:grid-cols-2">
-            <figure>
-              <Media
-                name="macos-gatekeeper-warning"
-                alt="macOS Gatekeeper dialog reading 'Udaan cannot be verified'"
-                ratio="aspect-[744/692]"
-                class="border-term-line bg-term/60"
-              />
-              <figcaption class="mt-2 font-mono text-xs text-term-muted">1 · Gatekeeper warning</figcaption>
-            </figure>
-            <figure>
-              <Media
-                name="macos-privacy-settings"
-                alt="macOS System Settings Privacy & Security pane with the Open Anyway button"
-                ratio="aspect-[1670/1474]"
-                class="border-term-line bg-term/60"
-              />
-              <figcaption class="mt-2 font-mono text-xs text-term-muted">2 · Open Anyway, in Privacy & Security</figcaption>
-            </figure>
-          </div>
-
-          <div class="mt-6 flex flex-wrap items-center gap-3">
-            <a
-              href={MAC_SECURITY_SETTINGS_URL}
-              class="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent transition-opacity hover:opacity-90"
-            >
-              Open Privacy &amp; Security Settings
-            </a>
-            <span class="font-mono text-xs text-term-muted">macOS only. Right-click the app → Open also works</span>
-          </div>
 
           <p class="mt-6 text-sm text-term-muted">
             On Windows: click <span class="font-semibold text-term-fg">More info</span> →{' '}
@@ -151,6 +113,10 @@ const platforms = [
             <a href={`${base}install`} class="underline underline-offset-4 transition-colors hover:text-term-fg">
               More info
             </a>
+          </p>
+          <p class="mt-3 text-sm text-term-muted">
+            On macOS: drag Udaan into Applications and open it. The app is signed with an Apple Developer ID and
+            notarized; macOS may ask once to confirm, because it came from the internet.
           </p>
         </div>
       </div>

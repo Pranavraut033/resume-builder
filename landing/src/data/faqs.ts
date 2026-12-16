@@ -22,8 +22,8 @@ export const faqs: [string, string][] = [
     "It rewrites your base profile rather than inventing one. Every AI edit is a suggested change you review before it's applied, so nothing exports without you seeing it first.",
   ],
   [
-    "Why does my OS show a scary warning on first launch?",
-    "Udaan is self-signed rather than paid-publisher signed, so macOS and Windows show a one-time warning for any app outside their stores. See the note below the download button for the two-click fix.",
+    "Why does Windows show a scary warning on first launch?",
+    "The Windows installer is self-signed rather than paid-publisher signed, so SmartScreen shows a one-time warning. Click More info, then Run anyway. macOS builds are signed with an Apple Developer ID and notarized from v1.24.0 onward, so they open without a workaround.",
   ],
   [
     "Why is the download so big if it's not Electron?",

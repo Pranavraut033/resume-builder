@@ -43,15 +43,15 @@ const flapText = 'is one udaan away.';
       Free forever · GPL licensed · no subscription, no sign-up, no cloud storage
     </p>
 
-    <!-- The builds are self-signed, so every OS shows a one-time warning.
-         Saying so up front beats a stranger hitting it cold. -->
+    <!-- The Windows installer is self-signed, so SmartScreen warns once
+         (macOS builds are notarized). Saying so up front beats a stranger hitting it cold. -->
     <p
       class="reveal reveal-3 mx-auto mt-8 max-w-lg rounded-lg border border-term-line px-4 py-3 text-xs leading-relaxed text-term-muted"
     >
-      <span class="font-semibold text-term-fg">First launch:</span> Udaan is open-source and self-signed, not
-      paid-publisher signed, so macOS says "cannot be verified" and Windows shows SmartScreen once.
-      On macOS right-click the app → <span class="font-semibold">Open</span>; on Windows click
+      <span class="font-semibold text-term-fg">First launch on Windows:</span> the installer is self-signed, not
+      paid-publisher signed, so SmartScreen shows a warning once. Click
       <span class="font-semibold">More info</span> → <span class="font-semibold">Run anyway</span>.
+      The macOS app is notarized by Apple and needs no workaround.
       <a href={`${base}install`} class="underline underline-offset-4 transition-colors hover:text-term-fg">
         More info
       </a>

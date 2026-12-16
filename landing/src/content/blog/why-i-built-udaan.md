@@ -106,6 +106,9 @@ It's also self-signed, so the first launch shows a scary Gatekeeper dialog. The
 [README](https://github.com/Pranavraut033/resume-builder#download--install) has the
 two-click fix, and I'd rather warn you now than have you meet it cold.
 
+> **Update, 16 December 2026:** macOS builds are signed with an Apple Developer ID and
+> notarized as of v1.24.0, so that dialog is gone and no workaround is needed.
+
 The AI writes a strong first draft, not a finished resume. It doesn't know which of your
 projects you're proudest of or which manager would vouch for you. Everything it generates
 is editable directly on the rendered page, because you're going to want to change things,
