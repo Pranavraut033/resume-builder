@@ -51,8 +51,8 @@ const VARIANT_STYLES: Record<
     icon: "text-red-600",
   },
   info: {
-    container: "bg-blocky-100 text-blocky-900 border-blocky-200",
-    icon: "text-blocky-600",
+    container: "bg-blocky-100 text-blocky-900 border-gray-200",
+    icon: "text-gray-600",
   },
 };
 

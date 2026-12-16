@@ -6,6 +6,7 @@ import { ModelSelector } from "@/components/ModelSelector";
 import { Icon } from "@/components/ui/Icon";
 import { useJobPageContext } from "@/contexts/JobPageContext";
 import cn from "@/lib/cn";
+import { useModelStore } from "@/store/modelStore";
 
 import { useChatContext } from "./ChatContext";
 import { ChatMessageItem } from "./ChatMessage";
@@ -34,6 +35,8 @@ export function ChatPanel({ onClose: _close }: ChatPanelProps) {
     handleSend: onSend,
     resetSession,
   } = useChatContext();
+
+  const hasModel = useModelStore((s) => s.activeModelPair !== null);
 
   const isDocked = snapPosition !== undefined && snapPosition !== "undocked";
   const [view, setView] = useState<ViewMode>(defaultView);
@@ -201,10 +204,11 @@ export function ChatPanel({ onClose: _close }: ChatPanelProps) {
 
           {/* ── Input bar ─────────────────────────────────────────────── */}
           <div className="border-agent-outline-variant shrink-0 border-t px-3 pt-2 pb-3">
-            {isProviderReady ? (
-              <p className="text-agent-on-surface-variant mb-2 text-[10px]">
+            {/* With no model picked nothing is initializing, so show the picker. */}
+            {isProviderReady || !hasModel ? (
+              <div className="mb-2">
                 <ModelSelector />
-              </p>
+              </div>
             ) : providerError ? (
               <p className="text-agent-error mb-2 flex items-center gap-2 text-[10px]">
                 {providerError}
