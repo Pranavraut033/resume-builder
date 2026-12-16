@@ -145,7 +145,10 @@ this install's bundled node + `stdio.js` + `DATABASE_URL`. The old download-a-`.
 (`export_cowork_plugin`) is gone. Two things to keep in sync by hand:
 
 - **`skills/resume-mcp/SKILL.md`** — this repo's copy is the source of truth; whenever `src/mcp/**` changes
-  shape, update it here AND push the same file to the plugin repo.
+  shape, update it here and copy the same file to the plugin repo, but **never push the plugin before the app
+  release that contains the server change**. The plugin runs whatever app version is installed, so a newer skill
+  on an older server breaks flows (v1.24.0 has no URL fetch in `get_prompt`). Keep the new server accepting the
+  old skill's calls.
 - **The plugin repo's `plugin.json` `"description"`/`"version"`** — an independent summary of this MCP surface
   that can drift; bump the version when SKILL.md or the launcher contract changes.
 
