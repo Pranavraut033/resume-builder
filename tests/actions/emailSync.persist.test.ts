@@ -15,7 +15,7 @@ vi.mock("@/lib/prisma", () => ({
 }));
 
 const { prisma } = await import("@/lib/prisma");
-const { persistClassifiedEmails, getEmailSyncStatus } =
+const { persistClassifiedEmails, getEmailSyncStatus, getJobListings } =
   await import("@/actions/emailSync");
 
 function row(
@@ -254,5 +254,26 @@ describe("persistClassifiedEmails", () => {
         hasAccount: false,
       });
     });
+  });
+});
+
+describe("getJobListings", () => {
+  it("returns every listing, with no cap on the query", async () => {
+    const rows = Array.from({ length: 3000 }, (_, i) => ({
+      id: i,
+      url: `https://example.com/jobs/${i}`,
+    }));
+    // Honour `take` like the real client, so a reintroduced cap fails here.
+    vi.mocked(prisma.jobListing.findMany).mockImplementation(((args?: {
+      take?: number;
+    }) => Promise.resolve(rows.slice(0, args?.take))) as never);
+    vi.mocked(prisma.job.findMany).mockResolvedValue([
+      { id: 7, url: "https://example.com/jobs/2999" },
+    ] as never);
+
+    const listings = await getJobListings();
+
+    expect(listings).toHaveLength(3000);
+    expect(listings[2999].savedJobId).toBe(7);
   });
 });

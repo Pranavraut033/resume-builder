@@ -450,14 +450,14 @@ export async function unlinkEmail(emailId: number) {
   });
 }
 
-// ponytail: capped like getAllTrackedEmails; dismissed rows come back so the
-// page's "Show dismissed" is instant. Paginate past a few hundred listings.
-export async function getJobListings(limit = 300) {
+// Deliberately uncapped: /opportunities counts, searches and filters client-side
+// (dismissed rows included), so a partial result would make all of those wrong.
+// ponytail: fine at a few thousand small rows; move filtering into SQL past ~20k.
+export async function getJobListings() {
   try {
     const [listings, jobs] = await Promise.all([
       prisma.jobListing.findMany({
         orderBy: { firstSeenAt: "desc" },
-        take: limit,
       }),
       prisma.job.findMany({
         where: { url: { not: null } },

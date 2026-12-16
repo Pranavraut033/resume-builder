@@ -38,6 +38,8 @@ import { useBookmarkQueueStore } from "@/store/bookmarkQueueStore";
 import { useModelStore } from "@/store/modelStore";
 
 const LISTINGS_KEY = ["jobListings"] as const;
+/** Cards mounted at a time; counts and filters always cover every listing. */
+const PAGE_SIZE = 100;
 
 function ListingSkeleton() {
   return (
@@ -66,6 +68,13 @@ export default function OpportunitiesPage() {
   const [filters, setFilters] = useState<ListingFilters>(
     DEFAULT_LISTING_FILTERS
   );
+  const [shownCount, setShownCount] = useState(PAGE_SIZE);
+  // Reset here, not in an effect on the data: dismissing a card refetches, and
+  // that must not throw the user back to the first page.
+  const changeFilters = (next: ListingFilters) => {
+    setFilters(next);
+    setShownCount(PAGE_SIZE);
+  };
 
   // Keyed on the sync status so a finished sync refetches; keepPreviousData
   // avoids a skeleton flash (same approach as /emails).
@@ -219,7 +228,7 @@ export default function OpportunitiesPage() {
         action={
           <Button
             variant="secondary"
-            onClick={() => setFilters(DEFAULT_LISTING_FILTERS)}
+            onClick={() => changeFilters(DEFAULT_LISTING_FILTERS)}
           >
             Clear filters
           </Button>
@@ -229,7 +238,7 @@ export default function OpportunitiesPage() {
   } else {
     body = (
       <div className="space-y-3">
-        {visible.map((listing) => (
+        {visible.slice(0, shownCount).map((listing) => (
           <ListingCard
             key={listing.id}
             listing={listing}
@@ -238,6 +247,16 @@ export default function OpportunitiesPage() {
             onToggleHidden={(l) => hideMutation.mutate(l)}
           />
         ))}
+        {visible.length > shownCount && (
+          <div className="flex justify-center pt-2">
+            <Button
+              variant="secondary"
+              onClick={() => setShownCount((n) => n + PAGE_SIZE)}
+            >
+              Show more ({shownCount} of {visible.length})
+            </Button>
+          </div>
+        )}
       </div>
     );
   }
@@ -272,7 +291,7 @@ export default function OpportunitiesPage() {
       {listings.length > 0 && (
         <ListingFilterBar
           filters={filters}
-          onChange={setFilters}
+          onChange={changeFilters}
           availableSources={availableSources}
           locationOptions={locationOptions}
         />

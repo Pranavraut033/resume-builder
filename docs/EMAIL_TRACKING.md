@@ -119,6 +119,9 @@ They are never matched to a tracked job and never change a job's status. Posting
 URL — LinkedIn re-sends the same job with a new `trackingId` every time. **Save** runs the same
 fetch → parse → `BOOKMARKED` job path as `/bookmarks`.
 
+The page fetches every listing (no cap), so its counts, search and filters are exact; only the cards are
+rendered a page at a time ("Show more").
+
 ## Troubleshooting
 
 - **"Access blocked: this app's request is invalid"** — the redirect URI in the request doesn't match one
