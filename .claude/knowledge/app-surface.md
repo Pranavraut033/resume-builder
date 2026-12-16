@@ -134,6 +134,9 @@ mid-generation loses it silently. Fine for one job in flight at a time on a loca
   temperature, top-p), `notificationStore.ts`, `bookmarkQueueStore.ts`, `mcpServerStore.ts`.
 - **React context** (`src/contexts/`): `JobPageContext.tsx`, `ThemeContext.tsx`, `AppUpdaterContext.tsx`.
 - **Model picker** (`ModelSelector.tsx`): exactly one button (`variant="compact"`) in the app header (always on; `AppShell.tsx`) and the job page top bar (`InlineJobPageLayout.tsx`). Everywhere else uses the default `variant="note"` — a one-line "Using X · Change" that opens the same modal (`scope="email"` for the Email AI model). The modal lists every fetched model minus `hiddenModelsByProvider` (`getVisibleModels` in `modelStore.ts`), with a search box; Settings' per-provider `MultiSelect` picks models to **hide**, not show.
+- **Headless UI `Combobox`**: options select on **mousedown**, so tests need `fireEvent.mouseDown` (`fireEvent.click` does
+  nothing). It also rewrites the input from `displayValue` after a pick; in a list that stays open (`Combobox.Options static`),
+  return the query (`displayValue={() => query}`) or the box goes blank while the filter keeps the old text.
 - **Hooks** (`src/hooks/`): data — `useProfileQuery`, `useJobPageDataQuery`, `useProfileSelection`,
   `useDeleteJob`; LLM actions — `useGenerateCoverLetter`, `useHumanizeContent`, `useDeepAnalysis`,
   `useFitCheck`; rendering — `useBlockPaginator`, `useResolveCustomization`; UI — `useEscapeKey`,
