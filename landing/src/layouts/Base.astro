@@ -200,6 +200,32 @@ const resolvedOgImage = new URL(ogImage ?? `${base}og.png`, Astro.site).href;
         update();
       }
 
+      // Sound button on clips that have music. Browsers only autoplay muted
+      // video, so sound always waits for this click. If the clip isn't running
+      // (reduced motion, or it has ended), the click also plays it from the top.
+      document.querySelectorAll<HTMLButtonElement>('.media-sound').forEach((btn) => {
+        const figure = btn.closest('figure');
+        const v = figure?.querySelector('video');
+        if (!v) return;
+        btn.addEventListener('click', () => {
+          v.muted = !v.muted;
+          if (v.muted || !v.paused) return;
+          const flash = figure?.querySelector<HTMLButtonElement>('.media-flash');
+          if (flash) {
+            flash.disabled = true;
+            flash.classList.add('is-hidden');
+          }
+          v.currentTime = 0;
+          v.play().catch(() => {});
+        });
+        v.addEventListener('volumechange', () => {
+          btn.setAttribute('aria-label', v.muted ? 'Unmute video' : 'Mute video');
+          btn.querySelector('[data-label]')!.textContent = v.muted ? 'Unmute' : 'Mute';
+          btn.querySelector('[data-when="muted"]')?.classList.toggle('hidden', !v.muted);
+          btn.querySelector('[data-when="on"]')?.classList.toggle('hidden', v.muted);
+        });
+      });
+
       // Autoplaying demo videos opt in only when motion is allowed; the
       // `poster` frame is the fallback for everyone else — see Media.astro.
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
