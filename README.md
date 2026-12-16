@@ -31,8 +31,8 @@ More screenshots and demo clips (Fit Check, chat editing, cover letters, customi
 - **Notifications**: a bell in the sidebar shows background task progress and results (e.g. bookmark parsing, job creation — which now runs off the page and links back to the finished job), with history and a clear-all action
 - **PDF & TXT export**: generate application-ready documents, named `First_Last_Company_Resume.pdf`; **Preview PDF** shows the exact exported file before you download, and a hint suggests a smaller size or fit-to-one-page when the last page is nearly empty
 - **10 LLM providers**: OpenAI, Google Gemini, Anthropic (Claude), xAI Grok, Groq, DeepSeek, Mistral, OpenRouter, Perplexity, local Ollama — plus a custom OpenAI-compatible endpoint (e.g. NVIDIA NIM, a local proxy) for anything not on that list, or a managed pay-as-you-go gateway (no key required); switch per job. See [docs/FREE_SETUP.md](./docs/FREE_SETUP.md) for running entirely without paid API access.
-- **No API key needed**: use the ChatGPT, Claude or Gemini subscription you already have — one-click connect for Claude Desktop and Codex, or copy-paste mode for browser chats (Settings → Connect your AI)
-- **MCP server**: drive the same job-parsing/tailoring/fit-check/deep-analysis/humanizing flows, plus reading and editing your base profile with a diff preview before anything saves, from Claude Desktop or another MCP host on your own chat subscription — no API key configured in this app required. Install the Claude Code plugin with `/plugin marketplace add Pranavraut033/udaan-plugin` then `/plugin install udaan@udaan` — nothing to download; see [docs/MCP.md](./docs/MCP.md)
+- **No API key needed**: use the ChatGPT, Claude or Gemini subscription you already have — one-click connect for Claude Desktop and Codex, a private link for claude.ai in a browser (any plan), or copy-paste mode for other chat sites (Settings → Connect your AI)
+- **MCP server**: drive the same job-parsing/tailoring/fit-check/deep-analysis/humanizing flows, plus reading and editing your base profile with a diff preview before anything saves, from Claude Desktop or another MCP host on your own chat subscription — no API key configured in this app required. It can also scan the postings from your job-alert emails and shortlist the best fits for you to pick from. Install the Claude Code plugin with `/plugin marketplace add Pranavraut033/udaan-plugin` then `/plugin install udaan@udaan` — nothing to download; see [docs/MCP.md](./docs/MCP.md)
 - **Secure key storage**: API keys are AES-256-GCM encrypted on disk (desktop), keyed off a per-install master key held in the OS keychain, or `localStorage` (web) — never on the server
 - **Backup & restore**: export the entire local database to a JSON file and restore it later, from **Settings**
 - **Email job tracking (optional)**: connect Gmail read-only — a build can bundle a default OAuth client so this needs no setup, otherwise (or to override it) provision your own in a few minutes — and recruiting emails are classified and linked to the matching job automatically, browsable on an **Emails** page, while job-alert digests (LinkedIn, Indeed, …) are split into individual postings on a **Job Opportunities** page; see [docs/EMAIL_TRACKING.md](./docs/EMAIL_TRACKING.md)
@@ -49,17 +49,12 @@ Prebuilt desktop apps for macOS, Windows, and Linux are published on the [Releas
 | Windows               | `Udaan_<version>_x64-setup.exe`            | NSIS installer                                 |
 | Linux                 | `Udaan_<version>_amd64.AppImage` or `.deb` | AppImage is portable; `.deb` for Debian/Ubuntu |
 
-The app is **self-signed** (not signed by a CA-trusted/registered publisher), so each OS will show a one-time warning before the first launch. This is expected — follow the steps below to open it.
+macOS builds are signed with an Apple Developer ID and notarized, so they need no Gatekeeper workaround (from v1.24.0 onward). The Windows installer is **self-signed**, so SmartScreen shows a one-time warning — follow the steps below to get past it.
 
 ### macOS
 
 1. Open the downloaded `.dmg` and drag **Udaan** into **Applications**
-2. On first launch, Gatekeeper will say _"Udaan cannot be verified"_ — **right-click the app → Open → Open** in the dialog
-3. If you instead see _"The application is damaged and can't be opened"_, clear the quarantine flag:
-   ```bash
-   xattr -d com.apple.quarantine /Applications/Udaan.app
-   ```
-   This manual step is only needed once, on your first install (or if you're updating from v1.10 or earlier) — from v1.11.0 onward, the app clears its own quarantine flag automatically after every in-app update.
+2. Open it like any other app; macOS may ask once to confirm, because it was downloaded from the internet
 
 ### Windows
 
@@ -168,9 +163,10 @@ npm run tauri build  # produces .dmg / .exe / .AppImage
 ## Usage Walkthrough
 
 1. Run `npm run dev` and open [http://localhost:3008](http://localhost:3008)
-2. Go to **Settings → Connect your AI** (`/settings/mcp`) and pick how you use AI — no API key needed for the first two:
+2. Go to **Settings → Connect your AI** (`/settings/mcp`) and pick how you use AI — no API key needed for the first three:
    - **Claude Desktop or Codex** (ChatGPT plan): one click registers Udaan with the app; you then just chat with it.
-   - **ChatGPT / Claude / Gemini in a browser** (any plan): copy-paste mode shows each prompt to paste into your chat, and you paste the answer back.
+   - **claude.ai in a browser** (any plan): get a private link and add it as a custom connector; it works while Udaan is open.
+   - **ChatGPT / Gemini in a browser** (any plan): copy-paste mode shows each prompt to paste into your chat, and you paste the answer back.
    - **API key** (or Ollama, local): under _Advanced_ in Settings.
 3. Go to **Profile** (`/profile`) and fill in your base profile
 4. Create a job (`/job/new`): paste a job description, pick a provider/model — the app parses the JD and generates a tailored resume and cover letter. (Or save it as a bookmark first from `/bookmarks` — parsing happens in the background — then click **Start tracking** later to jump straight to tailoring.)
