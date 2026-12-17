@@ -79,3 +79,6 @@ src-tauri/resources/cloudflared
 
 # Reference-only design mockups, not part of the app source
 /template-design-ideas/
+
+# GDPR audit output (scans, reports, drafts)
+/gdpr-audit-reports/
