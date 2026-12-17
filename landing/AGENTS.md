@@ -27,4 +27,4 @@ Consult these guides before working on related tasks:
 - Adding or changing a tracker means updating `src/pages/privacy.astro` and the telemetry answer in `src/data/faqs.ts` in the same change. Merging to `main` auto-deploys, so the notice can't lag behind.
 - Test the banner against `npm run build` output, not `astro dev`. The dev toolbar overlays the bottom of the page and blocks clicks on the banner in Playwright.
 - GitHub Pages can't set response headers (HSTS, CSP), so those need a proxy or another host.
-- Shared rules and the reusable plain-HTML banner live in `~/Documents/Workspace/GDPR.md`; this site's audit is in the gitignored `gdpr-audit-reports/GDPR.md`.
+- Owner details for the privacy page (contact, retention, transfer basis) live in `~/Documents/Workspace/GDPR.md`.
