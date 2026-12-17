@@ -59,6 +59,6 @@ export const faqs: [string, string][] = [
   ],
   [
     "Does Udaan phone home?",
-    "The app itself has no telemetry. This marketing site runs a privacy-focused analytics beacon (page views and Core Web Vitals, no cookies, no personal data), but the desktop app you actually use does not.",
+    "The app itself has no telemetry. This marketing site runs a cookieless Cloudflare beacon (page views and Core Web Vitals) and, only if you accept it in the cookie banner, Google Analytics. The desktop app you actually use has neither.",
   ],
 ];

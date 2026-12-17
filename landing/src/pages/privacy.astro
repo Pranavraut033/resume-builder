@@ -3,8 +3,8 @@ import Base from '../layouts/Base.astro';
 import { REPO } from '../consts';
 
 const title = 'Privacy Policy · Udaan';
-const description = 'How Udaan handles data: local-first storage, bring-your-own AI provider keys, optional Gmail read-only sync, and what the landing site collects.';
-const lastUpdated = 'September 17, 2026';
+const description = 'How Udaan handles data: local-first storage, bring-your-own AI provider keys, optional Gmail read-only sync, and what this website collects, including Google Analytics with your consent.';
+const lastUpdated = 'December 17, 2026';
 ---
 
 <Base title={title} description={description}>
@@ -86,29 +86,76 @@ const lastUpdated = 'September 17, 2026';
 
       <h2>6. This website</h2>
       <p>
-        The marketing site you're reading now (not the desktop app) uses Cloudflare Web Analytics for
-        pageviews and Core Web Vitals — no cookies, no cross-site tracking, and no personally
-        identifiable information collected. If you sign up for the mailing list or RSS feed, we use that
-        address only to send what you asked for.
+        This section covers the marketing site you're reading now, not the desktop app. The site is
+        hosted on GitHub Pages; like any web server, GitHub receives your IP address and browser
+        details when it delivers a page.
       </p>
-
-      <h2>7. Children's privacy</h2>
+      <h3>Cloudflare Web Analytics</h3>
       <p>
-        Udaan is not directed at children under 13, and we do not knowingly collect personal
-        information from them — largely moot given the desktop app collects nothing to begin with.
+        Counts pageviews and measures Core Web Vitals (load speed) on every visit. It sets no cookies
+        and stores nothing on your device. Provider: Cloudflare, Inc. Legal basis: our legitimate
+        interest in knowing which pages are read and how fast they load (Art. 6(1)(f) GDPR).
+      </p>
+      <h3>Google Analytics (only with your consent)</h3>
+      <p>
+        Runs only if you press <strong>Accept</strong> in the cookie banner. It is loaded through
+        Google Tag Manager and sets cookies whose names start with <code>_ga</code>, kept for up to
+        2 years. It sends Google the pages you visit, scrolling, outbound clicks, downloads and video
+        plays, along with your IP address and browser details. Advertising features stay switched
+        off.
+      </p>
+      <ul>
+        <li>Provider: Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland.</li>
+        <li>Legal basis: your consent (Art. 6(1)(a) GDPR and § 25(1) TDDDG).</li>
+        <li>Retention: analytics data is deleted after 2 months.</li>
+        <li>You can withdraw consent at any time with <strong>Cookie settings</strong> in the footer.
+          That deletes the Google Analytics cookies and stops further collection; it doesn't affect
+          processing that happened before.</li>
+      </ul>
+      <h3>Transfers outside the EU</h3>
+      <p>
+        Google and Cloudflare may process data in the United States. Both are certified under the
+        EU-US Data Privacy Framework, and their data processing terms include the EU standard
+        contractual clauses as a fallback.
+      </p>
+      <h3>Stored in your browser</h3>
+      <p>
+        Your cookie banner choice and theme preference are saved in your browser's local storage. They
+        never leave your device.
       </p>
 
-      <h2>8. Changes to this policy</h2>
+      <h2>7. Your rights</h2>
+      <p>
+        You can ask for access to your personal data, its correction or deletion, restriction of
+        processing, or a copy in a portable format, and you can object to processing based on
+        legitimate interest. Email the address in section 10; requests are answered within one month.
+      </p>
+      <p>
+        You can also complain to a data protection authority. The one responsible for us is the
+        <a href="https://www.datenschutz-berlin.de" target="_blank" rel="noopener noreferrer">Berliner Beauftragte für Datenschutz und Informationsfreiheit</a>.
+      </p>
+
+      <h2>8. Children's privacy</h2>
+      <p>
+        Udaan is not directed at children under 16, and we do not knowingly collect personal
+        information from them.
+      </p>
+
+      <h2>9. Changes to this policy</h2>
       <p>
         If this policy changes in a way that matters, we'll update the date at the top and note it in
         the <a href={`${REPO}/blob/main/CHANGELOG.md`} target="_blank" rel="noopener noreferrer">changelog</a>.
         Since Udaan is open source, you can also read the code yourself to verify any of the above.
       </p>
 
-      <h2>9. Contact</h2>
+      <h2>10. Who is responsible, and contact</h2>
       <p>
-        Questions about this policy: open an issue on
-        <a href={`${REPO}/issues`} target="_blank" rel="noopener noreferrer">GitHub</a>.
+        Pranav Raut, Gubener Str. 13D, 10243 Berlin, Germany.<br />
+        Email: <a href="mailto:pranavraut033@gmail.com">pranavraut033@gmail.com</a>
+      </p>
+      <p>
+        For questions about the app that aren't about your personal data, you can also open an issue
+        on <a href={`${REPO}/issues`} target="_blank" rel="noopener noreferrer">GitHub</a>.
       </p>
     </div>
   </article>
