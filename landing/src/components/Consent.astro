@@ -1,0 +1,103 @@
+---
+// Cookie banner. Google Tag Manager loads only after "Accept" (Basic Consent
+// Mode): never move the gtm.js tag into <head>, it must not load before that.
+import { getBase } from '../consts';
+
+const base = getBase(import.meta.env.BASE_URL);
+const button =
+  'flex-1 rounded-lg border border-line bg-raised px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-accent';
+---
+
+<section
+  id="consent"
+  aria-label="Cookie consent"
+  tabindex="-1"
+  hidden
+  class="fixed inset-x-4 bottom-4 z-50 rounded-lg border border-line bg-surface p-5 text-sm shadow-block-lg sm:right-auto sm:max-w-md"
+>
+  <p class="leading-relaxed text-ink-muted">
+    With your consent, this site uses Google Analytics to see which pages get visited. It sets
+    cookies and sends usage data to Google. You can change your choice any time under “Cookie
+    settings” in the footer. <a href={`${base}privacy`} class="text-ink underline">Privacy Policy</a>
+  </p>
+  <div class="mt-4 flex gap-3">
+    <button type="button" data-consent="denied" class={button}>Reject</button>
+    <button type="button" data-consent="granted" class={button}>Accept</button>
+  </div>
+</section>
+
+<script>
+  const GTM_ID = 'GTM-NQ9VQWB4';
+  const KEY = 'analytics-consent';
+  const MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000; // ask again after about 6 months
+
+  const banner = document.getElementById('consent')!;
+
+  function readChoice(): string | null {
+    const [choice, at] = (localStorage.getItem(KEY) ?? '').split('|');
+    return Date.now() - Number(at) < MAX_AGE_MS ? choice : null;
+  }
+
+  let loaded = false;
+  function loadAnalytics() {
+    if (loaded) return;
+    loaded = true;
+    const w = window as unknown as { dataLayer: unknown[] };
+    w.dataLayer = w.dataLayer || [];
+    // Google's consent API reads the `arguments` object, not an array.
+    function gtag(..._args: unknown[]) {
+      w.dataLayer.push(arguments);
+    }
+    gtag('consent', 'default', {
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+      analytics_storage: 'denied',
+    });
+    gtag('consent', 'update', { analytics_storage: 'granted' });
+    w.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = `https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`;
+    document.head.append(s);
+  }
+
+  // GA sets its cookies on the widest domain it can, so try each parent.
+  function clearAnalyticsCookies() {
+    const parts = location.hostname.split('.');
+    for (const cookie of document.cookie.split('; ')) {
+      const name = cookie.split('=')[0];
+      if (!name.startsWith('_ga')) continue;
+      document.cookie = `${name}=; Max-Age=0; path=/`;
+      parts.forEach((_, i) => {
+        document.cookie = `${name}=; Max-Age=0; path=/; domain=${parts.slice(i).join('.')}`;
+      });
+    }
+  }
+
+  const choice = readChoice();
+  if (choice === 'granted') loadAnalytics();
+  // Cleared here, not on click: a withdrawal reloads first, so GA can't rewrite them.
+  else if (choice === 'denied') clearAnalyticsCookies();
+  else banner.hidden = false;
+
+  banner.querySelectorAll<HTMLButtonElement>('[data-consent]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.consent!;
+      localStorage.setItem(KEY, `${next}|${Date.now()}`);
+      banner.hidden = true;
+      if (next === 'granted') loadAnalytics();
+      else if (loaded) location.reload();
+    });
+  });
+
+  document.getElementById('cookie-settings')?.addEventListener('click', () => {
+    banner.hidden = false;
+    banner.focus();
+  });
+
+  // Withdrawn in another tab: stop the tags already running in this one.
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY && loaded && readChoice() !== 'granted') location.reload();
+  });
+</script>

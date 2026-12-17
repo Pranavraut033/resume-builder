@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import Consent from '../components/Consent.astro';
 import { REPO, RELEASES, getBase } from '../consts';
 
 interface Props {
@@ -41,7 +42,7 @@ const resolvedOgImage = new URL(ogImage ?? `${base}og.png`, Astro.site).href;
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={resolvedOgImage} />
     <meta name="theme-color" content="#0d1117" />
-    <!-- Cloudflare Web Analytics: pageviews + Core Web Vitals only, no PII, no cookie banner needed -->
+    <!-- Cloudflare Web Analytics: pageviews + Core Web Vitals, sets no cookies. Google Analytics is in Consent.astro -->
     <script
       type="module"
       src="https://static.cloudflareinsights.com/beacon.min.js"
@@ -164,10 +165,13 @@ const resolvedOgImage = new URL(ogImage ?? `${base}og.png`, Astro.site).href;
           <p class="flex gap-4">
             <a href={`${base}privacy`} class="transition-colors hover:text-ink">Privacy Policy</a>
             <a href={`${base}terms`} class="transition-colors hover:text-ink">Terms of Service</a>
+            <button id="cookie-settings" type="button" class="cursor-pointer transition-colors hover:text-ink">Cookie settings</button>
           </p>
         </div>
       </div>
     </footer>
+
+    <Consent />
 
     <script>
       // Theme toggle — head script already set data-theme before paint
