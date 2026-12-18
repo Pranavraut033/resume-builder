@@ -75,6 +75,7 @@ const fixtureResume: ResumeJSON = {
       startDate: "2016-09",
       endDate: "2020-05",
       gpa: "3.8",
+      description: null,
     },
   ],
   certifications: [],

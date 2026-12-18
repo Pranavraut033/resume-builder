@@ -117,6 +117,7 @@ const EMPTY_ITEM: {
     startDate: "",
     endDate: null,
     gpa: null,
+    description: null,
   }),
   projects: () => ({
     name: "",

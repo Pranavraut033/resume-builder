@@ -1415,6 +1415,7 @@ const pdfEducation: PDFSectionBuilder = ({
             {edu.gpa ? `  ·  GPA: ${edu.gpa}` : ""}
           </Text>
         </Text>
+        {richBlock(edu.description, s)}
       </View>
     ));
   }
@@ -1443,6 +1444,7 @@ const pdfEducation: PDFSectionBuilder = ({
                 {edu.institution}
               </Text>
               {gpaLine(edu)}
+              {richBlock(edu.description, s)}
             </>
           );
         }
@@ -1455,6 +1457,7 @@ const pdfEducation: PDFSectionBuilder = ({
             </Text>
             {pdfMetaWithDate(s, config, edu.institution, range(edu))}
             {gpaLine(edu)}
+            {richBlock(edu.description, s)}
           </View>
         );
       },
@@ -1473,7 +1476,12 @@ const pdfEducation: PDFSectionBuilder = ({
         title={pdfTableTitle(s, degree(edu), edu.institution)}
         dates={range(edu)}
       >
-        {gpaLine(edu) ?? undefined}
+        {edu.gpa || edu.description ? (
+          <>
+            {gpaLine(edu)}
+            {richBlock(edu.description, s)}
+          </>
+        ) : undefined}
       </PdfTableUnit>
     ));
   }
@@ -1500,6 +1508,7 @@ const pdfEducation: PDFSectionBuilder = ({
         {rowDate(s, config, range(edu), stackedHead)}
       </View>
       {gpaLine(edu)}
+      {richBlock(edu.description, s, { justify: config.justifyText })}
     </View>
   ));
 };

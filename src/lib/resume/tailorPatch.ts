@@ -114,7 +114,7 @@ export function resumeToIndexedText(resume: ResumeJSON): string {
       "education",
       resume.education.map(
         (e) =>
-          `${e.degree} in ${e.field}, ${e.institution}${dates(e.startDate, e.endDate)}${e.gpa ? `, grade ${e.gpa}` : ""}`
+          `${e.degree} in ${e.field}, ${e.institution}${dates(e.startDate, e.endDate)}${e.gpa ? `, grade ${e.gpa}` : ""}${e.description ? `: ${e.description}` : ""}`
       )
     ),
     section(

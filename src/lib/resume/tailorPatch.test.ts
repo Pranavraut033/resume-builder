@@ -52,6 +52,7 @@ const base: ResumeJSON = {
       startDate: "2010",
       endDate: "2012",
       gpa: null,
+      description: null,
     },
   ],
   certifications: [cert("A"), cert("B"), cert("C")],

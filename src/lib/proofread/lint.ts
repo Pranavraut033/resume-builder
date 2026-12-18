@@ -66,6 +66,7 @@ function collectLeafStrings(resume: ResumeJSON): LeafRef[] {
     push(`/education/${i}/degree`, edu.degree);
     push(`/education/${i}/field`, edu.field);
     push(`/education/${i}/gpa`, edu.gpa);
+    push(`/education/${i}/description`, edu.description);
   });
 
   resume.certifications.forEach((cert, i) => {

@@ -3,7 +3,11 @@
 import { Prisma, Profile } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { normalizeSkills, ResumeJSON } from "@/types/resume";
+import {
+  normalizeEducation,
+  normalizeSkills,
+  ResumeJSON,
+} from "@/types/resume";
 
 export type ProfileSummary = {
   id: number;
@@ -142,7 +146,7 @@ function profileDataToResumeJson(
     experience: JSON.parse(profile.experienceJson),
     projects: JSON.parse(profile.projectsJson),
     skills: normalizeSkills(JSON.parse(profile.skillsJson)),
-    education: JSON.parse(profile.educationJson),
+    education: normalizeEducation(JSON.parse(profile.educationJson)),
     certifications: JSON.parse(profile.certificationsJson),
     publications: profile.publicationsJson
       ? JSON.parse(profile.publicationsJson)

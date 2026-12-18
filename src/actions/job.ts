@@ -14,7 +14,11 @@ import {
 import { DocumentAnalysisJSON } from "@/types/documentAnalysis";
 import { FitCheckJSON, FitLevel } from "@/types/fitCheck";
 import { JobStatus, JOB_STATUSES } from "@/types/job";
-import { ResumeJSON, normalizeSkills } from "@/types/resume";
+import {
+  ResumeJSON,
+  normalizeEducation,
+  normalizeSkills,
+} from "@/types/resume";
 
 /**
  * Create a new job with parsed details, resume, and cover letter
@@ -248,7 +252,11 @@ export async function restoreResumeSnapshot(
 
   revalidatePath(`/job/${jobId}/resume`);
   const restored = JSON.parse(snapshot.contentJson) as ResumeJSON;
-  return { ...restored, skills: normalizeSkills(restored.skills) };
+  return {
+    ...restored,
+    skills: normalizeSkills(restored.skills),
+    education: normalizeEducation(restored.education),
+  };
 }
 
 export async function saveAtsAnalysis(

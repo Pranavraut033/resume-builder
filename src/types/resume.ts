@@ -175,6 +175,8 @@ export const EducationSchema = z.object({
   startDate: z.string(),
   endDate: z.string().nullable(),
   gpa: z.string().nullable(),
+  // `.nullable()` (not `.optional()`) for OpenAI strict mode — see SkillSchema.
+  description: z.string().nullable(),
 });
 
 export const CertificationSchema = z.object({
@@ -362,6 +364,21 @@ export function normalizeSkills(raw: unknown): Skill[] {
   });
 }
 
+/**
+ * Normalize an education value read off a DB JSON blob into `Education[]`.
+ * Rows written before `description` existed lack it; default it to null so
+ * `applyResumeOps`' whole-resume `ResumeSchema` validation keeps accepting
+ * them. Permissive like `normalizeSkills`: non-object entries are dropped.
+ */
+export function normalizeEducation(raw: unknown): Education[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((entry): Education[] =>
+    entry && typeof entry === "object" && !Array.isArray(entry)
+      ? [{ ...(entry as Education), description: entry.description ?? null }]
+      : []
+  );
+}
+
 export const ResumeSchema = z.object({
   header: ContactInfoSchema,
   summary: z.string(),
@@ -469,7 +486,7 @@ export function resumeJsonToCompactPositional(resume: ResumeJSON): string {
   ${resume.education
     .map(
       (edu) =>
-        `${edu.institution}|${edu.degree}|${edu.field}|${edu.startDate}|${edu.endDate || ""}|${edu.gpa || ""}`
+        `${edu.institution}|${edu.degree}|${edu.field}|${edu.startDate}|${edu.endDate || ""}|${edu.gpa || ""}|${edu.description || ""}`
     )
     .join("\n")}
   ${resume.certifications

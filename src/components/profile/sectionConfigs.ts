@@ -120,6 +120,7 @@ const educationConfig: SectionConfig<Education> = {
     startDate: "",
     endDate: null,
     gpa: null,
+    description: null,
   }),
   fields: [
     { type: "text", key: "institution", label: "Institution" },
@@ -150,6 +151,13 @@ const educationConfig: SectionConfig<Education> = {
       label: "GPA",
       placeholder: "3.8/4.0",
       width: "half",
+    },
+    {
+      type: "textarea",
+      key: "description",
+      label: "Description (Optional)",
+      rows: 2,
+      placeholder: "Thesis, honours, relevant coursework",
     },
   ],
 };

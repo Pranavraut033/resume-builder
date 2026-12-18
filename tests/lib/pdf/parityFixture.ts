@@ -79,6 +79,7 @@ export const fixture: ResumeJSON = {
       startDate: "2014-09",
       endDate: "2016-05",
       gpa: "1.3",
+      description: "Thesis on human override of AI decision systems.",
     },
     {
       institution: "State University",
@@ -87,6 +88,7 @@ export const fixture: ResumeJSON = {
       startDate: "2010-09",
       endDate: "2014-05",
       gpa: null,
+      description: null,
     },
   ],
   certifications: [

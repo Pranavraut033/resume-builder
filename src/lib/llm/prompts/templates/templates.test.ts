@@ -60,6 +60,7 @@ const sampleResume: ResumeJSON = {
       startDate: "2013-08",
       endDate: "2017-05",
       gpa: null,
+      description: null,
     },
   ],
   certifications: [],

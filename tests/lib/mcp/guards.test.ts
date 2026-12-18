@@ -58,6 +58,7 @@ function makeResume(overrides: Partial<ResumeJSON> = {}): ResumeJSON {
         startDate: "2016",
         endDate: "2020",
         gpa: null,
+        description: null,
       },
     ],
     certifications: [],

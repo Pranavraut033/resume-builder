@@ -18,7 +18,12 @@ import {
 } from "@/types/documentAnalysis";
 import { FitCheckJSON, FitCheckSchema } from "@/types/fitCheck";
 import { JobStatus } from "@/types/job";
-import { ResumeJSON, JobDetailsJSON, normalizeSkills } from "@/types/resume";
+import {
+  ResumeJSON,
+  JobDetailsJSON,
+  normalizeEducation,
+  normalizeSkills,
+} from "@/types/resume";
 
 // Read functions used directly by the MCP server (src/mcp/server.ts), which
 // must never import anything that transitively pulls in next/cache — that's
@@ -161,6 +166,7 @@ export async function getResumeByJobId(
         contentJson: {
           ...contentJson,
           skills: normalizeSkills(contentJson.skills),
+          education: normalizeEducation(contentJson.education),
         },
         // Guarded like getJob()'s baseProfileAnalysis above: a stale
         // pre-v:2 blob must fall back to null and let the drawer's own

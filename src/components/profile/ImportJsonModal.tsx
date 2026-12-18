@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/ToastProvider";
 import { createLogger } from "@/lib/logger";
-import { ResumeJSON, ResumeSchema } from "@/types/resume";
+import { ResumeJSON, ResumeSchema, normalizeEducation } from "@/types/resume";
 
 const logger = createLogger("ImportJsonModal");
 
@@ -37,6 +37,16 @@ export function ImportJsonModal({
     setImportingJson(true);
     try {
       const parsed: unknown = JSON.parse(jsonText);
+      // Old exports predate education[].description; default it so they still import.
+      if (
+        parsed &&
+        typeof parsed === "object" &&
+        Array.isArray((parsed as { education?: unknown }).education)
+      ) {
+        (parsed as { education: unknown }).education = normalizeEducation(
+          (parsed as { education: unknown[] }).education
+        );
+      }
       const result = ResumeSchema.safeParse(parsed);
       if (!result.success) {
         logger.error("Imported JSON failed validation", {

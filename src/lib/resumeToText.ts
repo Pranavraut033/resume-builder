@@ -114,6 +114,7 @@ export function resumeToText(resume: ResumeJSON): string {
       lines.push(`${ed.degree} in ${ed.field}`);
       lines.push(`${ed.institution}  (${period})`);
       if (ed.gpa) lines.push(`GPA: ${ed.gpa}`);
+      if (ed.description) lines.push(ed.description);
     });
   }
 

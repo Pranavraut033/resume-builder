@@ -1532,6 +1532,22 @@ const education: DomSectionBuilder = ({
         />
       </>
     );
+    const descriptionField = (edu.description || edit.editable) && (
+      <EditableText
+        value={edu.description || ""}
+        onCommit={(v) =>
+          edit.updateEducation(eduIndex, { description: v || null })
+        }
+        fieldType="richtext"
+        placeholder="Thesis, honours, coursework…"
+      />
+    );
+    // Prose: body leading (rendering.md line-height rule).
+    const descriptionBlock = descriptionField && (
+      <div className={cn(theme.textSize, theme.lineHeight)}>
+        {descriptionField}
+      </div>
+    );
     const degreeField = (
       <>
         <EditableText
@@ -1566,32 +1582,35 @@ const education: DomSectionBuilder = ({
         sectionKey: "education",
         itemIndex: eduIndex,
         node: (
-          <p className={`${theme.textSize}`}>
-            <span
-              className="font-semibold"
-              style={{ color: theme.accentColor }}
-            >
-              {degreeField}
-            </span>
-            {" — "}
-            <EditableText
-              value={edu.institution}
-              onCommit={(v) =>
-                edit.updateEducation(eduIndex, { institution: v })
-              }
-              placeholder="Institution"
-            />
-            <span style={{ color: theme.secondaryColor }}>
-              {"  ·  "}
-              {dates}
-              {gpaField && (
-                <>
-                  {"  ·  "}
-                  {gpaField}
-                </>
-              )}
-            </span>
-          </p>
+          <div>
+            <p className={`${theme.textSize}`}>
+              <span
+                className="font-semibold"
+                style={{ color: theme.accentColor }}
+              >
+                {degreeField}
+              </span>
+              {" — "}
+              <EditableText
+                value={edu.institution}
+                onCommit={(v) =>
+                  edit.updateEducation(eduIndex, { institution: v })
+                }
+                placeholder="Institution"
+              />
+              <span style={{ color: theme.secondaryColor }}>
+                {"  ·  "}
+                {dates}
+                {gpaField && (
+                  <>
+                    {"  ·  "}
+                    {gpaField}
+                  </>
+                )}
+              </span>
+            </p>
+            {descriptionBlock}
+          </div>
         ),
       };
     }
@@ -1638,6 +1657,7 @@ const education: DomSectionBuilder = ({
                   {gpaField}
                 </p>
               )}
+              {descriptionBlock}
             </div>
           ) : entryStyle === "date-column" ? (
             <div className="flex gap-3 pb-2">
@@ -1671,6 +1691,7 @@ const education: DomSectionBuilder = ({
                     {gpaField}
                   </p>
                 )}
+                {descriptionBlock}
               </div>
             </div>
           ) : (
@@ -1699,6 +1720,7 @@ const education: DomSectionBuilder = ({
                   {gpaField}
                 </p>
               )}
+              {descriptionBlock}
             </div>
           ),
       };
@@ -1722,13 +1744,18 @@ const education: DomSectionBuilder = ({
             )}
             dates={dates}
           >
-            {gpaField ? (
-              <p
-                className={theme.metaSize}
-                style={{ color: theme.secondaryColor }}
-              >
-                {gpaField}
-              </p>
+            {gpaField || descriptionBlock ? (
+              <>
+                {gpaField && (
+                  <p
+                    className={theme.metaSize}
+                    style={{ color: theme.secondaryColor }}
+                  >
+                    {gpaField}
+                  </p>
+                )}
+                {descriptionBlock}
+              </>
             ) : undefined}
           </TableUnit>
         ),
@@ -1775,6 +1802,7 @@ const education: DomSectionBuilder = ({
               {gpaField}
             </p>
           )}
+          {descriptionBlock}
         </div>
       ),
     };
@@ -2424,7 +2452,7 @@ const txtEducation: TxtSectionBuilder = ({ resume }) => {
   const body = resume.education
     .map(
       (edu) =>
-        `${edu.degree} in ${edu.field}, ${edu.institution}, ${formatDateRange(edu.startDate, edu.endDate)}`
+        `${edu.degree} in ${edu.field}, ${edu.institution}, ${formatDateRange(edu.startDate, edu.endDate)}${edu.description ? `\n${plain(edu.description)}` : ""}`
     )
     .join("\n");
   return `Education:\n${body}\n`;

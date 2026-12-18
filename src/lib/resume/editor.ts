@@ -225,6 +225,7 @@ export function resumePathLines(
     leaf(`/education/${i}/startDate`, edu.startDate);
     leaf(`/education/${i}/endDate`, edu.endDate);
     leaf(`/education/${i}/gpa`, edu.gpa);
+    leaf(`/education/${i}/description`, edu.description);
   });
 
   // ── certifications ──────────────────────────────────────────────────────
