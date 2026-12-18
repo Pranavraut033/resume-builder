@@ -204,7 +204,13 @@ function limitToFlags(
       flagged.has(`experience[${e.index}]`)
     ),
     projects: patch.projects.filter((p) => flagged.has(`projects[${p.index}]`)),
-    drop: { experience: [], projects: [], certifications: [], education: [] },
+    drop: {
+      experience: [],
+      projects: [],
+      certifications: [],
+      education: [],
+      hobbies: [],
+    },
   };
 }
 

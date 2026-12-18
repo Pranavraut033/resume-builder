@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 import { EditableDateRange } from "@/components/job-v2/resume/EditableDateRange";
 import { EditableLink } from "@/components/job-v2/resume/EditableLink";
 import { EditableText } from "@/components/job-v2/resume/EditableText";
@@ -6,7 +8,7 @@ import { LanguageField } from "@/components/job-v2/resume/LanguageField";
 import cn from "@/lib/cn";
 import { formatDateRange } from "@/lib/date";
 import { isHtml, htmlToPlainText } from "@/lib/htmlUtils";
-import { parseLanguageLevel } from "@/lib/languageLevel";
+import { languageLevelLabel, parseLanguageLevel } from "@/lib/languageLevel";
 
 import { bulletGlyph } from "./bulletGlyph";
 import { creditsTwoUp } from "./credits";
@@ -1443,7 +1445,7 @@ function skillsGroupDisplay(
   if (skillStyle === "columns") {
     const perRow = skillColumnsPerRow(config, column);
     return (
-      <div className={cn("grid gap-x-4", SKILL_COLUMNS_CLASS[perRow])}>
+      <div className={cn("grid gap-x-4 gap-y-2", SKILL_COLUMNS_CLASS[perRow])}>
         {groups.map(stacked)}
       </div>
     );
@@ -1918,12 +1920,18 @@ const languages: DomSectionBuilder = ({ resume, theme, edit, config }) => {
             // Unparseable proficiency renders exactly like the "text" style.
             if (level === null) {
               return (
-                <LanguageField
-                  key={idx}
-                  language={l}
-                  onUpdate={(patch) => edit.updateLanguage(idx, patch)}
-                  onRemove={() => edit.removeLanguage(idx)}
-                />
+                <Fragment key={idx}>
+                  {!dotsStyle && idx > 0 && (
+                    <span aria-hidden className="opacity-60">
+                      •
+                    </span>
+                  )}
+                  <LanguageField
+                    language={l}
+                    onUpdate={(patch) => edit.updateLanguage(idx, patch)}
+                    onRemove={() => edit.removeLanguage(idx)}
+                  />
+                </Fragment>
               );
             }
             return (
@@ -2442,7 +2450,11 @@ const txtPublications: TxtSectionBuilder = ({ resume }) => {
 const txtLanguages: TxtSectionBuilder = ({ resume }) => {
   const langs = resume.languages ?? [];
   if (langs.length === 0) return "";
-  return `Languages:\n${langs.map((l) => `${l.name} (${l.proficiency})`).join(", ")}\n`;
+  const items = langs.map((l) => {
+    const label = languageLevelLabel(l.proficiency);
+    return label ? `${l.name} (${label})` : l.name;
+  });
+  return `Languages:\n${items.join(" • ")}\n`;
 };
 
 const txtVolunteer: TxtSectionBuilder = ({ resume }) => {

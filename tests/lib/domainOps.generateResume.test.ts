@@ -82,7 +82,13 @@ const NO_CHANGE: TailorPatch = {
   experience: [],
   skills: null,
   projects: [],
-  drop: { experience: [], projects: [], certifications: [], education: [] },
+  drop: {
+    experience: [],
+    projects: [],
+    certifications: [],
+    education: [],
+    hobbies: [],
+  },
 };
 
 async function tailorWith(patch: Partial<TailorPatch>) {

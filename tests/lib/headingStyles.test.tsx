@@ -197,9 +197,9 @@ describe("gutter heading", () => {
     const h2 = Array.from(container.querySelectorAll("h2")).find(
       (h) => h.textContent === titles[0]
     );
-    expect(h2?.parentElement?.className).toContain("w-[22%]");
+    expect(h2?.parentElement?.className).toContain("w-[16%]");
     expect(h2?.parentElement?.nextElementSibling?.className).toContain(
-      "w-[78%]"
+      "w-[84%]"
     );
     unmount();
   });

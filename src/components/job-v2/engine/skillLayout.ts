@@ -7,7 +7,8 @@ import type { ResolvedTemplateConfig } from "./types";
  *
  * - `inline` / `table`: the whole section is one unit (run-in lines sit 3pt
  *   apart, which the 6pt block gap would undo; the table is one bordered box).
- * - `columns`: one unit per ROW of N categories laid out side by side.
+ * - `columns`: the whole section is one unit too (its rows of N categories
+ *   laid out side by side never split, so no row is orphaned on the next page).
  * - `chips` / `list` / `grid`: one unit per category.
  */
 type SkillStyle = ResolvedTemplateConfig["skillStyle"];
@@ -15,6 +16,7 @@ type SkillStyle = ResolvedTemplateConfig["skillStyle"];
 export const SINGLE_BLOCK_SKILL_STYLES: ReadonlySet<SkillStyle> = new Set([
   "inline",
   "table",
+  "columns",
 ]);
 
 /** Whether the Skills section renders in a 2-column template's sidebar

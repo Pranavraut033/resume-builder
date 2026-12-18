@@ -69,7 +69,13 @@ const patch = (overrides: Partial<TailorPatch> = {}): TailorPatch => ({
   experience: [],
   skills: null,
   projects: [],
-  drop: { experience: [], projects: [], certifications: [], education: [] },
+  drop: {
+    experience: [],
+    projects: [],
+    certifications: [],
+    education: [],
+    hobbies: [],
+  },
   ...overrides,
 });
 
@@ -139,6 +145,16 @@ describe("applyTailorPatch", () => {
     expect(result).toEqual(base);
   });
 
+  it("drops hobbies by index, and dropping all of them leaves an empty list", () => {
+    const withHobbies = { ...base, hobbies: ["Chess", "Walking", "Reading"] };
+    expect(
+      applyTailorPatch(withHobbies, drop({ hobbies: [1] })).hobbies
+    ).toEqual(["Chess", "Reading"]);
+    expect(
+      applyTailorPatch(withHobbies, drop({ hobbies: [0, 1, 2] })).hobbies
+    ).toEqual([]);
+  });
+
   it("names the broken field when the base itself is invalid", () => {
     const broken = { ...base, summary: undefined } as unknown as ResumeJSON;
     expect(() => applyTailorPatch(broken, patch())).toThrow(/summary/);
@@ -151,6 +167,9 @@ describe("resumeToIndexedText", () => {
     expect(text).toContain("headline: Backend Engineer");
     expect(text).toContain("Docker | Tools");
     expect(text).toContain("experience[1] Engineer @ Beta");
+    expect(resumeToIndexedText({ ...base, hobbies: ["Chess"] })).toContain(
+      "hobbies[0] Chess"
+    );
     expect(text).not.toContain("PHOTODATA");
     expect(text).not.toContain("jamie@example.com");
   });

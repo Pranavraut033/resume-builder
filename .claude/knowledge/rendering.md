@@ -46,7 +46,7 @@ Retired ids `ats-clean`, `euro-sidebar`, `french-elegant` are not in `TemplateTy
 
 - `HeadingStyle`: `uppercase`, `underline`, `bar`, `serif`, `plain`, `accent-rule`, `rule-above`, `boxed`,
   `accent-lead` (first 3 letters in `accentColor`, the rest in `textColor` — not the heading colour, which often
-  equals the accent — then a grey rule), `gutter` (label in a 22%-wide left gutter; label + first block are one
+  equals the accent — then a grey rule), `gutter` (label in a 16%-wide left gutter; label + first block are one
   unit; falls back to `rule-above` in 2-column templates and sidebars; **template-level only** —
   `validateThemeConfig` rejects it as a per-section override)
 - `HeaderStyle`: `underline`, `centered`, `band`, `left-accent`, `minimal`, `plain`, `gradient`, `boxed`, `split`,
@@ -144,9 +144,9 @@ More silent failure modes (found while aligning the engines):
   `alignSelf: "stretch"` (see `ContactLine`).
 - **Pagination units must match**: a DOM paginator block is unbreakable, so the PDF counterpart is
   `wrap={false}`. skills units come from `skillBlockSlices` (`engine/skillLayout.ts`, shared by both
-  engines): `chips`/`list`/`grid` one block per category, `columns` one block per row of N categories
-  (3 in a 1-column template, 2 in a main column, 1 in a sidebar), `inline`/`table` one block for the
-  section (`SINGLE_BLOCK_SKILL_STYLES`). Experience entries split between bullets
+  engines): `chips`/`list`/`grid` one block per category, `inline`/`table`/`columns` one block for the
+  section (`SINGLE_BLOCK_SKILL_STYLES`; `columns` still lays out rows of N categories inside it — 3 in a
+  1-column template, 2 in a main column, 1 in a sidebar — so no row is orphaned on the next page). Experience entries split between bullets
   (`splitEntry` in both `sections.tsx`): head + first bullet, then one `continuation` block per bullet that
   pads its own 2pt top inside the entry's rail/indent; `table`/`label-column` entries stay atomic.
 - **Split bullet editors hold the whole list.** Each slice's `BulletListField` gets the full list plus a

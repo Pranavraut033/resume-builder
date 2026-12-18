@@ -24,6 +24,7 @@ import {
   SurfacePanel,
 } from "@/components/ui";
 import { Button } from "@/components/ui/Button";
+import { FormField } from "@/components/ui/FormField";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useProfileQuery } from "@/hooks/useProfileQuery";
 import { useProfileSelection } from "@/hooks/useProfileSelection";
@@ -99,6 +100,22 @@ export default function ProfilePage() {
   }, [data]);
 
   const baseline = data ?? emptyProfile;
+
+  // Hobbies are edited as one comma-separated string. The raw draft is kept so
+  // a just-typed "," survives; it's dropped as soon as it no longer parses to
+  // the profile's list (reset, import, profile switch).
+  const [hobbiesDraft, setHobbiesDraft] = useState("");
+  const parseHobbies = (text: string) =>
+    text
+      .split(",")
+      .map((h) => h.trim())
+      .filter(Boolean);
+  const hobbiesText = areJsonValuesEqual(
+    parseHobbies(hobbiesDraft),
+    profile.hobbies ?? []
+  )
+    ? hobbiesDraft
+    : (profile.hobbies ?? []).join(", ");
   const isDirty = !areJsonValuesEqual(baseline, profile);
   const saveStatus = saving ? "saving" : saveError ? "error" : "idle";
 
@@ -329,6 +346,30 @@ export default function ProfilePage() {
                 />
               </AccordionSection>
             ))}
+
+            <AccordionSection
+              title="Hobbies & Interests (Optional)"
+              isOpen={openSectionId === "hobbies"}
+              onToggle={() =>
+                setOpenSectionId(openSectionId === "hobbies" ? "" : "hobbies")
+              }
+              dirty={
+                !areJsonValuesEqual(
+                  baseline.hobbies ?? [],
+                  profile.hobbies ?? []
+                )
+              }
+            >
+              <FormField
+                value={hobbiesText}
+                onChange={(text) => {
+                  setHobbiesDraft(text);
+                  setProfile({ ...profile, hobbies: parseHobbies(text) });
+                }}
+                placeholder="Chess, Marathon running, Open-source maintainer"
+                helpText="Comma-separated. Specific interests say more than generic ones like walking or reading."
+              />
+            </AccordionSection>
           </div>
 
           {/* Save Actions */}

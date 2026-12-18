@@ -1223,8 +1223,8 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
 
     if (!content) return null;
 
-    // Gutter layout (single column, main column only): label in a left 22%
-    // column beside the section's first item in the other 78%, under a
+    // Gutter layout (single column, main column only): label in a left 16%
+    // column beside the section's first item in the other 84%, under a
     // hairline spanning the full width — one `wrap={false}` unit, like the
     // DOM's single paginator block. Later items are indented by the gutter
     // and carry no label.
@@ -1241,7 +1241,7 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
               flexDirection: "row",
             }}
           >
-            <View style={{ width: "22%", paddingRight: s.sp(6) }}>
+            <View style={{ width: "16%", paddingRight: s.sp(6) }}>
               <Text
                 style={{
                   fontFamily: s.fontFamily,
@@ -1254,10 +1254,10 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
                 {instance.title.toUpperCase()}
               </Text>
             </View>
-            <View style={{ width: "78%" }}>{firstItem}</View>
+            <View style={{ width: "84%" }}>{firstItem}</View>
           </View>
           {restItems.map((item, i) => (
-            <View key={i} style={{ paddingLeft: "22%" }}>
+            <View key={i} style={{ paddingLeft: "16%" }}>
               {item}
             </View>
           ))}

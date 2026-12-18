@@ -708,7 +708,7 @@ export type HeadingStyle =
   // Awesome-CV style: first 3 characters in the accent colour, then a thin
   // full-width rule on the same row.
   | "accent-lead"
-  // Swiss style: label in a left 22% gutter, content beside it. Template-level
+  // Swiss style: label in a left 16% gutter, content beside it. Template-level
   // only (single column); never a valid per-section override.
   | "gutter";
 

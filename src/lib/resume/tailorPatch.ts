@@ -57,6 +57,7 @@ export const TailorPatchSchema = z.object({
       projects: indices,
       certifications: indices,
       education: indices,
+      hobbies: indices,
     })
     .describe("Indices of entries to leave out"),
 });
@@ -142,7 +143,7 @@ export function resumeToIndexedText(resume: ResumeJSON): string {
           `${a.title}, ${a.issuer} (${a.date})${a.description ? `: ${a.description}` : ""}`
       )
     ),
-    resume.hobbies?.length ? `hobbies: ${resume.hobbies.join(", ")}` : "",
+    section("hobbies", resume.hobbies ?? undefined),
   ]
     .filter(Boolean)
     .join("\n");
@@ -236,15 +237,26 @@ export function applyTailorPatch(
 
   const keepRole = mostRecentRole(resume);
   const removals = (
-    ["experience", "projects", "certifications", "education"] as const
+    [
+      "experience",
+      "projects",
+      "certifications",
+      "education",
+      "hobbies",
+    ] as const
   ).flatMap((section): ResumeOp[] => {
+    const entries = resume[section] ?? [];
     const valid = [...new Set(patch.drop[section])].filter((i) => {
-      const ok =
-        i in resume[section] && !(section === "experience" && i === keepRole);
+      const ok = i in entries && !(section === "experience" && i === keepRole);
       if (!ok) skipped.push(`drop ${section}[${i}]`);
       return ok;
     });
-    if (valid.length > 0 && valid.length === resume[section].length) {
+    // Dropping every hobby is allowed.
+    if (
+      section !== "hobbies" &&
+      valid.length > 0 &&
+      valid.length === entries.length
+    ) {
       skipped.push(`drop all ${section}`);
       return [];
     }

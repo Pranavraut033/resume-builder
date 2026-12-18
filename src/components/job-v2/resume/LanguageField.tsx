@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { languageLevelLabel } from "@/lib/languageLevel";
+
 import { useInlineEdit } from "./InlineEditContext";
 import { InlineField } from "./InlineField";
 
@@ -143,7 +145,9 @@ export function LanguageField({
     return (
       <span>
         {language.name}
-        {language.proficiency ? ` (${language.proficiency})` : ""}
+        {languageLevelLabel(language.proficiency)
+          ? ` (${languageLevelLabel(language.proficiency)})`
+          : ""}
       </span>
     );
   }

@@ -25,6 +25,20 @@ const WORD_LEVELS: [string, number][] = [
 ];
 
 /**
+ * Short level for the text language style: drops a trailing parenthetical
+ * ("C1 (Full Professional)" -> "C1"). A level that is only a parenthetical
+ * ("(Fluent)") keeps its text without the parens.
+ */
+export function languageLevelLabel(
+  proficiency: string | null | undefined
+): string {
+  const text = (proficiency ?? "").trim();
+  const stripped = text.replace(/\s*\([^()]*\)$/, "").trim();
+  if (stripped) return stripped;
+  return text.replace(/^\(\s*([^()]*?)\s*\)$/, "$1");
+}
+
+/**
  * Maps a free-text proficiency ("C1", "Native", "Upper intermediate") to a
  * 1-5 level for the dots language style, or null when it can't be read.
  */

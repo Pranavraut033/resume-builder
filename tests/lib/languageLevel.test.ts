@@ -1,5 +1,23 @@
-import { parseLanguageLevel } from "@/lib/languageLevel";
+import { languageLevelLabel, parseLanguageLevel } from "@/lib/languageLevel";
 import { describe, expect, it } from "vitest";
+
+describe("languageLevelLabel", () => {
+  it.each([
+    ["C1 (Full Professional)", "C1"],
+    ["A2 (Actively Improving)", "A2"],
+    ["Native", "Native"],
+    ["", ""],
+    ["  B2  ", "B2"],
+    ["(Fluent)", "Fluent"],
+  ])("maps %j to %j", (input, label) => {
+    expect(languageLevelLabel(input)).toBe(label);
+  });
+
+  it("treats null and undefined as empty", () => {
+    expect(languageLevelLabel(null)).toBe("");
+    expect(languageLevelLabel(undefined)).toBe("");
+  });
+});
 
 describe("parseLanguageLevel", () => {
   it.each([

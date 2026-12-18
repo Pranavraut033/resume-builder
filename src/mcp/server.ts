@@ -259,6 +259,7 @@ function fillTailorPatch(result: unknown): unknown {
       projects: [],
       certifications: [],
       education: [],
+      hobbies: [],
       ...(isRecord(result.drop) ? result.drop : {}),
     },
   };

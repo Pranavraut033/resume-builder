@@ -205,7 +205,7 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
         : config.heading;
     const requestedStyle = override?.headingStyle ?? baseStyle;
     // Gutter label: secondary (meta) size, bold, uppercase, letter-spaced,
-    // heading colour, wrapping between words only. Lives in the left 22%
+    // heading colour, wrapping between words only. Lives in the left 16%
     // column built by `gutterBlock`; the rule above is drawn there too.
     if (gutterActive) {
       return (
@@ -302,7 +302,7 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
   };
 
   // Gutter layout (single column): a section's first block is the label in a
-  // 22% left column beside the content in the other 78%, under a full-width
+  // 16% left column beside the content in the other 84%, under a full-width
   // hairline — one paginator block, so a label is never orphaned. Later
   // blocks of the section carry no label and are indented by the gutter.
   const gutterBlock = (
@@ -319,14 +319,14 @@ export const TemplateEngine: React.FC<TemplateEngineProps> = ({
         }}
       >
         <div className="flex">
-          <div className="w-[22%] shrink-0 pr-2">
+          <div className="w-[16%] shrink-0 pr-2">
             {sectionHeadingNode(instance, 0)}
           </div>
-          <div className="w-[78%] min-w-0">{content}</div>
+          <div className="w-[84%] min-w-0">{content}</div>
         </div>
       </div>
     ) : (
-      <div className="pl-[22%]">{content}</div>
+      <div className="pl-[16%]">{content}</div>
     );
 
   // A `sidebarFill: "solid"` sidebar (tech-sidebar) inverts to light-on-dark

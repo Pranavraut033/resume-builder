@@ -11,7 +11,7 @@ import {
 import { ResolvedTemplateConfig } from "@/components/job-v2/engine/types";
 import { formatDateRange } from "@/lib/date";
 import { isHtml, htmlToPlainText } from "@/lib/htmlUtils";
-import { parseLanguageLevel } from "@/lib/languageLevel";
+import { languageLevelLabel, parseLanguageLevel } from "@/lib/languageLevel";
 import { HeadingStyle } from "@/types/customization";
 import { ResumeJSON, Skill } from "@/types/resume";
 
@@ -1122,8 +1122,8 @@ const pdfProjects: PDFSectionBuilder = ({ resume, styles: s, config }) => {
 
 /** Skills, one unbreakable View per pagination unit from `skillBlockSlices`
  * (shared with the DOM engine, so each unit is one DOM paginator block): the
- * whole section for `inline`/`table`, one row of N categories for `columns`,
- * one category for `chips`/`list`/`grid`. Multi-unit styles return an ARRAY
+ * whole section for `inline`/`table`/`columns` (`columns` lays it out as rows
+ * of N categories inside that one View), one category for `chips`/`list`/`grid`. Multi-unit styles return an ARRAY
  * of nodes (not one Fragment) so `SectionGroup` can split a long skills list
  * across pages; units after the first carry the DOM's 6pt `mb-2` block gap as
  * marginTop, never marginBottom (see the section-gap note in
@@ -1176,18 +1176,25 @@ const pdfSkills: PDFSectionBuilder = ({
     </View>
   );
 
-  /** Comma-separated names; primary skills bold. */
+  /** Comma-separated names; primary skills bold. The comma sits INSIDE the
+   * name's run and a plain " " run follows it: textkit gives a run's last
+   * syllable a hyphen penalty (prints "-" at a line break) unless the next
+   * syllable is exactly " ", so a run starting with "," left `name-` / `, next`. */
   const names = (skills: Skill[]) =>
-    skills.map((skill, si) => (
-      <Text key={si}>
-        {si > 0 ? ", " : ""}
-        {skill.tier === "primary" ? (
-          <Text style={{ fontWeight: 700 }}>{skill.name}</Text>
-        ) : (
-          skill.name
-        )}
-      </Text>
-    ));
+    skills.map((skill, si) => {
+      const last = si === skills.length - 1;
+      const text = last ? skill.name : `${skill.name},`;
+      return (
+        <Text key={si}>
+          {skill.tier === "primary" ? (
+            <Text style={{ fontWeight: 700 }}>{text}</Text>
+          ) : (
+            text
+          )}
+          {last ? "" : " "}
+        </Text>
+      );
+    });
 
   /** Label above the comma list (list, columns cells, grid in a sidebar). */
   const stacked = (group: SkillGroup) => (
@@ -1279,22 +1286,38 @@ const pdfSkills: PDFSectionBuilder = ({
   }
 
   if (config.skillStyle === "columns") {
-    // One row of N equal cells per unit (DOM `grid grid-cols-N gap-x-4`);
-    // a short last row keeps its empty cells so widths stay 1/N.
+    // The whole section is one unit (DOM `grid grid-cols-N gap-x-4`), laid
+    // out as rows of N equal cells; a short last row keeps its empty cells so
+    // widths stay 1/N.
     const perRow = skillColumnsPerRow(config, column);
-    return units.map((unit, ui) => (
-      <View
-        key={ui}
-        wrap={false}
-        style={{ ...unitGap(ui), flexDirection: "row", columnGap: s.sp(12) }}
-      >
-        {Array.from({ length: perRow }, (_, ci) => (
-          <View key={ci} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0 }}>
-            {unit[ci] ? stacked(unit[ci]) : null}
+    const all = units[0] ?? [];
+    const rows = Array.from(
+      { length: Math.ceil(all.length / perRow) },
+      (_, ri) => all.slice(ri * perRow, (ri + 1) * perRow)
+    );
+    return (
+      <View wrap={false}>
+        {rows.map((row, ri) => (
+          <View
+            key={ri}
+            style={{
+              marginTop: ri > 0 ? s.sp(6) : 0,
+              flexDirection: "row",
+              columnGap: s.sp(12),
+            }}
+          >
+            {Array.from({ length: perRow }, (_, ci) => (
+              <View
+                key={ci}
+                style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0 }}
+              >
+                {row[ci] ? stacked(row[ci]) : null}
+              </View>
+            ))}
           </View>
         ))}
       </View>
-    ));
+    );
   }
 
   if (config.skillStyle === "list" || config.skillStyle === "grid") {
@@ -1561,17 +1584,19 @@ const pdfLanguages: PDFSectionBuilder = ({ resume, styles: s, config }) => {
           : null;
         // Unparseable proficiency renders exactly like the "text" style.
         if (level === null) {
+          const label = languageLevelLabel(l.proficiency);
+          const textStyle = {
+            fontSize: s.fontSize,
+            lineHeight: s.lineHeight,
+            color: s.textColor,
+          };
           return (
-            <Text
-              key={i}
-              style={{
-                fontSize: s.fontSize,
-                lineHeight: s.lineHeight,
-                color: s.textColor,
-              }}
-            >
-              {l.proficiency?.trim() ? `${l.name} (${l.proficiency})` : l.name}
-            </Text>
+            <React.Fragment key={i}>
+              {!dotsStyle && i > 0 ? <Text style={textStyle}>•</Text> : null}
+              <Text style={textStyle}>
+                {label ? `${l.name} (${label})` : l.name}
+              </Text>
+            </React.Fragment>
           );
         }
         return (

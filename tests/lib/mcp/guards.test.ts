@@ -97,7 +97,13 @@ describe("guardTailoredResume", () => {
     experience: [],
     skills: null,
     projects: [],
-    drop: { experience: [], projects: [], certifications: [], education: [] },
+    drop: {
+      experience: [],
+      projects: [],
+      certifications: [],
+      education: [],
+      hobbies: [],
+    },
   };
 
   it("applies the changes and keeps everything else from the base profile", () => {
