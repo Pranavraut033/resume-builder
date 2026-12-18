@@ -96,7 +96,8 @@ Also available: `test`/`test:ui`/`test:coverage`, `lint`, `format:check`, `deskt
 `build:mcp`, `prepare:tauri-server`, `landing:{dev,build,preview,install}`, `test:local-update` (verify a
 self-update end-to-end against a local server — no CI/release needed, see desktop-tauri.md).
 
-Before committing: `npm run lint:fix && npm run format && npm run type-check`.
+Before committing: `npm run lint:fix && npm run format && npm run type-check`. `format` also rewrites
+`src-tauri/tauri.conf.json` and `src/lib/releaseNotes.generated.ts` — revert them if you didn't touch them.
 After editing `prisma/schema.prisma`: `npm run db:generate && npm run db:push` (plus hard rule 5).
 
 ## Skills

@@ -47,6 +47,12 @@ Server Action boundary** so callers only ever see typed objects.
 - `Job.jobDetailsJson` → `JobDetailsJSON`; `Resume.contentJson` / `ResumeSnapshot.contentJson` → `ResumeJSON`;
   `ATSAnalysis.contentJson` → `ATSAnalysisJSON`. All defined in `src/types/resume.ts`.
 
+**A new field on an entity stored in a JSON column must be normalized at every read boundary.**
+`applyResumeOps()` re-validates the whole resume against `ResumeSchema` on each op, so a required-nullable field
+that old rows lack makes every edit on them fail. Default it where `normalizeSkills` / `normalizeEducation`
+run (`src/actions/profile.ts`, `src/actions/job.ts` snapshot restore, `src/lib/db/job.ts`) and in
+`ImportJsonModal` (old exports) — no Prisma change, no `migrate-app-db.mjs` change.
+
 A `Profile`'s content is structurally a `ResumeJSON` too — that is what lets `applyResumeOps()` edit a profile
 (the MCP profile-edit trio, see `.claude/knowledge/chat-mcp.md`).
 

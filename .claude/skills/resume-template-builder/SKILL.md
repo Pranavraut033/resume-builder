@@ -138,7 +138,10 @@ if it has jobs it's the owner's data, so don't seed into it, and read step 3 bef
    `--exclude '.scratch/**'`, or a before/after baseline it writes gets silently overwritten mid-task. A
    render-every-template harness that uses one customization shows **layout only**: every template gets the
    same default colours and font, so judge palettes and typefaces in the DOM, not there. The editor's "PDF"
-   toolbar button downloads the file; it is not a preview.
+   toolbar button downloads the file; it is not a preview. To reproduce a user's real export, read the
+   resume from the built app's DB **read-only** (`sqlite3 -readonly "$HOME/Library/Application
+Support/com.resumebuilder.dev/app.db"`, `resumes.content_json` + its `customizations` row) — the repo's
+   `dev.db` is often empty.
 5. Re-screenshot after the fix and compare, in both DOM and (if applicable) PDF.
 6. If you cannot produce a screenshot or rendered PDF, say so and label the change **unverified**. Never
    describe a code read-through as a visual check.

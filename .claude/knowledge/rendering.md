@@ -140,6 +140,10 @@ More silent failure modes (found while aligning the engines):
 - **react-pdf can't wrap a long word cleanly**: textkit breaks only at ASCII spaces or hyphenation points, and
   always prints "-" at the latter. Hyphenation is disabled globally (`fonts.ts`); zero-width spaces don't help.
   Shorten over-wide URL labels with `fitLabel()` (`resolveStyles.ts`) and keep the full URL as the link `src`.
+- **Never start a `Text` run with punctuation that abuts the previous run's word.** textkit splits syllables
+  per run and treats a run boundary not followed by a `" "` as a hyphenation point, so `<Text>name</Text>`
+  then `<Text>, next</Text>` prints `name-` at a line end. Keep separators inside the preceding run
+  (`"name,"` then `" "`), as `pdfSkills`' `names()` does.
 - **A wrapping flex row inside an `alignItems: "center"` parent** is laid out at its unwrapped width; give it
   `alignSelf: "stretch"` (see `ContactLine`).
 - **Pagination units must match**: a DOM paginator block is unbreakable, so the PDF counterpart is
