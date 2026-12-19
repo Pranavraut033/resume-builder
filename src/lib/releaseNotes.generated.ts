@@ -12,6 +12,18 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    "version": "1.26.0",
+    "date": "2026-12-19",
+    "summary": "Education entries can now carry a description, and PDFs lay out cleaner.",
+    "bullets": [
+      "**New: add a description to each education entry.** Edit it on the profile page or inline; every template shows it in the preview, PDF and text export.",
+      "**New: a Hobbies & Interests editor** on the profile page.",
+      "**Changed: tighter tailoring.** It keeps 2-3 finished projects, only skills your experience backs up, and drops generic hobbies.",
+      "**Changed: a quieter \"no AI\" prompt.** A small \"Connect your AI\" button replaces the red box.",
+      "**Fixed: PDF layout.** No more stray \"-\" in skill lists, and a skills row no longer lands alone on the next page."
+    ]
+  },
+  {
     "version": "1.25.0",
     "date": "2026-12-16",
     "summary": "Let your AI go through your job alerts and suggest the best matches. Everything also uses fewer tokens.",
