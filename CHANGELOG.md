@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.26.0] - 2026-12-19
+
+### Added
+
+- Optional description on education entries, editable on the profile page and inline editor, rendered by every template in DOM, PDF and TXT ([f7c3914])
+- A Hobbies & Interests editor on the profile page; tailoring can drop hobbies ([a83a3e6])
+
+### Changed
+
+- Tailoring keeps 2-3 finished, non-generic projects, only skills evidenced in your experience or projects, and drops generic hobbies and low-seniority filler for senior roles ([a83a3e6])
+- The red "no AI" box is now a quiet "Connect your AI" button or one-line note; the duplicate dashboard banner is gone ([7d85670])
+- Language levels drop a trailing parenthetical ("C1 (Full Professional)" becomes "C1"); the Swiss-grid gutter is narrower ([a83a3e6])
+
+### Fixed
+
+- PDF skill lists printed a stray "-" at line ends, and a lone skills row could orphan onto the next page without its heading ([a83a3e6])
+- Info toasts and one company avatar colour had no defined background ([0b40dd3])
+
 ## [1.25.0] - 2026-12-16
 
 ### Added
