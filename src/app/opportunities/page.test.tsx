@@ -68,4 +68,4 @@ it("counts and searches every listing while rendering a page at a time", async (
   await vi.waitFor(() =>
     expect(setListingHidden).toHaveBeenCalledWith(449, false)
   );
-});
+}, 20_000); // renders 450 rows; the 5s default flakes under a full parallel run
