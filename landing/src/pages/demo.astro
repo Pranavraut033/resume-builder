@@ -1,0 +1,196 @@
+---
+import Base from '../layouts/Base.astro';
+import { getBase } from '../consts';
+import {
+  demoJob,
+  demoSummary,
+  demoBullets,
+  demoProjects,
+  demoCoverLetter,
+  demoPerson,
+} from '../data/demo';
+
+const title = 'A finished sample · Udaan';
+const description =
+  'See a finished sample before you download: one job posting, a base resume and the tailored resume side by side, and the cover letter. The person and company are fictional.';
+
+const base = getBase(import.meta.env.BASE_URL);
+
+const steps = [
+  ['Udaan reads the job', 'The posting is turned into requirements: skills, responsibilities, location, language.'],
+  ['Your assistant tailors from your profile', 'It picks and rewrites what you already have for this role. It starts from your profile, not from nothing.'],
+  ['Udaan checks rules and facts', 'Your resume rules (page limit, project count, summary wording) are enforced in code, and the text is checked against your profile.'],
+  ['You get the PDF', 'Udaan renders the resume and cover letter as PDFs, with your real contact details filled in.'],
+];
+---
+
+<Base title={title} description={description}>
+  <article class="mx-auto max-w-5xl px-5 pt-16 pb-24">
+    <p class="font-mono text-xs tracking-[0.2em] text-ink-muted uppercase">Sample</p>
+    <h1 class="mt-5 font-display text-4xl tracking-tight text-balance sm:text-5xl">
+      A finished result, before you download anything.
+    </h1>
+    <p class="mt-6 max-w-[65ch] leading-relaxed text-ink-muted">
+      {demoPerson} and {demoJob.company} are fictional sample data. Nothing on this page is a real
+      person, a real employer or a real job. It is the same sample the app opens with, so you can see what
+      a tailored resume and cover letter look like.
+    </p>
+
+    <!-- Sample job -->
+    <section class="mt-16">
+      <p class="tint-eyebrow flex w-fit items-center rounded-lg px-2.5 py-1 font-mono text-xs font-bold tracking-[0.18em]">
+        @@ the job @@
+      </p>
+      <h2 class="mt-5 font-display text-3xl tracking-tight text-balance sm:text-4xl">{demoJob.title}</h2>
+      <p class="mt-2 text-ink-muted">{demoJob.company} · {demoJob.location}</p>
+      <ul class="mt-6 space-y-2 rounded-2xl border border-line bg-raised p-5 font-mono text-sm leading-6 text-ink-muted">
+        {demoJob.excerpt.map((line) => <li>{line}</li>)}
+      </ul>
+    </section>
+
+    <!-- What Udaan does with it -->
+    <section class="mt-16">
+      <p class="tint-eyebrow flex w-fit items-center rounded-lg px-2.5 py-1 font-mono text-xs font-bold tracking-[0.18em]">
+        @@ what udaan does with it @@
+      </p>
+      <h2 class="mt-5 font-display text-3xl tracking-tight text-balance sm:text-4xl">What Udaan does with it</h2>
+      <ol class="mt-8 grid gap-6 sm:grid-cols-2">
+        {
+          steps.map(([name, body], i) => (
+            <li class="flex gap-4">
+              <span class="tint-icon mt-0.5 shrink-0 font-mono text-sm">{String(i + 1).padStart(2, '0')}</span>
+              <p class="leading-relaxed text-ink-muted">
+                <span class="font-semibold text-ink">{name}.</span> {body}
+              </p>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
+    <!-- Base vs tailored -->
+    <section class="mt-16">
+      <p class="tint-eyebrow flex w-fit items-center rounded-lg px-2.5 py-1 font-mono text-xs font-bold tracking-[0.18em]">
+        @@ base vs tailored @@
+      </p>
+      <h2 class="mt-5 font-display text-3xl tracking-tight text-balance sm:text-4xl">Same person, written for this job.</h2>
+      <p class="mt-4 max-w-[65ch] leading-relaxed text-ink-muted">
+        Left is the base profile. Right is the tailored resume. Changed text is highlighted. Everything on
+        the right comes from the left: nothing is added that the profile doesn't back up.
+      </p>
+
+      <div class="mt-10 grid gap-x-6 gap-y-3 md:grid-cols-2">
+        <h3 class="font-mono text-xs font-semibold text-ink-muted">base profile</h3>
+        <h3 class="hidden font-mono text-xs font-semibold text-accent md:block">tailored resume</h3>
+
+        <!-- Summary -->
+        <div class="rounded-2xl border border-line bg-raised p-5">
+          <p class="font-mono text-xs text-ink-muted">summary</p>
+          <p class="mt-3 leading-relaxed text-ink-muted">
+            {demoSummary.base.map((s) => s.text)}
+          </p>
+        </div>
+        <div class="rounded-2xl border border-line bg-raised p-5">
+          <p class="font-mono text-xs text-ink-muted md:hidden">summary · tailored</p>
+          <p class="hidden font-mono text-xs text-ink-muted md:block">summary</p>
+          <p class="mt-3 leading-relaxed text-ink-muted">
+            {
+              demoSummary.tailored.map((s) =>
+                s.changed ? <span class="rounded bg-accent/10 px-0.5 text-accent">{s.text}</span> : s.text
+              )
+            }
+          </p>
+        </div>
+
+        <!-- Bullets -->
+        <div class="rounded-2xl border border-line bg-raised p-5">
+          <p class="font-mono text-xs text-ink-muted">{demoBullets.role}, {demoBullets.company}</p>
+          <ul class="mt-3 list-disc space-y-2 pl-5 leading-relaxed text-ink-muted">
+            {demoBullets.base.map((b) => <li>{b}</li>)}
+          </ul>
+        </div>
+        <div class="rounded-2xl border border-line bg-raised p-5">
+          <p class="font-mono text-xs text-ink-muted md:hidden">
+            {demoBullets.role}, {demoBullets.company} · tailored
+          </p>
+          <p class="hidden font-mono text-xs text-ink-muted md:block">
+            {demoBullets.role}, {demoBullets.company}
+          </p>
+          <ul class="mt-3 list-disc space-y-2 pl-5 leading-relaxed text-ink-muted">
+            {
+              demoBullets.tailored.map((b) => (
+                <li>
+                  <span class="rounded bg-accent/10 px-0.5 text-accent">{b}</span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+
+        <!-- Projects -->
+        <div class="rounded-2xl border border-line bg-raised p-5">
+          <p class="font-mono text-xs text-ink-muted">projects</p>
+          <ul class="mt-3 space-y-3 leading-relaxed text-ink-muted">
+            {
+              demoProjects.base.map((p) => (
+                <li>
+                  <span class="font-semibold text-ink">{p.name}.</span> {p.description}
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+        <div class="rounded-2xl border border-line bg-raised p-5">
+          <p class="font-mono text-xs text-ink-muted md:hidden">projects · tailored</p>
+          <p class="hidden font-mono text-xs text-ink-muted md:block">projects</p>
+          <ul class="mt-3 space-y-3 leading-relaxed text-ink-muted">
+            {
+              demoProjects.tailored.map((p) => (
+                <li>
+                  <span class="font-semibold text-ink">{p.name}.</span>{' '}
+                  <span class="rounded bg-accent/10 px-0.5 text-accent">{p.description}</span>
+                </li>
+              ))
+            }
+          </ul>
+          <p class="mt-4 text-sm text-ink-muted">Two of the three projects are kept. Vereinskasse is not on this resume.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cover letter -->
+    <section class="mt-16">
+      <p class="tint-eyebrow flex w-fit items-center rounded-lg px-2.5 py-1 font-mono text-xs font-bold tracking-[0.18em]">
+        @@ cover letter @@
+      </p>
+      <h2 class="mt-5 font-display text-3xl tracking-tight text-balance sm:text-4xl">The first paragraph of the cover letter</h2>
+      <div class="mt-6 max-w-[65ch] rounded-2xl border border-line bg-raised p-6 leading-relaxed">
+        <p class="text-ink-muted">{demoCoverLetter.salutation}</p>
+        <p class="mt-4 text-ink-muted">{demoCoverLetter.firstParagraph}</p>
+      </div>
+    </section>
+
+    <!-- Call to action -->
+    <section class="mt-20 border-t border-line pt-12">
+      <h2 class="font-display text-3xl tracking-tight text-balance sm:text-4xl">Try it with your own profile.</h2>
+      <p class="mt-4 max-w-[65ch] leading-relaxed text-ink-muted">
+        Udaan is free and has no account. Connect the chat assistant you already use, or open the sample
+        inside the app first.
+      </p>
+      <div class="mt-8 flex flex-wrap items-center gap-3">
+        <a
+          href={`${base}download`}
+          class="btn-block inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-on-accent"
+        >
+          Download for free
+        </a>
+        <a
+          href={`${base}mcp`}
+          class="inline-flex items-center gap-2 rounded-lg border border-line bg-raised px-5 py-3 text-sm font-semibold transition-colors hover:border-accent/50"
+        >
+          Connect your assistant
+        </a>
+      </div>
+    </section>
+  </article>
+</Base>

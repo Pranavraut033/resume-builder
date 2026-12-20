@@ -4,7 +4,7 @@ import { REPO, getBase } from '../consts';
 
 const title = 'Terms of Service · Udaan';
 const description = "Terms for using Udaan: what it is, how the AI features work, the GPL-3.0 license, and the usual no-warranty disclaimer.";
-const lastUpdated = 'September 17, 2026';
+const lastUpdated = 'December 20, 2026';
 const base = getBase(import.meta.env.BASE_URL);
 ---
 
@@ -25,7 +25,7 @@ const base = getBase(import.meta.env.BASE_URL);
       <h2>2. What Udaan is</h2>
       <p>
         Udaan is free, open-source software that helps you tailor a resume and cover letter to a job
-        description using an AI provider you configure. It is local-first: there is no account to
+        description using a chat assistant or AI provider you connect. It is local-first: there is no account to
         create, and your data is stored on your own device. Source code is published at
         <a href={REPO} target="_blank" rel="noopener noreferrer">github.com/Pranavraut033/resume-builder</a>
         under the GNU General Public License v3.0 or later (see
@@ -37,8 +37,9 @@ const base = getBase(import.meta.env.BASE_URL);
       <h2>3. No account, nothing to terminate</h2>
       <p>
         Because there's no Udaan account or server-side login, there's nothing for us to suspend or
-        terminate. If you connect an optional third-party integration (an AI provider's API key, or
-        Gmail), you control that connection entirely from Settings and can disconnect it at any time.
+        terminate. If you connect an optional third-party integration (a chat assistant, or an AI
+        provider's API key), you control that connection entirely from Settings and can disconnect it
+        at any time.
       </p>
 
       <h2>4. AI-generated content</h2>
@@ -51,22 +52,25 @@ const base = getBase(import.meta.env.BASE_URL);
         will produce any particular outcome in a job application.
       </p>
 
-      <h2>5. Third-party services</h2>
+      <h2>5. Third-party services and your assistant connection</h2>
       <p>
-        Using an AI provider, the optional managed provider, or the optional Gmail integration means
-        you're also bound by that third party's own terms (your AI provider's terms of service, Google's
-        terms, Stripe's terms for the managed provider's payments). We don't control those services and
+        Using a chat assistant or an AI provider means
+        you're also bound by that third party's own terms (your assistant vendor's or AI provider's
+        terms of service). We don't control those services and
         aren't responsible for their availability, pricing, or behavior. See the
         <a href={`${base}privacy`}>Privacy Policy</a> for how each of these is actually used.
+      </p>
+      <p>
+        If you connect a chat assistant, your data goes from your device to the assistant vendor you
+        chose, only while it is connected. Contact details are withheld from it by default. Udaan's
+        publisher receives none of it.
       </p>
 
       <h2>6. Acceptable use</h2>
       <p>
         Don't use Udaan to generate content that's fraudulent, defamatory, or that misrepresents
         credentials, qualifications, or work history you don't actually have. Don't use it to violate
-        any AI provider's or Google's acceptable-use policies, or to violate applicable law. Don't
-        attempt to reverse-engineer or abuse the managed provider's metering to obtain service beyond
-        what you've paid for.
+        any AI provider's or assistant vendor's acceptable-use policies, or to violate applicable law.
       </p>
 
       <h2>7. Disclaimer of warranties</h2>
@@ -82,7 +86,7 @@ const base = getBase(import.meta.env.BASE_URL);
         To the fullest extent permitted by law, the author of Udaan is not liable for any indirect,
         incidental, special, consequential, or punitive damages arising from your use of the Services,
         including damages related to a job application outcome, data loss, or a third-party service
-        (AI provider, Google, Stripe) being unavailable or behaving unexpectedly.
+        (assistant vendor, AI provider) being unavailable or behaving unexpectedly.
       </p>
 
       <h2>9. Changes to these terms</h2>

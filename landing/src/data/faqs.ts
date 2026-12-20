@@ -2,16 +2,28 @@
 // things actually true of this repo, not generic SaaS-FAQ filler.
 export const faqs: [string, string][] = [
   [
-    "Does the API key actually cost anything?",
-    "A few cents per resume with most providers, paid directly to them at their rates. Or skip keys entirely and run a local Ollama model for free.",
+    "Do I need to pay for AI?",
+    "Udaan is free and has no account. The writing is done by the chat assistant you connect (Claude Desktop, Claude Code, or Codex), so it runs on that assistant's plan, which may cost money. If you'd rather not use an assistant, the optional built-in AI takes one OpenAI-compatible endpoint or a local Ollama model, and Ollama is free. The sample run in the app needs no AI at all.",
+  ],
+  [
+    "What does my assistant see?",
+    "Whatever Udaan's tools hand back: your profile text, your jobs and postings, and your resume versions. By default your contact details (email, phone, address, date of birth, nationality, work permit, photo) come back as placeholders like [phone hidden], and the PDF has the real values. Settings lists what your assistant has read, and you can clear that log.",
+  ],
+  [
+    "Can I try it without installing?",
+    "Not as a live web app. The sample page on this site shows a finished result: a job posting, a base resume and its tailored version side by side, and a cover letter. The person and company in it are fictional. After you install, the app also has a sample run that needs no AI and no setup.",
+  ],
+  [
+    "Does it work with ChatGPT?",
+    "The routes I've tested and support are Claude Desktop, Claude Code, and Codex. Other assistants that speak MCP may work, but I haven't tested them, so I can't promise anything there.",
   ],
   [
     "Can it run fully offline?",
-    "Yes. Point it at a local Ollama model and every AI call happens on your machine, with no network request and no account.",
+    "Mostly. The optional built-in AI can point at a local Ollama model, and then its AI calls happen on your machine with no network request. Connecting an assistant needs the internet, because the assistant runs at its vendor.",
   ],
   [
     "Does my data ever leave my machine?",
-    "Only the text you send to whichever AI provider you chose, the same as pasting into ChatGPT. Your profile, jobs, and resumes live in a local SQLite database that Udaan never uploads.",
+    "Your profile, jobs, and resumes live in a local SQLite database that Udaan never uploads. Text leaves your device only when you connect an assistant or an AI endpoint, and it goes to that vendor, the same as pasting into their chat. Contact details are withheld from your assistant by default, and Udaan's maker receives none of it.",
   ],
   [
     "Will an ATS actually parse the exported PDF?",
@@ -19,7 +31,7 @@ export const faqs: [string, string][] = [
   ],
   [
     "Will it write things I didn't actually do?",
-    "It rewrites your base profile rather than inventing one. Every AI edit is a suggested change you review before it's applied, so nothing exports without you seeing it first.",
+    "It works from your base profile rather than inventing one, and Udaan checks what your assistant writes against your profile and your resume rules before it saves. Edits to the base profile itself show a diff first. You still read the result before you send it.",
   ],
   [
     "Why does Windows show a scary warning on first launch?",
@@ -34,8 +46,8 @@ export const faqs: [string, string][] = [
     "macOS, Windows, and Linux, as of v1.13.1. That release was the first to build all three: separate Apple Silicon and Intel .dmg files, an .exe installer and .msi for Windows, and .AppImage, .deb, and .rpm for Linux. Anything older than v1.13.1 is macOS only. There's no universal macOS binary, so pick the one matching your chip.",
   ],
   [
-    "Where exactly are my API keys stored?",
-    "On desktop, in a file encrypted with AES-256-GCM, where the encryption key comes from a per-install master key held in your OS keychain. On the web build, they sit in localStorage. Either way, they never touch Udaan's SQLite database or leave your machine.",
+    "Where is the built-in AI key stored?",
+    "If you use the optional built-in AI with an OpenAI-compatible endpoint, the key is stored on desktop in a file encrypted with AES-256-GCM, where the encryption key comes from a per-install master key held in your OS keychain. On the web build, it sits in localStorage. Either way, it never touches Udaan's SQLite database. Connecting an assistant needs no key in Udaan.",
   ],
   [
     "Can I move my data to another machine?",
@@ -51,11 +63,11 @@ export const faqs: [string, string][] = [
   ],
   [
     "Can I use it without AI at all?",
-    "You can write and edit a resume by hand start to finish, with PDF/TXT export, templates, and the deterministic proofread checks all working with no model configured. AI-specific features like tailoring and the chat assistant need a provider, but they're optional.",
+    "You can write and edit a resume by hand start to finish, with PDF/TXT export, templates, and the deterministic proofread checks all working with no model configured. Tailoring needs your assistant or the optional built-in AI, but both are optional. The sample run needs neither.",
   ],
   [
-    "What does the MCP server actually let Claude Desktop do?",
-    "It exposes Udaan's own flows as tools Claude can call directly: parsing a job description, listing your jobs and profiles, generating and editing a tailored resume, and exporting files. Claude runs the conversation on the subscription you already pay for; Udaan only reads and writes your local database.",
+    "What does the MCP server actually let my assistant do?",
+    "It exposes Udaan's own flows as tools your assistant can call directly: reading a job posting, listing your jobs and profiles, tailoring and editing a resume, checking your resume rules, searching jobs (with the separate free jobsearch plugin), and exporting PDFs. Your assistant runs the conversation on the plan you already have; Udaan only reads and writes your local database.",
   ],
   [
     "Does Udaan phone home?",

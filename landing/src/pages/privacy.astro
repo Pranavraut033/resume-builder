@@ -3,8 +3,8 @@ import Base from '../layouts/Base.astro';
 import { REPO } from '../consts';
 
 const title = 'Privacy Policy · Udaan';
-const description = 'How Udaan handles data: local-first storage, bring-your-own AI provider keys, optional Gmail read-only sync, and what this website collects, including Google Analytics with your consent.';
-const lastUpdated = 'December 17, 2026';
+const description = 'How Udaan handles data: local-first storage, the chat assistant or AI provider you choose to connect, and what this website collects, including Google Analytics with your consent.';
+const lastUpdated = 'December 20, 2026';
 ---
 
 <Base title={title} description={description}>
@@ -17,9 +17,8 @@ const lastUpdated = 'December 17, 2026';
       <p>
         Udaan is a local-first desktop application. The short version: your resume data lives in a
         SQLite database on your own device, there is no Udaan account or server that stores it, and
-        anything sent to a third party (an AI provider, Google) is sent because you configured it and
-        goes directly from your device — it does not pass through a server we operate, with the one
-        exception noted in section 4.
+        anything sent to a third party (an AI provider or a chat assistant) is sent because you configured it and
+        goes directly from your device — it does not pass through a server we operate.
       </p>
 
       <h2>1. What we don't have</h2>
@@ -27,7 +26,7 @@ const lastUpdated = 'December 17, 2026';
         There is no sign-up, no login, and no Udaan-operated database of user accounts or resumes.
         Nothing about your profile, job applications, or generated documents is transmitted to us. We
         have no analytics, crash reporting, or telemetry inside the desktop app itself (the marketing
-        site you're reading this on is different — see section 6).
+        site you're reading this on is different — see section 5).
       </p>
 
       <h2>2. Where your data lives</h2>
@@ -40,51 +39,34 @@ const lastUpdated = 'December 17, 2026';
         delete your data, at any time from Settings.
       </p>
 
-      <h2>3. AI providers (bring your own key)</h2>
+      <h2>3. Built-in AI (optional, bring your own key)</h2>
       <p>
         Tailoring a resume or cover letter sends the relevant text — your profile and the job
-        description you pasted — directly from your device to the AI provider you chose and configured
-        (OpenAI, Anthropic, Google Gemini, xAI Grok, Groq, DeepSeek, Mistral, OpenRouter, Perplexity, or
-        a local Ollama instance that never leaves your machine). That request uses your own API key and
+        description you pasted — directly from your device to the AI endpoint you chose and configured
+        (any OpenAI-compatible service, or a local Ollama instance that never leaves your machine).
+        That request uses your own API key and
         is governed by that provider's own privacy policy and terms, not ours. We don't see, log, or
         retain the content of these requests.
       </p>
 
-      <h2>4. The managed provider (optional)</h2>
+      <h2>4. Your chat assistant (optional)</h2>
       <p>
-        If you opt into the pay-as-you-go managed provider instead of your own API key, your requests
-        route through a LiteLLM gateway we operate, which forwards them to the upstream AI provider —
-        this is the one path where a server we run is in the loop, solely to proxy the request and meter
-        usage against your prepaid credits. Payment for credits is handled entirely by Stripe; we do not
-        receive or store your card details.
-      </p>
-
-      <h2>5. Gmail integration (optional)</h2>
-      <p>
-        The email job tracker is off unless you turn it on and connect a Gmail account. It requests
-        read-only access (<code>gmail.readonly</code>) to find and classify recruiting-related emails so
-        they can be linked to your tracked applications.
+        You can connect a chat assistant of your choice to Udaan (for example Claude Desktop, Claude
+        Code, or Codex). Nothing is sent unless you connect one. When you do, the text the assistant
+        asks Udaan for, such as your profile, job postings, and resume versions, goes from your
+        device to that assistant's vendor, the one you chose. It is governed by that vendor's own
+        privacy policy and terms, not ours.
       </p>
       <ul>
-        <li>Your Gmail OAuth tokens are stored encrypted on your device the same way API keys are —
-          never in the database, never sent to a server we operate.</li>
-        <li>Fetching messages, classifying them, and matching them to a job all happen on your device
-          using the AI provider you've configured (see section 3) — Google's servers are the only
-          third party in this flow.</li>
-        <li>Synced emails (sender, subject, a snippet, and the classification result) are stored in your
-          local database like everything else, and only ever leave your device if you export a backup.</li>
-        <li>You can disconnect at any time from Settings, which stops the sync and clears the stored
-          tokens; you can also revoke access directly from your
-          <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">Google Account permissions</a>.</li>
+        <li>By default your contact details (email, phone, address, date of birth, nationality, work
+          permit, and photo) are withheld from the assistant and replaced by placeholders. The PDFs
+          Udaan exports contain the real values.</li>
+        <li>Settings lists what your assistant has read, and you can clear that list.</li>
+        <li>Udaan's maker receives none of it. Udaan doesn't connect to Google and requests no
+          Google permissions.</li>
       </ul>
-      <p>
-        Udaan's use and transfer of information received from Google APIs adheres to the
-        <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>,
-        including the Limited Use requirements: this data is used only to power the email tracking
-        feature described above, is not sold, and is not used for advertising.
-      </p>
 
-      <h2>6. This website</h2>
+      <h2>5. This website</h2>
       <p>
         This section covers the marketing site you're reading now, not the desktop app. The site is
         hosted on GitHub Pages; like any web server, GitHub receives your IP address and browser
@@ -124,31 +106,31 @@ const lastUpdated = 'December 17, 2026';
         never leave your device.
       </p>
 
-      <h2>7. Your rights</h2>
+      <h2>6. Your rights</h2>
       <p>
         You can ask for access to your personal data, its correction or deletion, restriction of
         processing, or a copy in a portable format, and you can object to processing based on
-        legitimate interest. Email the address in section 10; requests are answered within one month.
+        legitimate interest. Email the address in section 9; requests are answered within one month.
       </p>
       <p>
         You can also complain to a data protection authority. The one responsible for us is the
         <a href="https://www.datenschutz-berlin.de" target="_blank" rel="noopener noreferrer">Berliner Beauftragte für Datenschutz und Informationsfreiheit</a>.
       </p>
 
-      <h2>8. Children's privacy</h2>
+      <h2>7. Children's privacy</h2>
       <p>
         Udaan is not directed at children under 16, and we do not knowingly collect personal
         information from them.
       </p>
 
-      <h2>9. Changes to this policy</h2>
+      <h2>8. Changes to this policy</h2>
       <p>
         If this policy changes in a way that matters, we'll update the date at the top and note it in
         the <a href={`${REPO}/blob/main/CHANGELOG.md`} target="_blank" rel="noopener noreferrer">changelog</a>.
         Since Udaan is open source, you can also read the code yourself to verify any of the above.
       </p>
 
-      <h2>10. Who is responsible, and contact</h2>
+      <h2>9. Who is responsible, and contact</h2>
       <p>
         Pranav Raut, Gubener Str. 13D, 10243 Berlin, Germany.<br />
         Email: <a href="mailto:pranavraut033@gmail.com">pranavraut033@gmail.com</a>

@@ -18,9 +18,9 @@ const base = getBase(import.meta.env.BASE_URL);
           <em class="block text-accent">ready for takeoff.</em>
         </h1>
         <p class="reveal reveal-2 mt-6 max-w-xl text-lg leading-relaxed text-ink-muted">
-          Paste a job description. Get a resume and cover letter written for <em>that</em>{' '}
-          posting: matched to its keywords, checked for the requirements that quietly reject
-          you, and edited by you before any of it leaves your machine.
+          Connect the chat assistant you already use. It writes a resume and cover letter for <em>that</em>{' '}
+          posting from your profile; Udaan keeps your facts, enforces your resume rules, and
+          renders the PDF.
         </p>
         <div class="reveal reveal-3 mt-8 flex flex-wrap items-center gap-3">
           <a
@@ -34,6 +34,12 @@ const base = getBase(import.meta.env.BASE_URL);
             Download for free
           </a>
           <a
+            href={`${base}demo`}
+            class="inline-flex items-center gap-2 rounded-lg border border-line bg-raised px-5 py-3 text-sm font-semibold transition-colors hover:border-accent/50"
+          >
+            See a sample first
+          </a>
+          <a
             href={REPO}
             rel="noopener"
             class="inline-flex items-center gap-2 rounded-lg border border-line bg-raised px-5 py-3 text-sm font-semibold transition-colors hover:border-accent/50"
@@ -45,7 +51,7 @@ const base = getBase(import.meta.env.BASE_URL);
           </a>
         </div>
         <p class="reveal reveal-3 mt-5 font-mono text-xs text-ink-muted">
-          Free forever · your own API key (a few cents per resume) or Ollama, fully offline
+          Free forever · no account · your assistant's own plan may cost money, Udaan doesn't
         </p>
       </div>
 

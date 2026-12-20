@@ -3,7 +3,7 @@ import { getEntry, render } from 'astro:content';
 import Base from '../layouts/Base.astro';
 
 const title = 'MCP setup · Udaan';
-const description = 'Run Udaan as an MCP server so Claude Desktop or any MCP host can parse jobs, tailor resumes, and export files.';
+const description = 'Connect your own chat assistant (Claude Desktop, Claude Code, Codex) to Udaan over MCP so it can read jobs, tailor resumes, and export PDFs, while Udaan checks your rules and facts.';
 
 const entry = await getEntry('docs', 'mcp');
 const { Content } = entry ? await render(entry) : { Content: null };
@@ -13,7 +13,7 @@ const { Content } = entry ? await render(entry) : { Content: null };
   <article class="mx-auto max-w-3xl px-5 pt-16 pb-24">
     <p class="font-mono text-xs tracking-[0.2em] text-ink-muted uppercase">MCP server</p>
     <h1 class="mt-5 font-display text-4xl tracking-tight text-balance sm:text-5xl">
-      Drive it from Claude Desktop.
+      Connect your assistant.
     </h1>
     {
       Content ? (
