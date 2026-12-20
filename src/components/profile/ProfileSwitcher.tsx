@@ -28,7 +28,7 @@ export function ProfileSwitcher({
           className="text-agent-on-surface hover:bg-agent-surface-container flex items-center gap-2 rounded-lg px-2 py-1.5 text-base font-semibold"
         >
           <Icon name="user" size={16} className="text-agent-primary" />
-          <span className="max-w-64 truncate">
+          <span className="max-w-40 truncate xl:max-w-64">
             {current?.label || "Unnamed profile"}
           </span>
           <Icon

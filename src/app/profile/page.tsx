@@ -199,7 +199,7 @@ function ProfileEditor({
   };
 
   const toolbar = (
-    <div className="flex w-full min-w-0 items-center gap-3">
+    <div className="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
       <ProfileSwitcher
         profiles={profiles}
         value={profileId}

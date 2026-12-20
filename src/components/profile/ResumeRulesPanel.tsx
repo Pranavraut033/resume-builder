@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getResumeRules, setResumeRules } from "@/actions/profile";
-import { SegmentedControl, Toggle } from "@/components/ui";
+import { Icon, SegmentedControl, Toggle } from "@/components/ui";
 import { useToast } from "@/components/ui/ToastProvider";
 import cn from "@/lib/cn";
 import { RESUME_RULE_DEFAULTS, ResumeRules } from "@/types/resumeRules";
@@ -107,7 +107,18 @@ export function ResumeRulesPanel({ profileId }: { profileId: number | null }) {
       </div>
 
       <div className="space-y-1.5">
-        <p className={LABEL}>Leave off</p>
+        <p className={cn(LABEL, "flex items-center gap-1")}>
+          Leave off
+          {/* ponytail: native title tooltip; no tooltip component in the app. */}
+          <span
+            role="img"
+            title="Kept in your profile, but not printed on the resumes Udaan drafts for jobs."
+            aria-label="Kept in your profile, but not printed on the resumes Udaan drafts for jobs."
+            className="text-agent-on-surface-variant cursor-help"
+          >
+            <Icon name="info" size={13} />
+          </span>
+        </p>
         <div className="flex flex-wrap gap-1.5">
           {LEAVE_OFF.map(({ field, label }) => {
             const on = rules.omitHeaderFields?.includes(field) ?? false;
