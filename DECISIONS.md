@@ -1,6 +1,8 @@
 ## 2026-12-20 — Udaan lean overhaul (plan: .claude/plans/lean-overhaul.md)
+
 Goal: finish the approved plan's remaining clusters in this worktree: M2, U2, M3, M4, U3, M5, M6, P4.
 Done means: each cluster landed and its checks pass; whole tree passes type-check, lint, tests, build:mcp, Next build; UI clusters looked at in the preview. Nothing committed, nothing pushed, plugin repo untouched.
+
 - Workers are Sonnet via /delegate; Fable only orchestrates — owner's instruction (reversible: yes)
 - linkedom bundled into dist-mcp (noExternal) and fragments wrapped in <body> before parsing — linkedom drops bare fragments (reversible: yes)
 - Default look = one standalone Customization row with isDefault=true; new jobs copy it — no schema change needed (reversible: yes)
@@ -29,7 +31,9 @@ Done means: each cluster landed and its checks pass; whole tree passes type-chec
 - Final review: 11 confirmed/plausible findings fixed by me (rendered-PDF text leaked date of birth/nationality with sharing off; placeholder inside other text could be saved; unsaved-guard pushed a history entry per autosave; failed look autosave was marked saved; audit suggestion could apply to changed text; rules panel lost quick consecutive edits; dompurify not bundled for the packaged MCP server; offline PDF export now falls back to a built-in font; "aktuell/laufend/ongoing" end dates; JS-shell false positive) (reversible: yes)
 - Bare city names are no longer scrubbed from free text (only address-like locations with a comma or digit) — otherwise every Berlin job lost its location; the header field stays hidden (reversible: yes)
 - Not fixed, logged: other jobs' resume headers are not scrubbed from list-type results unless they match a profile header (plausible, unproven) (reversible: yes)
+
 ### Open items for the owner
+
 - Review privacy.astro / terms.astro before publishing (gateway + Stripe sections removed).
 - Landing site not built (landing/node_modules missing); stale screenshots/clips listed in the P4 report (chat.png, chat.webm, hero-demo alt text, ats-analysis.webm).
 - Reach test on a release build (Claude Desktop, claude.ai tunnel, ChatGPT) and the keychain re-prompt across an update: not done, need your accounts/build.
@@ -39,6 +43,7 @@ Done means: each cluster landed and its checks pass; whole tree passes type-chec
 - Nothing committed.
 
 ### Final pass (2026-12-20)
+
 - Review prompts are tested with the real PDF renderer, sharing off and on — a mocked render hid a date-of-birth leak before (reversible: yes)
 - Ran `dist-mcp/stdio.js` end to end against dev.db: 25 tools, no contact data in results, stdout clean JSON, exported PDF keeps real contact details — proves the bundle, not just the source (reversible: yes)
 - Re-ran `scripts/migrate-app-db.mjs` on a v1.26.0-schema database: 8 changes, integrity ok, second run is a no-op (reversible: yes)
