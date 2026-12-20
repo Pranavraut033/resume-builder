@@ -16,19 +16,10 @@ import { ProfileSelector } from "./ProfileSelector";
 import { Icon } from "./ui/Icon";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Dashboard", icon: "grid" as const },
-  // { href: "/find-jobs", label: "Find Jobs", icon: "search" as const },
+  { href: "/", label: "Jobs", icon: "grid" as const },
   { href: "/bookmarks", label: "Bookmarks", icon: "bookmark" as const },
-  { href: "/emails", label: "Emails", icon: "mail" as const },
-  {
-    href: "/opportunities",
-    label: "Job Opportunities",
-    icon: "sparkles" as const,
-  },
-  // { href: "/job/new", label: "Builder", icon: "edit" as const },
   { href: "/documents", label: "Documents", icon: "folder" as const },
   { href: "/profile", label: "Profile", icon: "user" as const },
-  { href: "/analytics/tokens", label: "Analytics", icon: "barChart" as const },
   { href: "/settings", label: "Settings", icon: "settings" as const },
 ];
 
@@ -76,14 +67,14 @@ export default function Sidebar() {
         </span>
       </div>
 
-      {/* New Resume CTA */}
+      {/* Add job CTA */}
       <div className="px-4 pb-4">
         <Link
           href="/job/new"
           className="from-agent-primary to-agent-primary-container text-agent-on-primary flex items-center justify-center gap-2 rounded-xl bg-linear-to-br py-2.5 text-sm font-semibold transition-opacity hover:opacity-90"
         >
           <Icon name="plus" size={16} />
-          New Resume
+          Add job
         </Link>
       </div>
 

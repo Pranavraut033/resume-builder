@@ -1,0 +1,68 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { Button } from "@/components/ui";
+import { useToast } from "@/components/ui/ToastProvider";
+import { removeSample, useSampleRef } from "@/lib/sample/runSampleJob";
+
+/**
+ * Slim "this is sample data" strip. On the dashboard it shows whenever a
+ * sample exists; pass `jobId` on a job page to show it for the sample job only.
+ */
+export default function SampleBanner({
+  jobId,
+  compact,
+}: {
+  jobId?: number;
+  /** One short pill for a crowded toolbar instead of a full-width strip. */
+  compact?: boolean;
+}) {
+  const sample = useSampleRef();
+  const router = useRouter();
+  const { pushToast } = useToast();
+  const [removing, setRemoving] = useState(false);
+
+  if (!sample || (jobId !== undefined && sample.jobId !== jobId)) return null;
+
+  const onRemove = async () => {
+    setRemoving(true);
+    try {
+      await removeSample();
+      router.push("/");
+    } catch {
+      setRemoving(false);
+      pushToast({ title: "Could not remove the sample", variant: "error" });
+    }
+  };
+
+  if (compact) {
+    return (
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={onRemove}
+        disabled={removing}
+        title="This job and its profile are sample data"
+        className="hidden shrink-0 whitespace-nowrap xl:inline-flex"
+      >
+        Sample · Remove
+      </Button>
+    );
+  }
+
+  return (
+    <div className="bg-agent-primary-fixed text-agent-on-primary-fixed flex shrink-0 items-center justify-between gap-3 rounded-xl px-4 py-1.5 text-sm">
+      <span>This is sample data.</span>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={onRemove}
+        disabled={removing}
+      >
+        Remove sample
+      </Button>
+    </div>
+  );
+}

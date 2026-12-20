@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
 import { getAllJob } from "@/actions/job";
+import SampleBanner from "@/components/home/SampleBanner";
 import ArrowRightIcon from "@/components/icons/ArrowRightIcon";
 import BoltIcon from "@/components/icons/BoltIcon";
 import CalendarIcon from "@/components/icons/CalendarIcon";
@@ -30,6 +31,7 @@ export default function Home() {
 
   return (
     <div className="space-y-6">
+      <SampleBanner />
       {/* Page header */}
       <div className="flex items-start justify-between">
         <div>

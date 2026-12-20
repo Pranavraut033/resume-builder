@@ -20,7 +20,7 @@ export function Header({ left, right, className }: HeaderProps) {
         borderColor: "var(--color-agent-outline-variant)",
       }}
     >
-      <div className="max-w-sm flex-1">{left}</div>
+      <div className="min-w-0 flex-1">{left}</div>
       <div className="flex items-center gap-3">{right}</div>
     </header>
   );

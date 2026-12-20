@@ -72,7 +72,7 @@ const FIT_LEVEL_VARIANT: Record<
 
 /**
  * Fit Check no longer produces a 0–100 score — `fit_level` is a categorical
- * judgment call ("should I apply, and what's blocking me?"), not a grade. No
+ * judgment call (the reader's first impression), not a grade. No
  * applicant tracking system shows a score to anyone on the hiring team, so a
  * numeric mark here would make the exact claim the Recruiter Skim panel
  * dropped. The badge variant alone carries the signal, from `success`
