@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { FIT_LEVEL_META } from "@/components/job-v2/FitCheckDrawer";
+import { FIT_LEVEL_META } from "@/components/job-v2/FitCheckResult";
 import { Icon } from "@/components/ui/Icon";
 import cn from "@/lib/cn";
 import { FitLevel } from "@/types/fitCheck";

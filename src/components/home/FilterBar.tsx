@@ -1,5 +1,5 @@
 import { JobRecord } from "@/actions/job";
-import { FIT_LEVEL_META } from "@/components/job-v2/FitCheckDrawer";
+import { FIT_LEVEL_META } from "@/components/job-v2/FitCheckResult";
 import cn from "@/lib/cn";
 import { resolveFitLevel } from "@/lib/jobs/fitLevel";
 import { FitLevel } from "@/types/fitCheck";

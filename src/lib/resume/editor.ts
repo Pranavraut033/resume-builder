@@ -1,6 +1,6 @@
 /**
  * One deterministic, path-based resume editor shared by every AI-driven
- * mutation flow (proofread, humanizer, chat edit, tailor pipeline — see the
+ * mutation flow (proofread, chat edit, tailor pipeline — see the
  * op-format plan). The model never echoes text or whole arrays back; it
  * names an RFC-6902 JSON Pointer path and we apply it with `fast-json-patch`
  * (already used the same way by `ResumeHistory`), re-validating the whole

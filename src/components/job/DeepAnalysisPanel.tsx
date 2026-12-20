@@ -1,5 +1,5 @@
 import { analyzeResume } from "@pranavraut033/ats-checker";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import SparklesIcon from "@/components/icons/SparklesIcon";
 import { Button } from "@/components/ui/Button";
@@ -9,7 +9,7 @@ import { useJobPageContext } from "@/contexts/JobPageContext";
 import useDeepAnalysis from "@/hooks/useDeepAnalysis";
 import { useFakeProgress } from "@/hooks/useFakeProgress";
 import cn from "@/lib/cn";
-import { applyProofreadFixes } from "@/lib/proofread/applyFixes";
+import { RenderedView } from "@/lib/pdf/renderedView";
 import { resumeToText } from "@/lib/resumeToText";
 import {
   DocumentAnalysisJSON,
@@ -19,19 +19,8 @@ import {
   DocumentFindingSeverity,
 } from "@/types/documentAnalysis";
 
-import { useChatContext } from "../chat/ChatContext";
 import { ModelSelector } from "../ModelSelector";
 import { useToast } from "../ui/ToastProvider";
-
-export type DeepAnalysisPanelProps =
-  | {
-      atsAnalysis?: DocumentAnalysisJSON;
-      standalone?: false; // if false or undefined, the panel is rendered within the chat and uses context data
-    }
-  | {
-      atsAnalysis: DocumentAnalysisJSON;
-      standalone: true; // if true, the panel is rendered outside of the chat and should fetch its own analysis data
-    };
 
 /** One panel, three views. Back-navigation is rendered by this component
  * (a `‹ <section title>` sub-header below SideDrawer's own header) — see
@@ -39,7 +28,7 @@ export type DeepAnalysisPanelProps =
 type View = "summary" | "findings" | "offline";
 
 const SECTION_TITLE: Record<Exclude<View, "summary">, string> = {
-  findings: "Findings",
+  findings: "Mistakes",
   offline: "Keyword check (offline)",
 };
 
@@ -96,63 +85,20 @@ const SEVERITY_META: Record<
 // (never touches what's persisted) — a defensive belt on top of the prompt
 // instruction, not a replacement for it.
 function isNoOpFinding(finding: DocumentFinding): boolean {
-  return finding.suggestion.trim() === finding.original.trim();
+  return (
+    !isAdviceOnly(finding) &&
+    finding.suggestion.trim() === finding.original.trim()
+  );
+}
+
+// Layout findings (see lintResume) quote nothing and suggest nothing: shown as
+// plain advice.
+function isAdviceOnly(finding: DocumentFinding): boolean {
+  return !finding.original && !finding.suggestion;
 }
 
 function filterNoOpFindings(findings: DocumentFinding[]): DocumentFinding[] {
   return findings.filter((f) => !isNoOpFinding(f));
-}
-
-// Provenance findings need the base profile to judge — their suggestion is
-// usually "delete this", so they're never pre-ticked, mirroring the old
-// ProofreadDrawer's PROVENANCE_CATEGORIES caution.
-//
-// Takes the already-filtered findings array (not the whole analysis) so its
-// indices land on the same positions the render list uses — both derive
-// from filterNoOpFindings applied to the same source array, so `selected`'s
-// index N always means the same finding as items[N] in the rendered list.
-function defaultSelection(findings: DocumentFinding[]): Set<number> {
-  return new Set(
-    findings
-      .map((finding, i) =>
-        (finding.severity === "error" || finding.severity === "warning") &&
-        finding.kind !== "provenance"
-          ? i
-          : -1
-      )
-      .filter((i) => i !== -1)
-  );
-}
-
-function AlignButton({
-  isLoading,
-  onClick,
-}: {
-  isLoading: boolean;
-  onClick: () => void;
-}) {
-  const percent = useFakeProgress(isLoading);
-
-  return (
-    <Button
-      size="sm"
-      variant="primary"
-      disabled={isLoading}
-      onClick={onClick}
-      className="relative inline-flex w-full items-center justify-center gap-1.5 overflow-hidden rounded-lg"
-    >
-      <ProgressFill percent={percent} />
-      <span className="relative z-10 inline-flex items-center gap-1.5">
-        <SparklesIcon
-          width="11"
-          height="11"
-          className={cn(isLoading && "animate-pulse")}
-          aria-hidden
-        />
-        {isLoading ? "Aligning..." : "Align additive wording with the job"}
-      </span>
-    </Button>
-  );
 }
 
 /** Back-navigation row rendered by the panel itself, below SideDrawer's own
@@ -175,7 +121,7 @@ function BackHeader({ title, onBack }: { title: string; onBack: () => void }) {
 
 /** One row in the L1 summary's drill-in list. Renders as a plain,
  * non-interactive row (no chevron, no click) when `onClick` is omitted —
- * used for the standalone chat-panel mount, which has no drawer to open. */
+ * used when there is nothing to drill into. */
 function DrillInRow({
   icon,
   label,
@@ -232,25 +178,12 @@ function DrillInRow({
   );
 }
 
-function FindingRow({
-  finding,
-  checked,
-  onToggle,
-}: {
-  finding: DocumentFinding;
-  checked: boolean;
-  onToggle: () => void;
-}) {
+/** Read-only: the user fixes each finding by hand. */
+function FindingRow({ finding }: { finding: DocumentFinding }) {
   const severityMeta = SEVERITY_META[finding.severity];
 
   return (
-    <label className="flex items-start gap-3">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={onToggle}
-        className="mt-1 shrink-0"
-      />
+    <div className="flex items-start gap-3">
       <div className="min-w-0 flex-1 text-sm">
         <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
           <span
@@ -283,29 +216,32 @@ function FindingRow({
           {finding.why}
         </p>
       </div>
-    </label>
+    </div>
   );
 }
 
-export function DeepAnalysisPanel(props: DeepAnalysisPanelProps) {
+export function DeepAnalysisPanel({
+  getRendered,
+  runSignal = 0,
+}: {
+  /** Builds what the PDF shows, for the prompt; may resolve to null. */
+  getRendered?: () => Promise<RenderedView | null>;
+  /** Each increase starts a run (the Review drawer's "Run review"). */
+  runSignal?: number;
+} = {}) {
   const {
     resume,
     job,
     saveToDb,
     setAtsAnalysis,
     atsAnalysis: stateAtsAnalysis,
-    updateResumeState,
-    customization,
   } = useJobPageContext();
-
-  const chatCtx = useChatContext(true);
 
   const [view, setView] = useState<View>("summary");
   const [quickRefreshNonce, setQuickRefreshNonce] = useState(0);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
 
   const quickAnalysis = useMemo(() => {
-    if (props.standalone || !job?.details?.raw_description) return null;
+    if (!job?.details?.raw_description) return null;
     return analyzeResume({
       resumeText: resumeToText(resume),
       jobDescription: job.details.raw_description,
@@ -314,12 +250,7 @@ export function DeepAnalysisPanel(props: DeepAnalysisPanelProps) {
     // deterministic over resume/job, so this only exists to let the
     // refresh button force a recompute on demand.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    resume,
-    job?.details?.raw_description,
-    props.standalone,
-    quickRefreshNonce,
-  ]);
+  }, [resume, job?.details?.raw_description, quickRefreshNonce]);
 
   const { pushToast } = useToast();
 
@@ -330,11 +261,9 @@ export function DeepAnalysisPanel(props: DeepAnalysisPanelProps) {
   } = useDeepAnalysis({
     onSuccess(data) {
       // Persist the model's real output unfiltered — filterNoOpFindings is
-      // a render-time concern only. Selection indices, though, must be
-      // computed against the SAME filtered array the render list will use.
+      // a render-time concern only.
       saveToDb("ats", data.result);
       setAtsAnalysis(data.result);
-      setSelected(defaultSelection(filterNoOpFindings(data.result.findings)));
       setView("summary");
       pushToast({
         title: "Deep Analysis ready",
@@ -355,15 +284,17 @@ export function DeepAnalysisPanel(props: DeepAnalysisPanelProps) {
 
   const runPercent = useFakeProgress(isPending);
 
-  const onGenerate = () => {
-    if (props.standalone) return;
-    generateDeepAnalysis({ resume, jobDetails: job?.details });
+  const onGenerate = async () => {
+    const rendered = (await getRendered?.().catch(() => null)) ?? null;
+    generateDeepAnalysis({ resume, jobDetails: job?.details, rendered });
   };
 
-  const rawAnalysis = useMemo<DocumentAnalysisJSON | null>(
-    () => (props.standalone ? props.atsAnalysis : stateAtsAnalysis),
-    [props.atsAnalysis, stateAtsAnalysis, props.standalone]
-  );
+  useEffect(() => {
+    if (runSignal > 0) void onGenerate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runSignal]);
+
+  const rawAnalysis: DocumentAnalysisJSON | null = stateAtsAnalysis;
 
   // Defense-in-depth: `rawAnalysis` is typed DocumentAnalysisJSON, but the
   // persisted-blob read path (src/lib/db/job.ts::getResumeByJobId) isn't
@@ -379,9 +310,7 @@ export function DeepAnalysisPanel(props: DeepAnalysisPanelProps) {
 
   const isStale = Boolean(rawAnalysis) && !analysis;
 
-  // What actually renders as a card, and the single source of truth for
-  // `selected`'s indices — see defaultSelection's doc comment above for why
-  // this can't be computed separately in more than one place.
+  // What actually renders as a card.
   const visibleFindings = useMemo(
     () => (analysis ? filterNoOpFindings(analysis.findings) : []),
     [analysis]
@@ -406,65 +335,8 @@ export function DeepAnalysisPanel(props: DeepAnalysisPanelProps) {
 
   const titleFinding = visibleFindings.find((f) => f.kind === "title");
 
-  const onAlignAdditive = () => {
-    if (!chatCtx || !analysis) return;
-    chatCtx
-      .alignFindings(visibleFindings)
-      .then(() =>
-        pushToast({
-          title: "Terms aligned",
-          description:
-            "Additive wording matches from this analysis have been applied.",
-          variant: "success",
-        })
-      )
-      .catch((e: unknown) =>
-        pushToast({
-          title: "Couldn't align terms",
-          description: e instanceof Error ? e.message : "Unknown error",
-          variant: "error",
-        })
-      );
-  };
-
-  const toggle = (index: number) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(index)) next.delete(index);
-      else next.add(index);
-      return next;
-    });
-  };
-
-  const onApplySelected = () => {
-    if (!analysis) return;
-    const selectedFindings = visibleFindings.filter((_, i) => selected.has(i));
-    const result = applyProofreadFixes(resume, selectedFindings);
-    updateResumeState(result.resume, "Applied Deep Analysis findings");
-    saveToDb("resume", result.resume, customization);
-    setSelected(new Set());
-
-    if (result.unapplied.length > 0) {
-      pushToast({
-        title: "Some findings couldn't be applied",
-        description: `${result.unapplied.length} finding(s) — the original text may have already changed.`,
-        variant: "error",
-      });
-    } else {
-      pushToast({
-        title: "Findings applied",
-        description: "The selected findings have been applied to your resume.",
-        variant: "success",
-      });
-    }
-  };
-
-  const openOfflineRow = props.standalone
-    ? undefined
-    : () => setView("offline");
-  const openFindingsRow = props.standalone
-    ? undefined
-    : () => setView("findings");
+  const openOfflineRow = () => setView("offline");
+  const openFindingsRow = () => setView("findings");
 
   const offlineMeta = quickAnalysis
     ? `${quickAnalysis.matchedKeywords.length} / ${
@@ -485,31 +357,29 @@ export function DeepAnalysisPanel(props: DeepAnalysisPanelProps) {
             This analysis predates the new format — re-run it.
           </p>
         </article>
-        {!props.standalone ? (
-          <Button
-            onClick={onGenerate}
-            disabled={isPending}
-            variant="gradient"
-            className="relative w-full overflow-hidden rounded-lg"
-          >
-            <ProgressFill percent={runPercent} />
-            <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
-              <SparklesIcon
-                width="12"
-                height="12"
-                className={cn(isPending && "animate-pulse")}
-                aria-hidden
-              />
-              {isPending ? "Re-running..." : "Re-run"}
-            </span>
-          </Button>
-        ) : null}
+        <Button
+          onClick={onGenerate}
+          disabled={isPending}
+          variant="gradient"
+          className="relative w-full overflow-hidden rounded-lg"
+        >
+          <ProgressFill percent={runPercent} />
+          <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
+            <SparklesIcon
+              width="12"
+              height="12"
+              className={cn(isPending && "animate-pulse")}
+              aria-hidden
+            />
+            {isPending ? "Re-running..." : "Re-run"}
+          </span>
+        </Button>
       </div>
     );
   }
 
   // ── L2 views ─────────────────────────────────────────────────────────
-  if (view !== "summary" && !props.standalone) {
+  if (view !== "summary") {
     return (
       <div className="flex flex-col gap-4 p-4 pt-0 sm:p-5 sm:pt-0">
         <BackHeader
@@ -519,13 +389,6 @@ export function DeepAnalysisPanel(props: DeepAnalysisPanelProps) {
 
         {view === "findings" && analysis ? (
           <>
-            {chatCtx && visibleFindings.length > 0 ? (
-              <AlignButton
-                isLoading={chatCtx.isLoading}
-                onClick={onAlignAdditive}
-              />
-            ) : null}
-
             {visibleFindings.length === 0 ? (
               <p className="rounded-(--radius-agent) border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
                 No findings — nothing here needs a change.
@@ -553,11 +416,7 @@ export function DeepAnalysisPanel(props: DeepAnalysisPanelProps) {
                           key={index}
                           className="border-agent-outline-variant bg-agent-surface-low rounded-lg border p-3"
                         >
-                          <FindingRow
-                            finding={finding}
-                            checked={selected.has(index)}
-                            onToggle={() => toggle(index)}
-                          />
+                          <FindingRow finding={finding} />
                         </li>
                       ))}
                     </ul>
@@ -683,38 +542,21 @@ export function DeepAnalysisPanel(props: DeepAnalysisPanelProps) {
             </p>
           </div>
         ) : null}
-
-        {view === "findings" &&
-        analysis &&
-        selected.size > 0 &&
-        !props.standalone ? (
-          <div className="border-agent-outline-variant/70 bg-agent-surface-lowest sticky bottom-0 z-10 -mx-4 -mb-4 border-t px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] backdrop-blur-xs sm:-mx-5 sm:-mb-5 sm:px-5">
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={onApplySelected}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg"
-            >
-              <SparklesIcon width="11" height="11" aria-hidden />
-              Apply selected ({selected.size})
-            </Button>
-          </div>
-        ) : null}
       </div>
     );
   }
 
-  // ── L1: empty / splash (no analysis yet, non-standalone only — standalone
-  // always carries a required atsAnalysis prop) ───────────────────────────
+  // ── L1: empty / splash (no analysis yet) ─────────────────────────────
   if (!analysis) {
     return (
       <div className="flex flex-col gap-4 p-4 sm:p-5">
         <div>
           <p className="text-agent-on-surface text-sm font-medium">
-            What to change in the document.
+            Mistakes in the document.
           </p>
           <p className="text-agent-on-surface-variant mt-1 text-xs">
-            Typos, weak wording, missing keywords, title alignment.
+            Typos, grammar, wording, AI-sounding phrasing and layout issues.
+            Suggestions only; you make the changes.
           </p>
         </div>
 
@@ -770,9 +612,7 @@ export function DeepAnalysisPanel(props: DeepAnalysisPanelProps) {
   return (
     <div className="flex flex-col gap-4 p-4 sm:p-5">
       <article className="border-agent-outline-variant bg-agent-surface-low rounded-lg border p-3">
-        <p className="text-agent-on-surface text-xs font-semibold">
-          Deep Analysis verdict
-        </p>
+        <p className="text-agent-on-surface text-xs font-semibold">Summary</p>
         <p className="text-agent-on-surface-variant mt-1 text-xs leading-relaxed">
           {analysis.summary}
         </p>
@@ -828,36 +668,19 @@ export function DeepAnalysisPanel(props: DeepAnalysisPanelProps) {
         </p>
       ) : null}
 
-      {!props.standalone && chatCtx?.onOpenFitCheckDrawer ? (
-        <button
-          type="button"
-          onClick={chatCtx.onOpenFitCheckDrawer}
-          className="border-agent-outline-variant/60 border-t pt-3 text-left"
-        >
-          <p className="text-agent-on-surface-variant text-[11px]">
-            Wording is the easy half.
-          </p>
-          <p className="text-agent-primary text-xs font-medium">
-            Are you actually a fit? → Fit Check
-          </p>
-        </button>
-      ) : null}
-
-      {!props.standalone ? (
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={onGenerate}
-          disabled={isPending}
-          className="inline-flex items-center gap-1.5 self-start rounded-lg"
-        >
-          <Icon
-            name="refreshCw"
-            className={cn("h-3.5 w-3.5", isPending && "animate-spin")}
-          />
-          {isPending ? "Re-running..." : "Re-run"}
-        </Button>
-      ) : null}
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={onGenerate}
+        disabled={isPending}
+        className="inline-flex items-center gap-1.5 self-start rounded-lg"
+      >
+        <Icon
+          name="refreshCw"
+          className={cn("h-3.5 w-3.5", isPending && "animate-spin")}
+        />
+        {isPending ? "Re-running..." : "Re-run"}
+      </Button>
     </div>
   );
 }

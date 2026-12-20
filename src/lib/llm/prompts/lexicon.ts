@@ -1,8 +1,7 @@
 /**
  * Shared word-lists interpolated into more than one prompt template. Kept
  * here instead of inlined per-template so the membership can't drift between
- * copies (it had: humanizer.ts's AI-verb list used to differ from
- * resume-tailoring.ts's and cover-letter.ts's).
+ * copies (the tailoring and cover-letter lists once differed).
  */
 
 // Stock verbs recruiters read as an AI tell. Comma-joined for interpolation

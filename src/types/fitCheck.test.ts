@@ -4,84 +4,40 @@ import { FitCheckSchema } from "./fitCheck";
 
 describe("FitCheckSchema", () => {
   it("parses a valid example", () => {
-    const fitCheck = {
-      v: 2,
+    const parsed = FitCheckSchema.parse({
+      v: 3,
       fit_level: "stretch",
-      verdict:
-        "You cover the core stack but are light on the seniority the JD wants. Worth applying with a targeted cover letter.",
-      knockout_risks: [
-        {
-          requirement: "Must be authorized to work in Germany",
-          confidence: "unknown",
-          evidence: "Resume does not state work authorization status.",
-          advice: "Add a work authorization line to the header.",
-        },
-      ],
-      gaps: [
-        {
-          requirement: "5+ years leading a platform team",
-          severity: "major",
-          gap_type: "seniority",
-          evidence_in_resume: "2 years as a senior engineer, no lead title.",
-          solution: "Highlight informal leadership/mentoring in bullets.",
-        },
-      ],
-      strengths: [
-        {
-          requirement: "Strong TypeScript/React experience",
-          evidence: "4 years shipping production React apps.",
-        },
-      ],
-    };
+      first_impression:
+        "I see a React engineer with four years of experience on page one. The role asks for team leadership and I find none. I would keep reading, but only because the stack matches.",
+    });
 
-    const parsed = FitCheckSchema.parse(fitCheck);
-
-    expect(parsed.v).toBe(2);
+    expect(parsed.v).toBe(3);
     expect(parsed.fit_level).toBe("stretch");
-    expect(parsed.knockout_risks[0].confidence).toBe("unknown");
-    expect(parsed.gaps[0].gap_type).toBe("seniority");
-    expect(parsed.strengths).toHaveLength(1);
+    expect(parsed.first_impression).toContain("React");
   });
 
-  it("rejects a blob with no strengths", () => {
+  it("rejects an empty first impression", () => {
     const result = FitCheckSchema.safeParse({
-      v: 2,
+      v: 3,
       fit_level: "strong",
-      verdict: "Great fit.",
-      knockout_risks: [],
-      gaps: [],
-      strengths: [],
+      first_impression: "",
     });
 
     expect(result.success).toBe(false);
   });
 
-  it("rejects a blob without v: 2", () => {
-    const legacyShapedBlob = {
-      // no `v` at all, and the deleted `resume_fix`/5-value gap_type shape.
+  it("rejects a blob without v", () => {
+    const result = FitCheckSchema.safeParse({
       fit_level: "strong",
-      verdict: "Great fit.",
-      gaps: [
-        {
-          requirement: "SQL",
-          severity: "minor",
-          gap_type: "unquantified",
-          evidence_in_resume: null,
-          solution: "Add a metric.",
-          resume_fix: null,
-        },
-      ],
-      strengths: [{ requirement: "React", evidence: "5 years." }],
-    };
-
-    const result = FitCheckSchema.safeParse(legacyShapedBlob);
+      first_impression: "Looks good.",
+    });
 
     expect(result.success).toBe(false);
   });
 
-  it("rejects a blob with the wrong v value", () => {
+  it("rejects the old v: 2 shape", () => {
     const result = FitCheckSchema.safeParse({
-      v: 1,
+      v: 2,
       fit_level: "strong",
       verdict: "Great fit.",
       knockout_risks: [],

@@ -5,6 +5,9 @@ vi.mock("@/actions/job", () => ({
   attachGeneratedMaterials: vi.fn(),
   getJobById: vi.fn(),
 }));
+vi.mock("@/actions/profile", () => ({
+  getResumeRules: vi.fn().mockResolvedValue({}),
+}));
 vi.mock("@/lib/llm/llmService", () => ({
   default: {
     parseJob: vi.fn(),
@@ -30,7 +33,7 @@ const profile = { label: "Default", header: { name: "Test" } } as never;
 const baseInput = {
   profile,
   description: "fake job description",
-  modelOptions: { model: "gpt-test", provider: ProviderType.OPENAI },
+  modelOptions: { model: "gpt-test", provider: ProviderType.CUSTOM },
   skipTailoring: false,
   skipVerification: false,
   coverLetterStyle: "professional" as never,

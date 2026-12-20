@@ -1,29 +1,29 @@
 /**
  * Unified LLM Service Layer
- * Provides standardized, context-aware LLM operations with built-in token tracking
+ * Provides standardized, context-aware LLM operations
  *
  * All LLM calls flow through this layer to ensure:
  * - Consistent prompt generation
- * - Token usage tracking
  * - Error handling and logging
  * - Provider/model management
- * - Request ID tracking for analytics
  */
 
-import { LLMProvider, ReasoningEffort } from "@pranavraut033/llm-core";
+import {
+  LLMProvider,
+  LLMUsageInfo,
+  ReasoningEffort,
+} from "@pranavraut033/llm-core";
 
-import { LLMUsageInfo } from "@/actions/tokenUsage";
 import {
   CoverLetterStyleId,
   resolveCoverLetterStyleGuide,
 } from "@/lib/llm/prompts/coverLetterStyles";
 import { ProviderFactory } from "@/lib/llm/providers/factory";
-import { generateRequestId, trackTokenUsage } from "@/lib/llm/tokenTracker";
 import { createLogger } from "@/lib/logger";
+import { RenderedView } from "@/lib/pdf/renderedView";
 import { useModelStore } from "@/store/modelStore";
 import { DocumentAnalysisJSON } from "@/types/documentAnalysis";
 import { FitCheckJSON } from "@/types/fitCheck";
-import { HumanizerJSON } from "@/types/humanizer";
 import {
   ProviderType,
   LLMResult,
@@ -32,7 +32,9 @@ import {
   CoverLetterGenerationResult,
   DocumentAnalysisResult,
 } from "@/types/llm";
+import { ProfileAuditJSON } from "@/types/profileAudit";
 import { ResumeJSON, JobDetailsJSON } from "@/types/resume";
+import { ResumeRules } from "@/types/resumeRules";
 
 import * as domainOps from "./domainOps";
 import {
@@ -123,8 +125,8 @@ type RequiredKeysByPurpose = {
   // are both judged against the target job, see
   // DocumentAnalysisPromptInput's doc comment.
   analyze_document: "resumeFull" | "jobDetails";
-  humanize_content: "userInput";
   extract_fields_to_edit: never;
+  audit_profile: "resumeFull";
 };
 
 // Helper type to enforce required context fields based on purpose, error here means RequiredKeysByPurpose is not properly defined to match PromptContext keys - this is a compile-time check to ensure our RequiredKeysByPurpose mapping is correct
@@ -147,7 +149,7 @@ class LLMService {
   }
 
   /**
-   * Execute a standardized LLM call with prompt generation and token tracking
+   * Execute a standardized LLM call with prompt generation
    */
   static async executeCall<P extends PromptPurpose, T = string>(
     purpose: P,
@@ -155,24 +157,16 @@ class LLMService {
     rawOptions: LLMServiceOptions
   ): Promise<LLMResult<T>> {
     const options = withTopP(withTemperature(withReasoningEffort(rawOptions)));
-    const requestId = generateRequestId(purpose);
     const startTime = Date.now();
 
-    const saveUsageAndLog = (usage: LLMUsageInfo) => {
-      const duration = Date.now() - startTime;
-
-      // Track token usage
-      trackTokenUsage({ requestId, durationMs: duration, ...usage });
-
+    const logCompleted = () => {
       logger.debug("LLM call completed successfully", {
-        requestId,
         purpose,
-        duration,
+        duration: Date.now() - startTime,
       });
     };
 
     logger.debug("Executing LLM call", {
-      requestId,
       purpose,
       provider: options.provider,
       model: options.model,
@@ -212,7 +206,7 @@ class LLMService {
             },
             options
           ));
-          saveUsageAndLog(usage);
+          logCompleted();
           return { result: result as T, usage };
         }
 
@@ -223,6 +217,7 @@ class LLMService {
               baseProfile: context.baseProfile!,
               jobDetails: context.jobDetails!,
               atsAnalysis: context.atsAnalysis ?? null,
+              rules: context.rules ?? undefined,
             },
             options
           ));
@@ -246,20 +241,24 @@ class LLMService {
           ));
           break;
         }
-        case "humanize_content": {
-          ({ result, usage } = await domainOps.humanizeContent(
-            provider,
-            context.userInput!,
-            options
-          ));
-          break;
-        }
         case "analyze_fit": {
           ({ result, usage } = await domainOps.analyzeFit(
             provider,
             {
               resume: context.resume!,
               jobDetails: context.jobDetails!,
+              rendered: context.rendered,
+            },
+            options
+          ));
+          break;
+        }
+        case "audit_profile": {
+          ({ result, usage } = await domainOps.auditProfileWording(
+            provider,
+            {
+              resumeFull: context.resumeFull!,
+              profileFindings: context.profileFindings,
             },
             options
           ));
@@ -272,6 +271,7 @@ class LLMService {
               resumeFull: context.resumeFull!,
               jobDetails: context.jobDetails!,
               baseProfile: context.baseProfile ?? null,
+              rendered: context.rendered,
             },
             { ...options, fullMode: resolvePromptDepth(options) === "full" }
           ));
@@ -279,14 +279,13 @@ class LLMService {
         }
       }
 
-      saveUsageAndLog(usage);
+      logCompleted();
 
       return { result: result as T, usage };
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : "Unknown error";
       logger.error("LLM call failed", {
-        requestId,
         purpose,
         error: errorMessage,
       });
@@ -337,11 +336,12 @@ class LLMService {
     baseProfile: ResumeJSON,
     jobDetails: JobDetailsJSON,
     atsAnalysis: DocumentAnalysisJSON | null,
-    options: LLMServiceOptions
+    options: LLMServiceOptions,
+    rules?: ResumeRules
   ): Promise<LLMResult<ResumeJSON>> {
     return this.executeCall(
       "generate_tailored_resume",
-      { baseProfile, jobDetails, atsAnalysis },
+      { baseProfile, jobDetails, atsAnalysis, rules },
       options
     );
   }
@@ -356,37 +356,21 @@ class LLMService {
     baseProfile: ResumeJSON,
     jobDetails: JobDetailsJSON,
     atsAnalysis: DocumentAnalysisJSON | null,
-    rawOptions: LLMServiceOptions
+    rawOptions: LLMServiceOptions,
+    rules?: ResumeRules
   ): Promise<VerifiedResumeResult> {
     const options = withTopP(withTemperature(withReasoningEffort(rawOptions)));
-    const requestId = generateRequestId("generate_tailored_resume");
-    const startTime = Date.now();
 
     const provider = await this.getProvider(options.provider);
     if (!provider) {
       throw new Error(`Provider ${options.provider} not available`);
     }
 
-    const verified = await generateVerifiedResume(
+    return generateVerifiedResume(
       provider,
-      { baseProfile, jobDetails, atsAnalysis },
+      { baseProfile, jobDetails, atsAnalysis, rules },
       options
     );
-
-    trackTokenUsage({
-      requestId,
-      durationMs: Date.now() - startTime,
-      ...verified.usage,
-    });
-
-    return verified;
-  }
-
-  static async humanizeContent(
-    text: string,
-    options: LLMServiceOptions
-  ): Promise<LLMResult<HumanizerJSON>> {
-    return this.executeCall("humanize_content", { userInput: text }, options);
   }
 
   /**
@@ -399,24 +383,51 @@ class LLMService {
     resume: ResumeJSON,
     jobDetails: JobDetailsJSON,
     options: LLMServiceOptions,
-    baseProfile?: ResumeJSON | null
+    baseProfile?: ResumeJSON | null,
+    rendered?: RenderedView | null
   ): Promise<DocumentAnalysisResult> {
     return this.executeCall(
       "analyze_document",
-      { resumeFull: resume, jobDetails, baseProfile: baseProfile ?? null },
+      {
+        resumeFull: resume,
+        jobDetails,
+        baseProfile: baseProfile ?? null,
+        rendered,
+      },
       options
     );
   }
 
   /**
-   * "Should I apply, and what's blocking me?" — see domainOps.analyzeFit.
+   * The reader's first impression plus a fit level — see domainOps.analyzeFit.
    */
   static async analyzeFit(
     resume: ResumeJSON,
     jobDetails: JobDetailsJSON,
-    options: LLMServiceOptions
+    options: LLMServiceOptions,
+    rendered?: RenderedView | null
   ): Promise<LLMResult<FitCheckJSON>> {
-    return this.executeCall("analyze_fit", { resume, jobDetails }, options);
+    return this.executeCall(
+      "analyze_fit",
+      { resume, jobDetails, rendered },
+      options
+    );
+  }
+
+  /**
+   * "What is vague or unsupported in my base profile?" — see
+   * domainOps.auditProfileWording.
+   */
+  static async auditProfile(
+    profile: ResumeJSON,
+    profileFindings: string,
+    options: LLMServiceOptions
+  ): Promise<LLMResult<ProfileAuditJSON>> {
+    return this.executeCall(
+      "audit_profile",
+      { resumeFull: profile, profileFindings },
+      options
+    );
   }
 
   /**

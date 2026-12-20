@@ -22,6 +22,7 @@
  * independently testable. Add a real tokenizer only if a check needs
  * sentence structure — at which point it belongs in the LLM pass instead.
  */
+import { RenderedView } from "@/lib/pdf/renderedView";
 import { DocumentFinding } from "@/types/documentAnalysis";
 import { JobDetailsJSON, ResumeJSON } from "@/types/resume";
 
@@ -771,6 +772,76 @@ export interface LintResumeOptions {
   // Feeds lintSpellingVariant, which needs the JD's own wording to know which
   // spelling variant to match — with no jobDetails, that check doesn't run.
   jobDetails?: JobDetailsJSON | null;
+  // What the rendered PDF shows (see src/lib/pdf/renderedView.ts). Without it
+  // the layout checks don't run.
+  rendered?: Pick<RenderedView, "pages" | "overflows" | "pageOneText"> | null;
+}
+
+// ── Layout checks (need the rendered PDF) ──────────────────────────────────
+
+// Layout findings carry no quoted text and no rewrite; the Deep Analysis panel
+// shows them as plain advice.
+function makeLayoutFinding(path: string, why: string): DocumentFinding {
+  return makeFinding({
+    path,
+    original: "",
+    suggestion: "",
+    kind: "impact",
+    severity: "warning",
+    why,
+  });
+}
+
+// PDF text wraps, may change case and turns ligatures into one glyph.
+const flatten = (text: string) =>
+  text.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+
+function plainText(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const LAYOUT_ANCHOR_CHARS = 40;
+
+function lintLayout(
+  resume: ResumeJSON,
+  rendered: NonNullable<LintResumeOptions["rendered"]>
+): DocumentFinding[] {
+  const findings: DocumentFinding[] = [];
+  if (rendered.overflows) {
+    findings.push(
+      makeLayoutFinding(
+        "",
+        `Runs onto page ${rendered.pages}; the reader may stop at page 1`
+      )
+    );
+  }
+
+  // No text on page 1 means extraction failed, not that nothing is there.
+  const pageOne = flatten(rendered.pageOneText);
+  if (!pageOne) return findings;
+
+  const summary = plainText(resume.summary ?? "").slice(0, LAYOUT_ANCHOR_CHARS);
+  if (summary && !pageOne.includes(flatten(summary))) {
+    findings.push(
+      makeLayoutFinding("/summary", "The summary is not on page 1")
+    );
+  }
+
+  const latestRole = resume.experience[0]?.role?.trim();
+  if (latestRole && !pageOne.includes(flatten(latestRole))) {
+    findings.push(
+      makeLayoutFinding(
+        "/experience/0/role",
+        "The most recent role is not on page 1"
+      )
+    );
+  }
+  return findings;
 }
 
 /**
@@ -781,10 +852,11 @@ export function lintResume(
   resume: ResumeJSON,
   options: LintResumeOptions = {}
 ): DocumentFinding[] {
-  const { jobDetails } = options;
+  const { jobDetails, rendered } = options;
   const leaves = collectLeafStrings(resume);
 
   return [
+    ...(rendered ? lintLayout(resume, rendered) : []),
     ...leaves.flatMap(lintLeafPatterns),
     ...lintPhoneConsistency(leaves),
     ...lintUrlCasing(leaves),

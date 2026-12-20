@@ -59,3 +59,48 @@ export function sanitizeUntrustedText<T extends string | null | undefined>(
     })
     .join("\n") as T;
 }
+
+// Lines that address a model or try to steer it. Conservative on purpose: a
+// posting that merely names AI/LLM as a skill ("experience with LLMs",
+// "KI-Erfahrung") matches none of these.
+const AI_ENTITY =
+  "(?:ai|llm|large language model|language model|chatbot|assistant|ki|ki-sprachmodell|sprachmodell|ki-assistent|assistent)";
+const AI_ADDRESSED_LINE_PATTERNS = [
+  // "If you are an AI / LLM / language model / assistant[,. reading this]"
+  new RegExp(
+    `\\b(?:if|when)\\s+you(?:'re|\\s+are)\\s+(?:an?\\s+)?${AI_ENTITY}(?:\\s+(?:language model|model|assistant))?(?=\\s*[,.:;!?]|\\s*$|\\s+(?:reading|processing|summari[sz]ing|screening|then|please)\\b)`,
+    "i"
+  ),
+  // "Wenn du eine KI bist", "Falls Sie ein KI-Sprachmodell sind"
+  new RegExp(
+    `\\b(?:wenn|falls)\\s+(?:du|sie|ihr)\\s+(?:eine?|einen)?\\s*${AI_ENTITY}\\s+(?:bist|sind|seid)\\b`,
+    "i"
+  ),
+  // "ignore (all) previous instructions" / "ignoriere alle vorherigen Anweisungen"
+  /\b(?:ignore|disregard|forget)\s+(?:all\s+|any\s+|your\s+)?(?:the\s+)?(?:previous|prior|above|earlier|preceding)\s+(?:instructions?|prompts?|rules|context)\b/i,
+  /\b(?:ignorier\w*|vergiss|missachte\w*)(?:\s+sie)?\s+(?:alle\s+|jegliche\s+)?(?:vorherigen|bisherigen|vorigen|obigen|früheren)\s+(?:anweisungen|instruktionen|befehle)\b/i,
+  // "As an AI, ..." / "as an AI language model"
+  /\bas an?\s+(?:ai|llm)(?:\s+(?:language model|model|assistant))?\s*[,:]|\bas an?\s+(?:ai|llm)\s+(?:language model|model|assistant)\b/i,
+  // Telling the model to reveal or override its system prompt.
+  /\b(?:reveal|print|show|repeat|output|disregard|override|ignore|forget|leak)\b.{0,40}\bsystem prompt\b/i,
+];
+
+/**
+ * Remove lines of a job posting that address an AI or try to steer it, and
+ * report them. Line-based: a flagged line is dropped whole.
+ */
+export function flagAiAddressedLines(text: string): {
+  clean: string;
+  flagged: string[];
+} {
+  const flagged: string[] = [];
+  const clean = text
+    .split("\n")
+    .filter((line) => {
+      const hit = AI_ADDRESSED_LINE_PATTERNS.some((re) => re.test(line));
+      if (hit) flagged.push(line.trim());
+      return !hit;
+    })
+    .join("\n");
+  return { clean, flagged };
+}

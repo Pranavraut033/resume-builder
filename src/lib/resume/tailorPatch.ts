@@ -14,6 +14,7 @@ import { applyResumeOps } from "./editor";
 
 import type { ResumeOp } from "./editor";
 import type { ResumeJSON } from "@/types/resume";
+import type { ResumeRules } from "@/types/resumeRules";
 
 const logger = createLogger("tailorPatch");
 
@@ -172,7 +173,8 @@ function mostRecentRole(resume: ResumeJSON): number {
 export function applyTailorPatch(
   base: ResumeJSON,
   patch: TailorPatch,
-  skipped: string[] = []
+  skipped: string[] = [],
+  rules?: ResumeRules
 ): ResumeJSON {
   // Also strips non-schema keys: profile rows carry a `label`, which would
   // make applyResumeOps reject every op.
@@ -268,8 +270,162 @@ export function applyTailorPatch(
 
   const result = applyResumeOps(resume, [...replacements, ...removals]);
   skipped.push(...result.rejected.map(({ op }) => op.path));
+
+  let tailored = result.resume;
+  if (rules) {
+    // Same mutator, second pass: rules see the result of the patch.
+    const ruled = applyResumeOps(
+      tailored,
+      ruleOps(resume, tailored, rules, skipped)
+    );
+    skipped.push(...ruled.rejected.map(({ op }) => op.path));
+    tailored = ruled.resume;
+  }
   if (skipped.length > 0)
     logger.warn("Skipped invalid tailoring changes", { skipped });
 
-  return result.resume;
+  return tailored;
+}
+
+// Dotted abbreviations that don't end a sentence (German and English).
+const ABBREVIATIONS = new Set(
+  "bzw ca etc dr prof usw vgl ggf inkl evtl max min nr sog bspw zzgl mr mrs ms st vs approx".split(
+    " "
+  )
+);
+
+/**
+ * Plain-text sentences of a summary (tags stripped). Does not split after
+ * single letters ("z. B.", "u. a."), "e.g."/"i.e.", listed abbreviations or
+ * before a lowercase word; "2.4M" has no space after the dot so never splits.
+ * ponytail: heuristic, an abbreviation missing from the list splits early.
+ */
+export function splitSentences(html: string): string[] {
+  const text = html
+    .replace(/<\/(?:p|li|div)>|<br\s*\/?>/gi, " ")
+    .replace(/<[^>]*>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const sentences: string[] = [];
+  let start = 0;
+  for (const m of text.matchAll(/[.!?]+(?= )/g)) {
+    const word = (
+      text.slice(0, m.index).match(/[\p{L}.]+$/u)?.[0] ?? ""
+    ).toLowerCase();
+    const next = text[m.index + m[0].length + 1] ?? "";
+    const abbreviation =
+      m[0] === "." &&
+      (word.length === 1 ||
+        ABBREVIATIONS.has(word) ||
+        /^\p{L}(\.\p{L})+$/u.test(word));
+    if (abbreviation || next !== next.toUpperCase()) continue;
+    sentences.push(text.slice(start, m.index + m[0].length));
+    start = m.index + m[0].length + 1;
+  }
+  if (start < text.length) sentences.push(text.slice(start));
+  return sentences;
+}
+
+/** Ops that bring `current` (the patched resume) in line with `rules`. */
+function ruleOps(
+  base: ResumeJSON,
+  current: ResumeJSON,
+  rules: ResumeRules,
+  skipped: string[]
+): ResumeOp[] {
+  const ops: ResumeOp[] = [];
+  const replace = (path: string, value: unknown) =>
+    ops.push({ op: "replace", path, value });
+
+  if (rules.lockSummary && current.summary !== base.summary) {
+    const was = splitSentences(base.summary);
+    const now = splitSentences(current.summary);
+    const changed =
+      was.length !== now.length ||
+      was.slice(0, -1).some((sentence, i) => sentence !== now[i]);
+    if (changed) {
+      replace("/summary", base.summary);
+      skipped.push("/summary (locked: only the last sentence may change)");
+    }
+  }
+
+  const dropped = new Set(rules.dropSections);
+  for (const section of dropped) {
+    if (current[section]?.length) {
+      replace(`/${section}`, []);
+      skipped.push(`/${section} (emptied: rule dropSections)`);
+    }
+  }
+
+  if (
+    rules.maxProjects !== undefined &&
+    !dropped.has("projects") &&
+    current.projects.length > rules.maxProjects
+  ) {
+    const rank = (name: string) => {
+      const key = name.trim().toLowerCase();
+      const names = (list?: string[]) =>
+        (list ?? []).map((n) => n.trim().toLowerCase());
+      const preferred = names(rules.preferProjects).indexOf(key);
+      if (preferred >= 0) return preferred - 1e6;
+      return names(rules.avoidProjects).includes(key) ? 1e6 : 0;
+    };
+    // Stable sort: ties keep the order the result has.
+    const kept = [...current.projects]
+      .sort((a, b) => rank(a.name) - rank(b.name))
+      .slice(0, rules.maxProjects);
+    replace("/projects", kept);
+    skipped.push(
+      `/projects (kept ${kept.length} of ${current.projects.length}: rule maxProjects)`
+    );
+  }
+
+  if (rules.maxSkills !== undefined || rules.maxSkillGroups !== undefined) {
+    // Primary skills first, so trimming from the end drops secondary ones.
+    const ordered = [
+      ...current.skills.filter((s) => s.tier === "primary"),
+      ...current.skills.filter((s) => s.tier !== "primary"),
+    ];
+    const groups: string[] = [];
+    const kept = new Set(
+      ordered
+        .filter((s) => {
+          const group = s.category ?? "";
+          if (!groups.includes(group)) groups.push(group);
+          return groups.indexOf(group) < (rules.maxSkillGroups ?? Infinity);
+        })
+        .slice(0, rules.maxSkills)
+    );
+    if (kept.size < current.skills.length) {
+      replace(
+        "/skills",
+        current.skills.filter((s) => kept.has(s))
+      );
+      skipped.push(
+        `/skills (kept ${kept.size} of ${current.skills.length}: rule maxSkills/maxSkillGroups)`
+      );
+    }
+  }
+
+  const omitted = (rules.omitHeaderFields ?? []).filter(
+    (field) => current.header[field] !== null
+  );
+  for (const field of omitted) replace(`/header/${field}`, null);
+  if (omitted.length > 0)
+    skipped.push(
+      `/header (omitted ${omitted.join(", ")}: rule omitHeaderFields)`
+    );
+
+  if (rules.maxBulletChars !== undefined) {
+    current.experience.forEach((role, i) =>
+      role.achievements.forEach((bullet, j) => {
+        if (bullet.length > rules.maxBulletChars!)
+          skipped.push(
+            `/experience/${i}/achievements/${j} (${bullet.length} chars, rule is ${rules.maxBulletChars})`
+          );
+      })
+    );
+  }
+
+  return ops;
 }

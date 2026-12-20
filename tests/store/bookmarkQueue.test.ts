@@ -28,7 +28,7 @@ function resetPeakCounter() {
 }
 
 const ctx = {
-  modelOptions: { model: "gpt-test", provider: ProviderType.OPENAI },
+  modelOptions: { model: "gpt-test", provider: ProviderType.CUSTOM },
   profileId: 1,
 };
 

@@ -5,16 +5,13 @@ import { FitCheckJSON } from "@/types/fitCheck";
 import { parseFitLevel, resolveFitLevel } from "./fitLevel";
 
 const fitCheck: FitCheckJSON = {
-  v: 2,
+  v: 3,
   fit_level: "strong",
-  verdict: "Good match.",
-  knockout_risks: [],
-  gaps: [],
-  strengths: [{ requirement: "X", evidence: "Y" }],
+  first_impression: "Good match on page one.",
 };
 
 describe("parseFitLevel", () => {
-  it("returns the fit_level for a valid v:2 blob", () => {
+  it("returns the fit_level for a valid v:3 blob", () => {
     expect(parseFitLevel(JSON.stringify(fitCheck))).toBe("strong");
   });
 
@@ -23,7 +20,7 @@ describe("parseFitLevel", () => {
     expect(parseFitLevel(undefined)).toBeNull();
   });
 
-  it("returns null for a pre-v:2 blob instead of throwing", () => {
+  it("returns null for a pre-v:3 blob instead of throwing", () => {
     const stale = JSON.stringify({ fit_level: "strong", score: 80 });
     expect(parseFitLevel(stale)).toBeNull();
   });

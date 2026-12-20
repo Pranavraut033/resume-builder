@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 
 import LLMService from "@/lib/llm/llmService";
+import { RenderedView } from "@/lib/pdf/renderedView";
 import { useModelStore } from "@/store/modelStore";
 import { DocumentAnalysisJSON } from "@/types/documentAnalysis";
 import { LLMResult } from "@/types/llm";
@@ -11,6 +12,8 @@ import { useProfileQuery } from "./useProfileQuery";
 type Args = {
   resume: ResumeJSON;
   jobDetails?: JobDetailsJSON | null;
+  // What the PDF the reader opens shows; omit when it couldn't be built.
+  rendered?: RenderedView | null;
 };
 
 /**
@@ -54,7 +57,8 @@ function useDeepAnalysis(
           provider: activeModelPair[0],
           model: activeModelPair[1],
         },
-        baseProfile ?? null
+        baseProfile ?? null,
+        data.rendered
       );
     },
     ...options,

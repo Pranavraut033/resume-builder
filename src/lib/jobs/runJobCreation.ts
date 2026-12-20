@@ -11,6 +11,7 @@
  */
 
 import { attachGeneratedMaterials, createJob, getJobById } from "@/actions/job";
+import { getResumeRules } from "@/actions/profile";
 import { queryClient } from "@/components/AppShell";
 import LLMService from "@/lib/llm/llmService";
 import { CoverLetterStyleId } from "@/lib/llm/prompts/coverLetterStyles";
@@ -130,19 +131,23 @@ async function runJobCreation({
       }
     } else {
       update(notificationId, { description: describeStep(2) });
+      // The profile row is passed in without its rules, so read them here.
+      const rules = await getResumeRules(profileId);
       const [resume, coverLetter] = await Promise.all([
         skipVerification
           ? LLMService.generateTailoredResume(
               profile,
               jobDetailsResult,
               atsAnalysis.result,
-              modelOptions
+              modelOptions,
+              rules
             )
           : LLMService.generateVerifiedTailoredResume(
               profile,
               jobDetailsResult,
               atsAnalysis.result,
-              modelOptions
+              modelOptions,
+              rules
             ),
         LLMService.generateCoverLetter(
           profile,

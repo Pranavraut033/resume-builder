@@ -48,8 +48,8 @@ export const DocumentFindingSchema = z.object({
   severity: DocumentFindingSeveritySchema,
   why: z.string(),
   // Which pass produced this finding. Security-relevant, not just
-  // informational: downstream consumers (e.g. Chatbot.ts, via
-  // guardDocumentAnalysis) auto-apply `source === "lint"` findings without
+  // informational: downstream consumers (via
+  // guardDocumentAnalysis) may auto-apply `source === "lint"` findings without
   // review, on the theory that a deterministic lint check is always safe to
   // apply unattended. The server re-stamps every LLM-submitted finding to
   // `source: "llm"` regardless of what the model sent, so a client can never

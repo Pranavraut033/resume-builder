@@ -8,13 +8,10 @@
 // and `LLMResult` stay local/re-exported-and-narrowed deliberately (see
 // below) since the app doesn't use llm-core's multimodal message content.
 
-import { LLMUsageInfo } from "@/actions/tokenUsage";
-
 import { DocumentAnalysisJSON } from "./documentAnalysis";
-import { HumanizerJSON } from "./humanizer";
 import { JobDetailsJSON, ResumeJSON } from "./resume";
 
-import type { ToolCall } from "@pranavraut033/llm-core";
+import type { LLMUsageInfo, ToolCall } from "@pranavraut033/llm-core";
 
 export type {
   JSONSchemaType,
@@ -34,19 +31,8 @@ export type {
  * All available LLM providers must be defined here
  */
 export enum ProviderType {
-  OPENAI = "openai",
-  GEMINI = "gemini",
-  GROK = "grok",
-  GROQ = "groq",
-  PERPLEXITY = "perplexity",
   OLLAMA = "ollama",
-  ANTHROPIC = "anthropic",
-  DEEPSEEK = "deepseek",
-  MISTRAL = "mistral",
-  OPENROUTER = "openrouter",
-  MANAGED = "managed",
   CUSTOM = "custom",
-  MANUAL = "manual",
 }
 
 export interface ResumePromptInput {
@@ -81,5 +67,4 @@ export type ResumeGenerationResult = LLMResult<ResumeJSON>;
 export type ResumeParsingResult = ResumeGenerationResult;
 export type CoverLetterGenerationResult = LLMResult<string>;
 export type JobParsingResult = LLMResult<JobDetailsJSON>;
-export type HumanizeContentResult = LLMResult<HumanizerJSON>;
 export type DocumentAnalysisResult = LLMResult<DocumentAnalysisJSON>;

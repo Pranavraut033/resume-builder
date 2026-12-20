@@ -1,7 +1,7 @@
 /**
  * Verified full-resume tailoring — additive, parallel to `generateResume()`
  * in `domainOps.ts`. Combines that function's scope (the whole resume) with
- * the rigor of the chat-bot tailoring pipeline (`chat-bot/pipeline/agents.ts`):
+ * the rigor of a verified tailoring pipeline:
  * a fact-check pass against the base profile, one bounded corrective rewrite
  * on flagged claims only, and a before/after ATS score.
  *
@@ -9,10 +9,13 @@
  * cover-letter flow — this is new, unwired code.
  */
 import { analyzeResume } from "@pranavraut033/ats-checker";
-import { LLMProvider } from "@pranavraut033/llm-core";
+import {
+  LLMProvider,
+  LLMUsageInfo,
+  mergeLLMUsageInfo,
+} from "@pranavraut033/llm-core";
 import { z } from "zod";
 
-import { LLMUsageInfo } from "@/actions/tokenUsage";
 import { ResolvedPrompt } from "@/lib/llm/prompts";
 import { sanitizeUntrustedText } from "@/lib/llm/prompts/sanitize";
 import { createLogger } from "@/lib/logger";
@@ -25,9 +28,9 @@ import {
 import { resumeToText } from "@/lib/resumeToText";
 import { LLMGenerationOptions, ResumePromptInput } from "@/types/llm";
 import { JobDetailsJSON, ResumeJSON } from "@/types/resume";
+import { ResumeRules } from "@/types/resumeRules";
 
 import { generateResume } from "./domainOps";
-import { mergeLLMUsageInfo } from "./tokenTracker";
 
 export type ResumeFactFlag = {
   field: string;
@@ -216,7 +219,7 @@ function limitToFlags(
 
 export async function correctResume(
   provider: LLMProvider,
-  input: { baseProfile: ResumeJSON; tailored: ResumeJSON },
+  input: { baseProfile: ResumeJSON; tailored: ResumeJSON; rules?: ResumeRules },
   flags: ResumeFactFlag[],
   options: LLMGenerationOptions
 ): Promise<{ result: ResumeJSON; usage: LLMUsageInfo }> {
@@ -247,12 +250,17 @@ ${sanitizeUntrustedText(
   );
 
   return {
-    result: applyTailorPatch(input.tailored, limitToFlags(result, flags)),
+    result: applyTailorPatch(
+      input.tailored,
+      limitToFlags(result, flags),
+      [],
+      input.rules
+    ),
     usage,
   };
 }
 
-// ── Deterministic ATS scorer (reused from the chat-bot pipeline's agent) ──
+// ── Deterministic ATS scorer ──────────────────────────────────────────────
 function scoreResume(
   resume: ResumeJSON,
   jobDetails: JobDetailsJSON
@@ -290,7 +298,7 @@ const defaultDeps: VerifiedResumeDeps = {
  */
 export async function generateVerifiedResume(
   provider: LLMProvider,
-  input: ResumePromptInput,
+  input: ResumePromptInput & { rules?: ResumeRules },
   options: LLMGenerationOptions,
   deps: VerifiedResumeDeps = defaultDeps
 ): Promise<VerifiedResumeResult> {
@@ -311,7 +319,11 @@ export async function generateVerifiedResume(
   if (flags.length > 0) {
     const corrected = await deps.correctResume(
       provider,
-      { baseProfile: input.baseProfile, tailored: pass1.result },
+      {
+        baseProfile: input.baseProfile,
+        tailored: pass1.result,
+        rules: input.rules,
+      },
       flags,
       options
     );

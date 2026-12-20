@@ -28,7 +28,6 @@ import {
   analyzeDocument,
   generateCoverLetter,
   generateResume,
-  humanizeContent,
   parseJobDetails,
   parseResume,
 } from "@/lib/llm/domainOps";
@@ -248,19 +247,6 @@ describe.skipIf(!(await ollamaReachable()))(
       expect(typeof result.header.name).toBe("string");
       expect(result.header.name.length).toBeGreaterThan(0);
       expect(Array.isArray(result.experience)).toBe(true);
-    }, 300_000);
-
-    it("humanizeContent rewrites a real resume summary and reports changes", async () => {
-      const { resume } = loadRealJobAndResume();
-      const provider = await getProvider();
-
-      const { result } = await humanizeContent(provider, resume.summary, {
-        model: MODEL,
-      });
-
-      expect(typeof result.rewritten).toBe("string");
-      expect(result.rewritten.length).toBeGreaterThan(0);
-      expect(Array.isArray(result.changes)).toBe(true);
     }, 300_000);
   }
 );

@@ -5,12 +5,9 @@ import { FitCheckJSON } from "@/types/fitCheck";
 import { DEFAULT_FILTERS, matchesFilters } from "./FilterBar";
 
 const strongFitCheck: FitCheckJSON = {
-  v: 2,
+  v: 3,
   fit_level: "strong",
-  verdict: "Good match.",
-  knockout_risks: [],
-  gaps: [],
-  strengths: [{ requirement: "X", evidence: "Y" }],
+  first_impression: "Good match on page one.",
 };
 
 function makeJob(

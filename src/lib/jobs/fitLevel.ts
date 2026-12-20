@@ -2,7 +2,7 @@ import { FitCheckSchema, FitLevel } from "@/types/fitCheck";
 
 /**
  * Parses a persisted FitCheck blob's `contentJson` into a `FitLevel`. A blob
- * that predates the `v: 2` shape fails to parse on purpose — treated as
+ * that predates the `v: 3` shape fails to parse on purpose — treated as
  * "never run" rather than crashing the caller (the same contract
  * getAllDocuments/FitCheckDrawer/safeParseFitCheck all follow). No `prisma`
  * import here on purpose — this needs to be safe to import from client

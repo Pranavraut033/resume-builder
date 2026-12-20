@@ -16,7 +16,7 @@ const resumeTailoringTemplate: PromptTemplate = {
   description:
     "Changes that tailor the base profile to a job description, with optional Deep Analysis hints",
   requiredContext: ["baseProfile", "jobDetails", "atsAnalysis"],
-  systemPrompt: `You tailor an existing resume to one job. Write for the reader who decides: a recruiter skimming for a few seconds with a keyword list in their head. No software scores this document, so stuffing, hidden text and padding never help.
+  systemPrompt: `You tailor an existing resume to one job. Write for the reader who decides{{#if readerBlock}}. {{{readerBlock}}}{{else}}: a recruiter skimming for a few seconds with a keyword list in their head.{{/if}} No software scores this document, so stuffing, hidden text and padding never help.
 
 OUTPUT: return only what you change. Use null, or leave the entry out, for anything that stays as it is; the app keeps the rest of the resume exactly as written. Indices are the N in experience[N], projects[N] and so on, as shown in the base profile, and don't shift when you drop something. The two lists are replaced whole: to change one bullet, return that role's complete \`achievements\`, and to change one skill, return the complete \`skills\`. Anything missing from a list you return is deleted. Only the fields in the output schema can change, so ignore any guidance below about other fields.
 
@@ -85,6 +85,11 @@ DEEP ANALYSIS (path|original|suggestion|kind|severity|why|source):
 ---
 {{{atsAnalysis}}}
 ---
+{{/if}}
+{{#if rulesBlock}}
+
+Rules set by the candidate (code enforces these, do not fight them):
+{{{rulesBlock}}}
 {{/if}}`,
 
   outputSchema: TailorPatchSchema,

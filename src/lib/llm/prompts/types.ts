@@ -1,5 +1,8 @@
+import { RenderedView } from "@/lib/pdf/renderedView";
 import { DocumentAnalysisJSON } from "@/types/documentAnalysis";
+import { ReaderPersona } from "@/types/readerPersona";
 import { JobDetailsJSON, ResumeJSON } from "@/types/resume";
+import { ResumeRules } from "@/types/resumeRules";
 
 import type {
   PromptTemplate as CorePromptTemplate,
@@ -12,7 +15,7 @@ export interface PromptContext {
   baseProfile?: ResumeJSON | null;
   resume?: ResumeJSON | null;
   // Resume for templates that quote it verbatim (deep-analysis) or edit it by
-  // path (humanizer). Rendered as `path: "value"` lines, never raw JSON. See
+  // path. Rendered as `path: "value"` lines, never raw JSON. See
   // normalizedFieldsToString in ./index.ts.
   resumeFull?: ResumeJSON | null;
   // Not a caller-supplied field — `normalizedFieldsToString` (./index.ts)
@@ -39,6 +42,25 @@ export interface PromptContext {
   // by `normalizedFieldsToString` (see ./regionGuidance.ts) — not something
   // callers set directly.
   regionGuidance?: string;
+  // The candidate's resume rules (generate_tailored_resume only). Code
+  // enforces them; the prompt just tells the model so it doesn't fight them.
+  rules?: ResumeRules | null;
+  // Derived from `rules` by `normalizedFieldsToString`, empty without rules.
+  rulesBlock?: string;
+  // Who reads the application, guessed from the posting. Falls back to
+  // `jobDetails.readerPersona`; MCP passes it explicitly because it may leave
+  // `jobDetails` out of a prompt the host already holds.
+  readerPersona?: ReaderPersona | null;
+  // Derived from `readerPersona` by `normalizedFieldsToString`; empty without
+  // a persona (or with role "unknown"), so those prompts are unchanged.
+  readerBlock?: string;
+  // audit_profile only: what code already found, one line per finding. The
+  // model is told not to repeat them.
+  profileFindings?: string;
+  // What the PDF the reader opens shows (analyze_document / analyze_fit).
+  rendered?: RenderedView | null;
+  // Derived from `rendered`, empty without it.
+  renderedBlock?: string;
   // lite/full prompt-depth switch (default full — see templates/deep-analysis.ts).
   // Vary the input, never the output: this only ever gates
   // `{{#if fullMode}}` blocks inside a template's Handlebars source, never a
@@ -57,8 +79,8 @@ export const PROMPT_PURPOSES = [
   "parse_resume",
   "analyze_fit",
   "analyze_document",
-  "humanize_content",
   "extract_fields_to_edit",
+  "audit_profile",
 ] as const;
 
 export type PromptPurpose = (typeof PROMPT_PURPOSES)[number];

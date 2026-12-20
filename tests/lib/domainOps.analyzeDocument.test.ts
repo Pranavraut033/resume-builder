@@ -3,10 +3,10 @@
  * model self-reports `source` on every finding it returns, but has no real
  * visibility into what lintResume() actually checks — in practice it
  * mislabeled judgment-only findings (weak wording, unquantified claims) as
- * `source: "lint"`. That label gates auto-apply in Chatbot.ts (only
+ * `source: "lint"`. That label gates auto-apply downstream (only
  * `source === "lint"` findings are auto-applied), so a mislabeled judgment
  * call — including one whose suggestion is a deletion — would get silently
- * applied via the chat deep-analysis intent. analyzeDocument must never
+ * applied. analyzeDocument must never
  * trust a model-supplied `source`; only findings that actually came out of
  * lintResume() may carry `source: "lint"`.
  */

@@ -11,6 +11,8 @@
 import { LLMProvider } from "@pranavraut033/llm-core";
 
 import { PromptSystem, ResolvedPrompt } from "@/lib/llm/prompts";
+import { ParsedJobSchema } from "@/lib/llm/prompts/templates/parsing";
+import { RenderedView } from "@/lib/pdf/renderedView";
 import { lintResume } from "@/lib/proofread/lint";
 import { applyTailorPatch, TailorPatchSchema } from "@/lib/resume/tailorPatch";
 import {
@@ -24,8 +26,7 @@ import {
   FitCheckPromptInput,
   FitCheckSchema,
 } from "@/types/fitCheck";
-import { HumanizerSchema } from "@/types/humanizer";
-import { JobExtractionSchema, toJobDetails } from "@/types/jobExtraction";
+import { toJobDetails } from "@/types/jobExtraction";
 import {
   ResumePromptInput,
   CoverLetterPromptInput,
@@ -36,9 +37,10 @@ import {
   PromptMessage,
   ResumeGenerationResult,
   ResumeParsingResult,
-  HumanizeContentResult,
 } from "@/types/llm";
+import { ProfileAuditJSON, ProfileAuditSchema } from "@/types/profileAudit";
 import { ResumeImportSchema, ResumeJSON } from "@/types/resume";
+import { ResumeRules } from "@/types/resumeRules";
 
 // ponytail: ResumeSchema allows empty arrays (a resume mid-edit is valid), so
 // Zod alone can't catch a model that silently drops every section — observed
@@ -71,7 +73,7 @@ export function assertResumeNotGutted(base: ResumeJSON, tailored: ResumeJSON) {
 
 export async function generateResume(
   provider: LLMProvider,
-  input: ResumePromptInput,
+  input: ResumePromptInput & { rules?: ResumeRules },
   options: LLMGenerationOptions
 ): Promise<ResumeGenerationResult> {
   const resolvedPrompt = PromptSystem.generatePrompt(
@@ -80,6 +82,7 @@ export async function generateResume(
       baseProfile: input.baseProfile,
       jobDetails: input.jobDetails,
       atsAnalysis: input.atsAnalysis ?? undefined,
+      rules: input.rules,
     }
   );
 
@@ -90,7 +93,7 @@ export async function generateResume(
     "TailorPatchSchema"
   );
 
-  const tailored = applyTailorPatch(input.baseProfile, result);
+  const tailored = applyTailorPatch(input.baseProfile, result, [], input.rules);
   assertResumeNotGutted(input.baseProfile, tailored);
 
   return { result: tailored, usage };
@@ -103,12 +106,13 @@ export async function generateResume(
  */
 export function analyzeFit(
   provider: LLMProvider,
-  input: FitCheckPromptInput,
+  input: FitCheckPromptInput & { rendered?: RenderedView | null },
   options: LLMGenerationOptions
 ): Promise<LLMResult<FitCheckJSON>> {
   const prompt = PromptSystem.generatePrompt("analyze_fit", {
     resume: input.resume,
     jobDetails: input.jobDetails,
+    rendered: input.rendered,
   });
 
   return provider.runStructuredLLM(
@@ -116,6 +120,29 @@ export function analyzeFit(
     options,
     FitCheckSchema,
     "FitCheckSchema"
+  );
+}
+
+/**
+ * `audit_profile` — what is vague or unsupported in the base profile.
+ * `profileFindings` lists what code already found so the model skips it. The
+ * caller runs `guardProfileAuditFindings` on the result before showing it.
+ */
+export function auditProfileWording(
+  provider: LLMProvider,
+  input: { resumeFull: ResumeJSON; profileFindings?: string },
+  options: LLMGenerationOptions
+): Promise<LLMResult<ProfileAuditJSON>> {
+  const prompt = PromptSystem.generatePrompt("audit_profile", {
+    resumeFull: input.resumeFull,
+    profileFindings: input.profileFindings,
+  });
+
+  return provider.runStructuredLLM(
+    prompt,
+    options,
+    ProfileAuditSchema,
+    "ProfileAuditSchema"
   );
 }
 
@@ -136,8 +163,8 @@ export interface AnalyzeDocumentOptions extends LLMGenerationOptions {
   // templates/deep-analysis.ts's `{{#if fullMode}}` block). Defaults to
   // `true` (full) so a caller that doesn't resolve a preference gets today's
   // behavior, not a silent downgrade. Callers resolve this per-model from
-  // src/store/modelStore.ts's `promptDepthByModel` (see LLMService.executeCall
-  // and Chatbot.ts's `resolvePromptDepth`) — there's no model→tier table here
+  // src/store/modelStore.ts's `promptDepthByModel` (see LLMService.executeCall)
+  // — there's no model→tier table here
   // by design, it would go stale every release.
   fullMode?: boolean;
 }
@@ -150,7 +177,7 @@ export interface AnalyzeDocumentOptions extends LLMGenerationOptions {
  */
 export async function analyzeDocument(
   provider: LLMProvider,
-  input: DocumentAnalysisPromptInput,
+  input: DocumentAnalysisPromptInput & { rendered?: RenderedView | null },
   options: AnalyzeDocumentOptions
 ): Promise<LLMResult<DocumentAnalysisJSON>> {
   const { fullMode = true, ...llmOptions } = options;
@@ -159,6 +186,7 @@ export async function analyzeDocument(
     resumeFull: input.resumeFull,
     jobDetails: input.jobDetails,
     baseProfile: input.baseProfile ?? undefined,
+    rendered: input.rendered,
     fullMode,
   });
 
@@ -171,13 +199,14 @@ export async function analyzeDocument(
 
   const lintFindings = lintResume(input.resumeFull, {
     jobDetails: input.jobDetails,
+    rendered: input.rendered,
   });
   const lintKeys = new Set(lintFindings.map(documentFindingDedupeKey));
   // The model cannot reliably self-report which pass a finding "belongs
   // to" — it has no visibility into what lintResume() actually checks, and
   // in practice mislabels judgment categories (weak verbs, unquantified
   // claims, etc.) as source: "lint". That label gates auto-apply downstream
-  // (Chatbot.ts only auto-applies source === "lint" findings), so trusting
+  // (only source === "lint" findings are auto-applied), so trusting
   // an LLM-supplied source would let a subjective call — including one
   // whose suggestion is a deletion — get silently applied. Only findings
   // that actually came out of lintResume() are source: "lint"; every model
@@ -222,10 +251,16 @@ export async function parseJobDetails(
   const { result, usage } = await provider.runStructuredLLM(
     template,
     options,
-    JobExtractionSchema,
-    "JobExtractionSchema"
+    ParsedJobSchema,
+    "ParsedJobSchema"
   );
-  return { result: toJobDetails(result, description), usage };
+  return {
+    result: {
+      ...toJobDetails(result, description),
+      readerPersona: result.readerPersona,
+    },
+    usage,
+  };
 }
 
 export async function parseResume(
@@ -250,23 +285,6 @@ export async function parseResume(
     },
     usage,
   };
-}
-
-export async function humanizeContent(
-  provider: LLMProvider,
-  input: string,
-  options: LLMGenerationOptions
-): Promise<HumanizeContentResult> {
-  const template = PromptSystem.generatePrompt("humanize_content", {
-    userInput: input,
-  });
-  const { result, usage } = await provider.runStructuredLLM(
-    template,
-    options,
-    HumanizerSchema,
-    "HumanizerSchema"
-  );
-  return { result, usage };
 }
 
 // ponytail: LLMProvider.toPromptMessages is protected on the package's base

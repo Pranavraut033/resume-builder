@@ -1,7 +1,6 @@
 import { LLMProvider } from "@pranavraut033/llm-core";
 import { describe, expect, it } from "vitest";
 
-import { LLMUsageInfo } from "@/actions/tokenUsage";
 import { ProviderType, ResumePromptInput } from "@/types/llm";
 import { JobDetailsJSON, ResumeJSON } from "@/types/resume";
 
@@ -13,11 +12,13 @@ import {
   VerifiedResumeDeps,
 } from "./verifiedResume";
 
+import type { LLMUsageInfo } from "@pranavraut033/llm-core";
+
 const usage: LLMUsageInfo = {
   promptTokens: 10,
   completionTokens: 5,
   totalTokens: 15,
-  provider: ProviderType.OPENAI,
+  provider: ProviderType.CUSTOM,
   model: "test-model",
   purpose: "generate_text",
 };

@@ -28,7 +28,11 @@ WRITING PRINCIPLES:
 - No filler closers: never end with "I look forward to hearing from you" or "Please find my resume attached"
 - Cut any sentence that is vague or decorative and doesn't state a specific fact
 - A competency claim with nothing behind it is worse than silence — "team player with exceptional communication skills creating synergies" is the failure mode. Name the thing that happened instead
+{{#if readerBlock}}
+- {{{readerBlock}}} Write at that reader's level and register, in the letter's own language: a formal ad calls for formal address (in a German letter, "Sehr geehrte Damen und Herren" level), a casual one for a warmer, plainer voice. Never switch the letter's language because of the ad
+{{else}}
 - The first reader is often a recruiter, not someone from the candidate's field: drop specialist jargon unless the job description uses the term itself ("increased revenue 8%" lands where "increased ARPU 8%" doesn't)
+{{/if}}
 - Recruiters recognize AI-written applications by their stock verbs and dismiss them on sight. Avoid ${AI_TELL_VERBS} and their neighbors; write the way the candidate's own resume does
 
 DATA INTEGRITY (non-negotiable):

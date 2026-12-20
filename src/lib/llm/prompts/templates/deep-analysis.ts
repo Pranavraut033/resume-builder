@@ -37,7 +37,7 @@ const deepAnalysisTemplate: PromptTemplate = {
 WHAT GETS A RESUME PASSED OVER, in order of impact. Evaluate in this order:
 1. Missing search keywords: the recruiter searches for a literal string ("Kubernetes", "PMP") the resume doesn't contain.
 2. Title or seniority mismatch: some systems (e.g. Workday) weight job title heavily.
-3. Human skim: a recruiter opens it and the top third doesn't sell.
+3. Human skim: {{#if readerBlock}}the reader opens it and the top third doesn't sell. {{{readerBlock}}}{{else}}a recruiter opens it and the top third doesn't sell.{{/if}}
 
 KINDS, exactly one per finding:
 - "correctness": spelling, grammar, punctuation, capitalization, tense drift within a role, one term written two ways, or a garbled or truncated fragment.
@@ -64,6 +64,7 @@ EVERY FINDING:
 IMPACT: always flag these, with a rewrite.
 - Weak phrases: "responsible for", "worked on", "helped with", "assisted", "participated in", "was involved in", "tasked with", "duties included".
 - Clichés: "results-driven", "team player", "detail-oriented", "self-starter", "go-getter", "proven track record", "passionate about excellence", "references available upon request".
+- AI-sounding wording: flag phrasing that reads as AI-written (stock words such as "leverage", "spearheaded", "seamless", "robust", "delve", "dynamic"; em-dash-heavy or rule-of-three padding) as a wording issue. Quote the phrase and rewrite it plainly.
 
 KEYWORDS:
 - Consider the ad's skills, tools, technologies, certifications, titles and methodologies.
@@ -106,6 +107,10 @@ TARGET JOB:
 ---
 {{else}}
 Already provided earlier in this conversation; reuse it as given.
+{{/if}}
+{{#if renderedBlock}}
+
+{{{renderedBlock}}}
 {{/if}}
 {{#if fullMode}}
 

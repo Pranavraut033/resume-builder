@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { JobRecord, saveFitCheckForJob } from "@/actions/job";
 import CompanyAvatar from "@/components/CompanyAvatar";
-import { FIT_LEVEL_META } from "@/components/job-v2/FitCheckDrawer";
+import { FIT_LEVEL_META } from "@/components/job-v2/FitCheckResult";
 import { FitCheckResult } from "@/components/job-v2/FitCheckResult";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -14,7 +14,7 @@ import useFitCheck from "@/hooks/useFitCheck";
 import { useProfileSelection } from "@/hooks/useProfileSelection";
 import { formatTimestamp } from "@/lib";
 import { createLogger } from "@/lib/logger";
-import { FitCheckJSON, FitCheckSchema } from "@/types/fitCheck";
+import { FitCheckSchema } from "@/types/fitCheck";
 import { JobDetailsSchema, ResumeJSON } from "@/types/resume";
 
 const logger = createLogger("BookmarkCard");
@@ -37,25 +37,13 @@ function parseBookmarkDetails(
   }
 }
 
-// FitCheck's `v: 2` schema deliberately rejects a pre-format blob — same
+// FitCheck's `v: 3` schema deliberately rejects a pre-format blob — same
 // "predates the new format, re-run it" contract used everywhere else this
 // data is read (see safeParseFitCheck in src/lib/db/job.ts).
 function parseBookmarkFitCheck(job: JobRecord) {
   if (!job.fitCheck?.contentJson) return null;
   const result = FitCheckSchema.safeParse(JSON.parse(job.fitCheck.contentJson));
   return result.success ? result.data : null;
-}
-
-function summarizeFitCheck(fitCheck: FitCheckJSON): string {
-  const blocking = fitCheck.gaps.filter(
-    (g) => g.severity === "blocking"
-  ).length;
-  const parts = [
-    `${blocking} blocking gap${blocking === 1 ? "" : "s"}`,
-    `${fitCheck.knockout_risks.length} risk${fitCheck.knockout_risks.length === 1 ? "" : "s"}`,
-    `${fitCheck.strengths.length} strength${fitCheck.strengths.length === 1 ? "" : "s"}`,
-  ];
-  return parts.join(" · ");
 }
 
 interface BookmarkCardProps {
@@ -169,7 +157,7 @@ export default function BookmarkCard({
               {FIT_LEVEL_META[fitCheck.fit_level].label}
             </span>
             <span className="text-agent-on-surface-variant min-w-0 flex-1 truncate text-xs">
-              {summarizeFitCheck(fitCheck)}
+              {fitCheck.first_impression}
             </span>
             <Icon
               name="chevronDown"

@@ -62,7 +62,9 @@ function isNonEuCountry(value: string | null | undefined): boolean {
   return NON_EU_COUNTRY_SIGNALS.includes(value.trim().toLowerCase());
 }
 
-const REGION_GUIDANCE_FRAGMENT = `\
+// Exported for audit_profile, which has no job to resolve a region from and
+// audits the profile against the app's default (German) market.
+export const REGION_GUIDANCE_FRAGMENT = `\
 GERMAN / EU MARKET CONVENTIONS (this app's default market — apply on top of \
 everything above; an explicit instruction in the job ad beats every default \
 here, and where this conflicts with a US convention stated elsewhere in this \

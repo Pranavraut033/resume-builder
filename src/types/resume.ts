@@ -4,6 +4,8 @@ import { z } from "zod";
 
 import { sanitizeUntrustedText } from "@/lib/llm/prompts/sanitize";
 
+import { ReaderPersonaSchema } from "./readerPersona";
+
 import type { DocumentAnalysisJSON } from "./documentAnalysis";
 
 // Job Identification
@@ -107,6 +109,8 @@ export const JobDetailsSchema = z.object({
   benefits: BenefitsSchema,
   contact: ContactSchema,
   raw_description: z.string(),
+  // Who reads the application, guessed from the posting. Old jobs have none.
+  readerPersona: ReaderPersonaSchema.nullable().optional(),
 });
 
 // TypeScript type derived from schema
