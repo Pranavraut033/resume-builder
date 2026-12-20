@@ -36,6 +36,14 @@ const liveTableNames = new Set(
 
 const statements = [];
 
+// Tables removed from the schema whose contents are private (email bodies,
+// account addresses). The diff above is additive only, so drop these
+// explicitly. job_emails first: it references the other two.
+// ponytail: fixed list; token_usage (plain counters) is left orphaned.
+for (const name of ["job_emails", "job_listings", "email_accounts"]) {
+  if (liveTableNames.has(name)) statements.push(`DROP TABLE IF EXISTS ${name}`);
+}
+
 for (const table of templateTables) {
   if (!liveTableNames.has(table.name)) {
     statements.push(table.sql);

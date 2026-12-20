@@ -68,6 +68,10 @@ model Profile {
   // Hobbies/Interests (optional, EU/German CV convention)
   hobbiesJson String? @map("hobbies_json")
 
+  // Resume rules (ResumeRules JSON: page/project/bullet caps, omitted header
+  // fields, locked summary). Null = no rules.
+  rulesJson String? @map("rules_json")
+
   jobs Job[]
 
   @@map("profiles")
@@ -83,8 +87,7 @@ model Company {
   locationCountry       String? @map("location_country")
   officeLocationDetails String? @map("office_location_details")
 
-  jobs   Job[]
-  emails JobEmail[]
+  jobs Job[]
 
   @@map("companies")
 }
@@ -110,10 +113,11 @@ model Job {
   // Core job details
   role           String
   description    String
-  status         String  @default("DRAFT") // constrained at application level
-  jobDetailsJson String  @map("job_details_json") // JSON string containing JobDetails structure
-  url            String? @map("url") // Optional URL source for the job posting
+  status         String    @default("DRAFT") // constrained at application level
+  jobDetailsJson String    @map("job_details_json") // JSON string containing JobDetails structure
+  url            String?   @map("url") // Optional URL source for the job posting
   hiddenAt       DateTime? @map("hidden_at") // Non-null = hidden from the dashboard grid (view preference, not a status)
+  notes          String? // Free-text notes on the application (user or assistant)
 
   // Relations & Foreign Keys
   companyId           Int          @map("company_id")
@@ -132,8 +136,6 @@ model Job {
   // Profile this job was created from
   profileId Int?     @map("profile_id")
   profile   Profile? @relation(fields: [profileId], references: [id])
-
-  emails JobEmail[]
 
   @@map("jobs")
 }
@@ -211,44 +213,14 @@ model Customization {
   // from the legacy scalar columns above via legacyToTheme().
   themeJson String? @map("theme_json")
 
+  // The one row new jobs copy their look from ("Set as default"). At most one
+  // row is true; enforced in the action, not the DB.
+  isDefault Boolean @default(false) @map("is_default")
+
   resumes     Resume?
   coverLetter CoverLetter?
 
   @@map("customizations")
-}
-
-model TokenUsage {
-  id       String @id @default(uuid())
-  model    String
-  provider String // openai, gemini, grok, perplexity, ollama, anthropic
-
-  // Core token counts (all providers)
-  promptTokens     Int @map("prompt_tokens")
-  completionTokens Int @map("completion_tokens")
-  totalTokens      Int @map("total_tokens")
-
-  // Cache tokens — Anthropic: cache_read_input_tokens / cache_creation_input_tokens
-  //                OpenAI: prompt_tokens_details.cached_tokens
-  cacheReadTokens     Int? @map("cache_read_tokens")
-  cacheCreationTokens Int? @map("cache_creation_tokens")
-
-  // Reasoning tokens — OpenAI o-series: completion_tokens_details.reasoning_tokens
-  reasoningTokens Int? @map("reasoning_tokens")
-
-  // Cost
-  costMicrocents Int? @map("cost_microcents") // costUSD * 1_000_000
-
-  purpose    String // NEW_JOB, RESUME_FIELD_IMPROVEMENT, RESUME_GENERATION, COVER_LETTER_GENERATION, RESUME_PARSING, JOB_PARSING
-  requestId  String?  @map("request_id")
-  durationMs Int?     @map("duration_ms")
-  createdAt  DateTime @default(now()) @map("created_at")
-
-  @@index([provider])
-  @@index([model])
-  @@index([createdAt])
-  @@index([purpose])
-  @@index([requestId])
-  @@map("token_usage")
 }
 
 // Historical name: this table predates the Fit Check / Deep Analysis split
@@ -276,72 +248,23 @@ model FitCheck {
   resume Resume?
 }
 
-model EmailAccount {
-  id           Int       @id @default(autoincrement())
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @default(now()) @map("updated_at")
-  provider     String    @default("GMAIL")
-  email        String    @unique
-  accessToken  String?   @map("access_token")
-  refreshToken String?   @map("refresh_token")
-  tokenExpiry  DateTime? @map("token_expiry")
-  lastSyncedAt DateTime? @map("last_synced_at")
-  historyId    String?   @map("history_id")
-  isActive     Boolean   @default(true) @map("is_active")
+// Small app-wide switches shared by the app and the MCP process (both read
+// this database). Keys in use: "mcp.shareContact" ("true" | "false").
+model AppSetting {
+  key   String @id
+  value String
 
-  @@map("email_accounts")
+  @@map("app_settings")
 }
 
-model JobEmail {
-  id             Int       @id @default(autoincrement())
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @default(now()) @map("updated_at")
-  messageId      String    @unique @map("message_id")
-  threadId       String?   @map("thread_id")
-  sender         String
-  recipient      String?
-  subject        String
-  snippet        String
-  bodyText       String?   @map("body_text")
-  receivedAt     DateTime  @map("received_at")
-  stage          String?   // APPLIED, ASSESSMENT, INTERVIEW, OFFER, REJECTED, INFO
-  companyName    String?   @map("company_name") // Extracted from the email (senders like LinkedIn relay for the real employer)
-  role           String?
-  confidence     Float?
-  nextSteps      String?   @map("next_steps")
-  actionRequired Boolean   @default(false) @map("action_required")
-  hiddenAt       DateTime? @map("hidden_at") // Non-null = hidden from /emails (view preference, mirrors Job.hiddenAt)
-  kind           String    @default("APPLICATION") // APPLICATION | ALERT (platform job-alert digest, feeds JobListing)
-  listings       JobListing[]
+// "What leaves this device": one row per MCP tool call. Sizes only, never the
+// content. ponytail: trimmed to the newest 500 rows by the writer.
+model McpCall {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now()) @map("created_at")
+  tool      String
+  bytes     Int // size of the result sent to the assistant
+  redacted  Boolean  @default(true) // contact details were withheld
 
-  jobId          Int?      @map("job_id")
-  job            Job?      @relation(fields: [jobId], references: [id], onDelete: SetNull)
-  companyId      Int?      @map("company_id")
-  company        Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
-
-  @@index([jobId])
-  @@index([companyId])
-  @@index([receivedAt])
-  @@map("job_emails")
+  @@map("mcp_calls")
 }
-
-// One posting pulled out of a job-alert digest (LinkedIn/Indeed/...). Deduped on the normalized url.
-model JobListing {
-  id          Int       @id @default(autoincrement())
-  createdAt   DateTime  @default(now()) @map("created_at")
-  title       String
-  companyName String?   @map("company_name")
-  location    String?
-  url         String    @unique // normalized, see src/lib/email/listingUrl.ts
-  source      String?   // linkedin | indeed | glassdoor | stepstone | xing | jobware | other
-  postedText  String?   @map("posted_text") // "2 days ago", verbatim from the digest
-  firstSeenAt DateTime  @map("first_seen_at")
-  hiddenAt    DateTime? @map("hidden_at") // Non-null = dismissed (view preference)
-  jobEmailId  Int       @map("job_email_id")
-  jobEmail    JobEmail  @relation(fields: [jobEmailId], references: [id], onDelete: Cascade)
-
-  @@index([firstSeenAt])
-  @@index([jobEmailId])
-  @@map("job_listings")
-}
-
