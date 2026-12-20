@@ -11,7 +11,6 @@ import {
   Profile,
   Resume,
   ResumeSnapshot,
-  TokenUsage,
 } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
@@ -32,7 +31,6 @@ export type AppDataBackup = {
     coverLetters: CoverLetter[];
     jobs: Job[];
     resumeSnapshots: ResumeSnapshot[];
-    tokenUsage: TokenUsage[];
   };
 };
 
@@ -53,7 +51,6 @@ export async function exportAppData(): Promise<AppDataBackup> {
     coverLetters,
     jobs,
     resumeSnapshots,
-    tokenUsage,
   ] = await Promise.all([
     prisma.profile.findMany(),
     prisma.company.findMany(),
@@ -65,7 +62,6 @@ export async function exportAppData(): Promise<AppDataBackup> {
     prisma.coverLetter.findMany(),
     prisma.job.findMany(),
     prisma.resumeSnapshot.findMany(),
-    prisma.tokenUsage.findMany(),
   ]);
 
   return {
@@ -82,7 +78,6 @@ export async function exportAppData(): Promise<AppDataBackup> {
       coverLetters,
       jobs,
       resumeSnapshots,
-      tokenUsage,
     },
   };
 }
@@ -97,7 +92,6 @@ const EXPECTED_DATA_KEYS = [
   "coverLetters",
   "jobs",
   "resumeSnapshots",
-  "tokenUsage",
 ] as const;
 
 /**
@@ -139,6 +133,31 @@ const TX_OPTIONS = { timeout: 60_000, maxWait: 10_000 };
  * payload shape before touching the database — an invalid payload never
  * deletes anything.
  */
+type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+// Reverse FK order (children first).
+async function deleteAllRows(tx: Tx) {
+  await tx.resumeSnapshot.deleteMany();
+  await tx.job.deleteMany();
+  await tx.coverLetter.deleteMany();
+  await tx.resume.deleteMany();
+  await tx.aTSAnalysis.deleteMany();
+  await tx.fitCheck.deleteMany();
+  await tx.customization.deleteMany();
+  await tx.contact.deleteMany();
+  await tx.company.deleteMany();
+  await tx.profile.deleteMany();
+}
+
+/** Wipes every row, including app settings and the MCP call log. */
+export async function deleteAllAppData(): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    await deleteAllRows(tx);
+    await tx.appSetting.deleteMany();
+    await tx.mcpCall.deleteMany();
+  });
+}
+
 export async function importAppData(
   backup: unknown
 ): Promise<{ success: boolean; error?: string }> {
@@ -168,18 +187,7 @@ export async function importAppData(
 
   try {
     await prisma.$transaction(async (tx) => {
-      // Delete in reverse FK order (children first)
-      await tx.tokenUsage.deleteMany();
-      await tx.resumeSnapshot.deleteMany();
-      await tx.job.deleteMany();
-      await tx.coverLetter.deleteMany();
-      await tx.resume.deleteMany();
-      await tx.aTSAnalysis.deleteMany();
-      await tx.fitCheck.deleteMany();
-      await tx.customization.deleteMany();
-      await tx.contact.deleteMany();
-      await tx.company.deleteMany();
-      await tx.profile.deleteMany();
+      await deleteAllRows(tx);
 
       // Re-insert in forward FK order (parents first)
       if (data.profiles.length) {
@@ -211,9 +219,6 @@ export async function importAppData(
       }
       if (data.resumeSnapshots.length) {
         await tx.resumeSnapshot.createMany({ data: data.resumeSnapshots });
-      }
-      if (data.tokenUsage.length) {
-        await tx.tokenUsage.createMany({ data: data.tokenUsage });
       }
     }, TX_OPTIONS);
 

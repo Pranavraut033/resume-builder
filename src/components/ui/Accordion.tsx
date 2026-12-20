@@ -14,6 +14,8 @@ interface AccordionSectionProps {
   dirty?: boolean;
   children: ReactNode;
   className?: string;
+  /** Body only, no header or frame: the caller (e.g. a tab) already titles it. */
+  bare?: boolean;
 }
 
 /** One collapsible section. Body only mounts while open. */
@@ -24,7 +26,9 @@ export function AccordionSection({
   dirty,
   children,
   className,
+  bare,
 }: AccordionSectionProps) {
+  if (bare) return <div className={className}>{children}</div>;
   return (
     <div
       className={cn(
@@ -35,7 +39,7 @@ export function AccordionSection({
       <button
         type="button"
         onClick={onToggle}
-        className="text-agent-on-surface flex w-full items-center justify-between gap-2 px-5 py-4 text-left text-base font-semibold"
+        className="text-agent-on-surface flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm font-semibold"
         aria-expanded={isOpen}
       >
         <span className="flex items-center gap-2">
@@ -50,7 +54,7 @@ export function AccordionSection({
         <Icon
           name="chevronDown"
           className={cn(
-            "text-agent-on-surface-variant h-5 w-5 shrink-0 transition-transform",
+            "text-agent-on-surface-variant h-4 w-4 shrink-0 transition-transform",
             isOpen && "rotate-180"
           )}
         />

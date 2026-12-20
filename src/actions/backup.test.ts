@@ -40,7 +40,6 @@ afterAll(async () => {
 });
 
 async function wipeAllTables() {
-  await prisma.tokenUsage.deleteMany();
   await prisma.resumeSnapshot.deleteMany();
   await prisma.job.deleteMany();
   await prisma.coverLetter.deleteMany();
@@ -222,6 +221,28 @@ describe("backup export/import", () => {
     expect(
       (await prisma.job.findUnique({ where: { id: job.id } }))?.fitCheckId
     ).toBeNull();
+  });
+
+  it("restores an old backup that still carries a tokenUsage key, ignoring it", async () => {
+    const { job } = await seedJobWithFitCheck();
+
+    const backup = JSON.parse(JSON.stringify(await exportAppData()));
+    backup.data.tokenUsage = [{ id: "t1", model: "m", provider: "openai" }];
+
+    await wipeAllTables();
+    expect(await importAppData(backup)).toEqual({ success: true });
+    expect(await prisma.job.findUnique({ where: { id: job.id } })).toBeTruthy();
+  });
+
+  it("restores a backup with no tokenUsage key", async () => {
+    const { job } = await seedJobWithFitCheck();
+
+    const backup = JSON.parse(JSON.stringify(await exportAppData()));
+    expect(backup.data.tokenUsage).toBeUndefined();
+
+    await wipeAllTables();
+    expect(await importAppData(backup)).toEqual({ success: true });
+    expect(await prisma.job.findUnique({ where: { id: job.id } })).toBeTruthy();
   });
 
   it("rejects an invalid backup payload without deleting existing data", async () => {

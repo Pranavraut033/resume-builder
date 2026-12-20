@@ -26,7 +26,7 @@ const variants = {
   secondary:
     "bg-agent-surface-container text-agent-on-surface hover:bg-agent-surface-high focus:ring-agent-primary",
   danger:
-    "bg-agent-error text-agent-on-error hover:bg-agent-error-container focus:ring-agent-error",
+    "bg-agent-error text-agent-on-error hover:bg-agent-error-container hover:text-agent-on-error-container focus:ring-agent-error",
   ghost:
     "text-agent-on-surface hover:text-agent-primary hover:bg-agent-surface-low focus:ring-agent-primary",
   gradient:

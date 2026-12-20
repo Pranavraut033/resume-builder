@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import { Children, ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 
@@ -55,6 +55,8 @@ interface SurfacePanelProps {
   className?: string;
   /** Stack children with consistent vertical spacing */
   stack?: boolean;
+  /** Children are rows split by hairlines instead of spaced blocks. */
+  divided?: boolean;
 }
 
 /**
@@ -70,16 +72,28 @@ export function SurfacePanel({
   children,
   className,
   stack,
+  divided,
 }: SurfacePanelProps) {
   return (
     <div
       className={cn(
-        "bg-agent-surface-low rounded-2xl p-5",
+        "bg-agent-surface-low rounded-2xl",
+        divided
+          ? "divide-agent-outline-variant divide-y px-4"
+          : "p-5",
         stack && "space-y-5",
         className
       )}
     >
-      {children}
+      {/* ponytail: an explicit wrapper per row; a `*:py-3` child variant
+          didn't apply in the desktop webview. */}
+      {divided
+        ? Children.toArray(children).map((child, i) => (
+            <div key={i} className="py-3">
+              {child}
+            </div>
+          ))
+        : children}
     </div>
   );
 }
