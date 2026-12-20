@@ -7,7 +7,6 @@
 "use client";
 
 import { ProviderFactory } from "@/lib/llm/clientLLM";
-import { trackTokenUsage, generateRequestId } from "@/lib/llm/tokenTracker";
 import { ProviderType } from "@/types/llm";
 
 import type { LLMClient, JSONSchema } from "@pranavraut033/ats-checker";
@@ -16,13 +15,10 @@ import type { LLMClient, JSONSchema } from "@pranavraut033/ats-checker";
  * Create an LLMClient backed by any available LLM provider. Returns null if no provider available.
  */
 export async function createLLMClient(
-  providerName: ProviderType,
-  requestId?: string
+  providerName: ProviderType
 ): Promise<LLMClient | null> {
   const provider = await ProviderFactory.getInstance(providerName);
   if (!provider) return null;
-
-  const trackingRequestId = requestId || generateRequestId();
 
   const llmClient: LLMClient = {
     async createCompletion(input: {
@@ -43,11 +39,6 @@ export async function createLLMClient(
         model: input.model,
         maxTokens: input.max_tokens,
         temperature: 0, // Deterministic output for ATS suggestions
-      });
-
-      await trackTokenUsage({
-        ...response.usage,
-        requestId: trackingRequestId,
       });
 
       return {

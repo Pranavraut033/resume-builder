@@ -8,19 +8,8 @@ import { createLogger } from "@/lib/logger";
 import { ProviderType } from "@/types/llm";
 
 export const EMPTY_MODELS_MAPS = Object.freeze({
-  [ProviderType.OPENAI]: [],
-  [ProviderType.GEMINI]: [],
-  [ProviderType.GROK]: [],
-  [ProviderType.GROQ]: [],
-  [ProviderType.PERPLEXITY]: [],
   [ProviderType.OLLAMA]: [],
-  [ProviderType.ANTHROPIC]: [],
-  [ProviderType.DEEPSEEK]: [],
-  [ProviderType.MISTRAL]: [],
-  [ProviderType.OPENROUTER]: [],
-  [ProviderType.MANAGED]: [],
   [ProviderType.CUSTOM]: [],
-  [ProviderType.MANUAL]: [],
 } as Record<ProviderType, string[]>);
 
 const logger = createLogger("ClientLLM");
@@ -35,8 +24,8 @@ export async function fetchModels(
   ...providers: ProviderType[]
 ): Promise<Record<ProviderType, string[]>> {
   const { getAvailableProviderTypes } = await import("@/lib/llm/providers");
-  // Only the 10 builtins are ever registered (see providers/factory.ts), so
-  // narrowing the package's open ProviderId back to our closed enum is safe.
+  // The host filters the registry to ollama + custom (see providers/index.ts),
+  // so narrowing the package's open ProviderId back to our closed enum is safe.
   const providerTypes = getAvailableProviderTypes() as ProviderType[];
   const modelsMap: Record<ProviderType, string[]> = { ...EMPTY_MODELS_MAPS };
 

@@ -85,10 +85,6 @@ const eslintConfig = defineConfig([
               name: "@/lib/keyStorage",
               message: "Server = database only. keyStorage is client-only.",
             },
-            {
-              name: "@/lib/email/gmailClient",
-              message: "Server = database only. gmailClient is client-only.",
-            },
           ],
           patterns: [
             {

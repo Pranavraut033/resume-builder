@@ -48,12 +48,6 @@ interface ModelSelectorProps {
   className?: string;
   /** "compact" = the one header button; "note" = one-line "Using X · Change". */
   variant?: "note" | "compact";
-  /**
-   * Which model this picks. "primary" (default) is the app-wide model.
-   * "email" is the dedicated Email AI Model (`emailModelPair`): it falls back
-   * to the primary model when unset, and picking one never touches the primary.
-   */
-  scope?: "primary" | "email";
 }
 
 export function ModelSelector({
@@ -61,15 +55,12 @@ export function ModelSelector({
   label = "Select Model",
   className = "",
   variant = "note",
-  scope = "primary",
 }: ModelSelectorProps) {
   const {
     modelsByProvider,
     hiddenModelsByProvider,
     activeModelPair,
-    emailModelPair,
     setSelectedModel,
-    setEmailModel,
     getReasoningEffort,
     setReasoningEffort,
     getTemperature,
@@ -85,14 +76,6 @@ export function ModelSelector({
     setQuery("");
     setIsOpen(true);
   };
-
-  const isEmail = scope === "email";
-  // Email scope shows the inherited primary model until one is chosen.
-  const chosenPair = isEmail ? emailModelPair : activeModelPair;
-  const shownPair = isEmail
-    ? (emailModelPair ?? activeModelPair)
-    : activeModelPair;
-  const isInherited = isEmail && !emailModelPair;
 
   const activeReasoningEffort = activeModelPair
     ? getReasoningEffort(activeModelPair[0], activeModelPair[1])
@@ -117,13 +100,8 @@ export function ModelSelector({
 
   // All fetched models minus the ones hidden in Settings.
   const visibleByProvider = useMemo(
-    () =>
-      getVisibleModels({
-        modelsByProvider,
-        hiddenModelsByProvider,
-        activeModelPair,
-      }),
-    [modelsByProvider, hiddenModelsByProvider, activeModelPair]
+    () => getVisibleModels({ modelsByProvider, hiddenModelsByProvider }),
+    [modelsByProvider, hiddenModelsByProvider]
   );
   const modelCount = visibleByProvider.reduce((n, g) => n + g.models.length, 0);
   // Every word must match, in any order, so "claude free" or "openrouter qwen"
@@ -141,8 +119,7 @@ export function ModelSelector({
     .filter((g) => g.models.length > 0);
 
   const handleModelClick = (model: string, provider: ProviderType) => {
-    if (isEmail) setEmailModel(provider, model);
-    else setSelectedModel(provider, model);
+    setSelectedModel(provider, model);
     onModelSelected?.(model, provider);
     // Keep the modal open — advanced options (reasoning effort, temperature)
     // for the newly-picked model render right below, and closing here would
@@ -153,27 +130,28 @@ export function ModelSelector({
   if (visibleByProvider.length === 0) {
     return variant === "compact" ? (
       <Link
-        href="/settings/mcp"
-        title="Use your ChatGPT, Claude or Gemini subscription. No API key needed."
+        href="/settings#assistant"
+        title="Use your own AI assistant (Claude, Codex, ChatGPT). No API key needed."
         className={`border-agent-outline-variant bg-agent-surface-container text-agent-on-surface inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-all hover:shadow-md active:scale-95 ${className}`}
       >
         <Icon name="slidersHorizontal" className="h-4 w-4" />
-        Connect your AI
+        Connect your assistant
       </Link>
     ) : (
       <p className={`text-agent-on-surface-variant text-xs ${className}`}>
-        No AI set up yet ·{" "}
         <Link
-          href="/settings/mcp"
+          href="/settings#assistant"
           className="text-agent-primary font-semibold hover:underline"
         >
-          Connect your AI
+          Connect your assistant
         </Link>
       </p>
     );
   }
 
-  const ActiveIcon = shownPair ? PROVIDER_ICONS[shownPair[0]] : undefined;
+  const ActiveIcon = activeModelPair
+    ? PROVIDER_ICONS[activeModelPair[0]]
+    : undefined;
 
   const getProviderIcon = (provider: ProviderType) => {
     const IconComponent = PROVIDER_ICONS[provider];
@@ -196,11 +174,11 @@ export function ModelSelector({
             <Icon name="slidersHorizontal" className="h-4 w-4" />
             <span
               className="max-w-64 truncate"
-              title={shownPair ? shownPair[1] : undefined}
+              title={activeModelPair ? activeModelPair[1] : undefined}
             >
-              {isEmail && "Email AI: "}
-              {shownPair ? `${shownPair[0]} - ${shownPair[1]}` : label}
-              {isInherited && " (primary)"}
+              {activeModelPair
+                ? `${activeModelPair[0]} - ${activeModelPair[1]}`
+                : label}
             </span>
           </div>
           <Icon name="chevronDown" className="h-4 w-4 opacity-60" />
@@ -211,11 +189,10 @@ export function ModelSelector({
         >
           {ActiveIcon && <ActiveIcon className="size-3.5" />}
           <span>
-            {isEmail ? "Email AI uses " : "Using "}
+            Using{" "}
             <span className="text-agent-on-surface font-medium">
-              {shownPair ? shownPair[1] : "no model"}
+              {activeModelPair ? activeModelPair[1] : "no model"}
             </span>
-            {isInherited && " (primary)"}
             {" · "}
           </span>
           <button
@@ -232,7 +209,7 @@ export function ModelSelector({
       <Modal
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
-        title={isEmail ? "Select Email AI Model" : "Select Model"}
+        title="Select Model"
         size="md"
       >
         <div className="space-y-5">
@@ -251,33 +228,10 @@ export function ModelSelector({
             </Link>
           </p>
 
-          {isEmail && (
-            <div>
-              <p className="text-agent-on-surface-variant mb-2 text-xs">
-                Used to classify emails and read job alerts. Leave on the
-                primary model unless you want a cheaper one for this.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setEmailModel(null, null);
-                }}
-                aria-pressed={isInherited}
-                className={`rounded-full border px-4 py-2 text-sm font-medium transition-all hover:shadow-sm active:scale-95 ${
-                  isInherited
-                    ? "border-agent-primary bg-agent-primary text-agent-on-primary"
-                    : "border-agent-outline-variant bg-agent-surface-container text-agent-on-surface"
-                }`}
-              >
-                Use primary model
-              </button>
-            </div>
-          )}
-
           {/* Always-open list: scrolls inside its own box so the advanced
               options stay reachable with OpenRouter's hundreds of models. */}
           <Combobox<ModelProviderPair | null>
-            value={chosenPair}
+            value={activeModelPair}
             by={(a, b) => a?.[0] === b?.[0] && a?.[1] === b?.[1]}
             onChange={(pair) => pair && handleModelClick(pair[1], pair[0])}
           >
@@ -344,7 +298,7 @@ export function ModelSelector({
               controls that model actually supports (e.g. reasoning models
               reject `temperature` outright, so it's hidden rather than sent
               and rejected by the API). */}
-          {!isEmail && activeModelPair && hasAdvancedOptions && (
+          {activeModelPair && hasAdvancedOptions && (
             <div
               className="border-t pt-4"
               style={{ borderColor: "var(--color-agent-outline-variant)" }}

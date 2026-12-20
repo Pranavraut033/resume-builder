@@ -48,6 +48,44 @@ type PromptDepthByModel = Record<string, PromptDepth>;
 const modelKey = (provider: ProviderType, model: string) =>
   `${provider}:${model}`;
 
+const KEPT_PROVIDERS: string[] = Object.values(ProviderType);
+
+/**
+ * v0 -> v1: only `custom`/`ollama` exist now. Null a stale active pair and drop
+ * hidden-model lists and "provider:model" map entries of removed providers.
+ */
+export function migrateModelStore(persisted: unknown, version: number) {
+  if (version >= 1 || !persisted || typeof persisted !== "object") {
+    return persisted as Partial<ModelState>;
+  }
+  const state = { ...(persisted as Record<string, unknown>) };
+
+  const pair = state.activeModelPair;
+  if (!Array.isArray(pair) || !KEPT_PROVIDERS.includes(pair[0])) {
+    state.activeModelPair = null;
+  }
+
+  const keepEntries = (obj: unknown, byPrefix: boolean) =>
+    Object.fromEntries(
+      Object.entries((obj ?? {}) as Record<string, unknown>).filter(([k]) =>
+        KEPT_PROVIDERS.includes(byPrefix ? k.split(":")[0] : k)
+      )
+    );
+  state.hiddenModelsByProvider = keepEntries(
+    state.hiddenModelsByProvider,
+    false
+  );
+  for (const field of [
+    "reasoningEffortByModel",
+    "temperatureByModel",
+    "topPByModel",
+    "promptDepthByModel",
+  ]) {
+    state[field] = keepEntries(state[field], true);
+  }
+  return state as Partial<ModelState>;
+}
+
 // Cache duration: 6 hours in milliseconds
 const CACHE_DURATION_MS = 6 * 60 * 60 * 1000;
 
@@ -56,9 +94,6 @@ interface ModelState {
   modelsByProvider: ProviderModels;
   // Currently selected model (single selection across all providers);
   activeModelPair: ModelProviderPair | null;
-
-  // Dedicated model for Email Tracking & Classification (falls back to activeModelPair if null)
-  emailModelPair: ModelProviderPair | null;
 
   // Models the user hid from the picker, per provider. Everything fetched is
   // shown unless listed here (see getVisibleModels).
@@ -93,7 +128,6 @@ interface ModelState {
   initializeCache: () => Promise<void>;
   forceFetchModels: (...providers: ProviderType[]) => Promise<void>;
   setSelectedModel: (provider: ProviderType, model: string) => void;
-  setEmailModel: (provider: ProviderType | null, model: string | null) => void;
   setHiddenModels: (provider: ProviderType, models: string[]) => void;
   setReasoningEffort: (
     provider: ProviderType,
@@ -118,7 +152,6 @@ interface ModelState {
   // Getters
   getSelectedModel: () => string | null;
   getSelectedProvider: () => ProviderType | null;
-  getEmailModelPair: () => ModelProviderPair | null;
   getReasoningEffort: (
     provider: ProviderType,
     model: string
@@ -150,7 +183,6 @@ export const useModelStore = create<ModelState>()(
       promptDepthByModel: {},
       cacheTimestamp: null,
       activeModelPair: null,
-      emailModelPair: null,
       isLoading: false,
       error: null,
       cacheTimerId: null,
@@ -201,8 +233,15 @@ export const useModelStore = create<ModelState>()(
           const data = await fetchModels(...providers);
           const now = Date.now();
 
+          // A refresh of named providers keeps the other providers' lists.
+          const fresh = providers.length
+            ? Object.fromEntries(providers.map((p) => [p, data[p] ?? []]))
+            : data;
           set({
-            modelsByProvider: data as ProviderModels,
+            modelsByProvider: {
+              ...(providers.length ? get().modelsByProvider : {}),
+              ...fresh,
+            } as ProviderModels,
             cacheTimestamp: now,
             isLoading: false,
           });
@@ -225,16 +264,6 @@ export const useModelStore = create<ModelState>()(
         set({ activeModelPair: [provider, model] });
 
         logger.info("Selected model updated", { provider, model });
-      },
-
-      setEmailModel: (provider: ProviderType | null, model: string | null) => {
-        if (!provider || !model) {
-          set({ emailModelPair: null });
-          logger.info("Email model reset to default active model");
-        } else {
-          set({ emailModelPair: [provider, model] });
-          logger.info("Email dedicated model updated", { provider, model });
-        }
       },
 
       setHiddenModels: (provider: ProviderType, models: string[]) => {
@@ -387,16 +416,6 @@ export const useModelStore = create<ModelState>()(
         return getPromptDepth(activeModelPair[0], activeModelPair[1]);
       },
 
-      getEmailModelPair: (): ModelProviderPair | null => {
-        const { emailModelPair, activeModelPair } = get();
-        if (emailModelPair) return emailModelPair;
-        // Email classification runs in the background — copy-paste mode would
-        // pop a dialog per email, so it gets no fallback.
-        return activeModelPair?.[0] === ProviderType.MANUAL
-          ? null
-          : activeModelPair;
-      },
-
       loadModels: async () => {
         await get().initializeCache();
       },
@@ -407,11 +426,12 @@ export const useModelStore = create<ModelState>()(
     }),
     {
       name: "model-store",
+      version: 1,
+      migrate: migrateModelStore,
       storage: createJSONStorage(() => localStorage),
       // Only persist selected models/settings, not runtime cache or timers
       partialize: (state) => ({
         activeModelPair: state.activeModelPair,
-        emailModelPair: state.emailModelPair,
         hiddenModelsByProvider: state.hiddenModelsByProvider,
         reasoningEffortByModel: state.reasoningEffortByModel,
         temperatureByModel: state.temperatureByModel,
@@ -424,17 +444,12 @@ export const useModelStore = create<ModelState>()(
 
 /**
  * Models the picker lists: every fetched model minus the ones the user hid.
- * Copy-paste (MANUAL) has nothing to fetch, so it shows only while active.
  */
 export function getVisibleModels(
-  state: Pick<
-    ModelState,
-    "modelsByProvider" | "hiddenModelsByProvider" | "activeModelPair"
-  >
+  state: Pick<ModelState, "modelsByProvider" | "hiddenModelsByProvider">
 ): { provider: ProviderType; models: string[] }[] {
-  const { modelsByProvider, hiddenModelsByProvider, activeModelPair } = state;
-  const groups = Object.entries(modelsByProvider)
-    .filter(([p]) => p !== ProviderType.MANUAL)
+  const { modelsByProvider, hiddenModelsByProvider } = state;
+  return Object.entries(modelsByProvider)
     .map(([p, models]) => {
       const provider = p as ProviderType;
       const hidden = new Set(hiddenModelsByProvider[provider] ?? []);
@@ -444,12 +459,6 @@ export function getVisibleModels(
           (m) => m && m !== "fallback" && !hidden.has(m)
         ),
       };
-    });
-  if (activeModelPair?.[0] === ProviderType.MANUAL) {
-    groups.push({
-      provider: ProviderType.MANUAL,
-      models: [activeModelPair[1]],
-    });
-  }
-  return groups.filter((g) => g.models.length > 0);
+    })
+    .filter((g) => g.models.length > 0);
 }
