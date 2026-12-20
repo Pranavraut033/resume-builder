@@ -13,14 +13,14 @@ more current than what a fresh grep pass would reconstruct, including invariants
 directory listing can't show. If a task's topic has a row below, **read that file directly as your first
 step, in the main thread** — do not spawn an agent to re-derive what it already contains.
 
-| Read this                                                                  | When                                                                             |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| [`.claude/knowledge/data-layer.md`](.claude/knowledge/data-layer.md)       | Prisma schema, models, JSON columns, Server Actions, adding a column             |
-| [`.claude/knowledge/llm-runtime.md`](.claude/knowledge/llm-runtime.md)     | Providers, API-key storage, prompt registry, `applyResumeOps`, token tracking    |
-| [`.claude/knowledge/rendering.md`](.claude/knowledge/rendering.md)         | Resume templates, DOM/PDF/TXT engines, pagination, export, customization         |
-| [`.claude/knowledge/app-surface.md`](.claude/knowledge/app-surface.md)     | Routes, the Inline Editor, bookmarks, notifications, state management, styling   |
-| [`.claude/knowledge/desktop-tauri.md`](.claude/knowledge/desktop-tauri.md) | Built-app debugging, ports/databases, logs, updater, keychain, CSP               |
-| [`.claude/knowledge/chat-mcp.md`](.claude/knowledge/chat-mcp.md)           | The chat assistant (`src/lib/llm/chat-bot/`) and MCP server (`src/mcp/`) surface |
+| Read this                                                                  | When                                                                           |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [`.claude/knowledge/data-layer.md`](.claude/knowledge/data-layer.md)       | Prisma schema, models, JSON columns, Server Actions, adding a column           |
+| [`.claude/knowledge/llm-runtime.md`](.claude/knowledge/llm-runtime.md)     | Providers, API-key storage, prompt registry, `applyResumeOps`                  |
+| [`.claude/knowledge/rendering.md`](.claude/knowledge/rendering.md)         | Resume templates, DOM/PDF/TXT engines, pagination, export, customization       |
+| [`.claude/knowledge/app-surface.md`](.claude/knowledge/app-surface.md)     | Routes, the Inline Editor, bookmarks, notifications, state management, styling |
+| [`.claude/knowledge/desktop-tauri.md`](.claude/knowledge/desktop-tauri.md) | Built-app debugging, ports/databases, logs, updater, keychain, CSP             |
+| [`.claude/knowledge/chat-mcp.md`](.claude/knowledge/chat-mcp.md)           | The MCP server (`src/mcp/`) surface                                            |
 
 Project docs for humans: `docs/MCP.md`, `docs/MCP_ARCHITECTURE.md`, `docs/SECURITY_AUDIT.md`,
 `docs/DISTRIBUTION.md`, `docs/UI_COMPONENTS_GUIDE.md`, `docs/FREE_SETUP.md` (running the whole app for free —
@@ -48,17 +48,9 @@ and call relationships.
 
 1. **Server = database only. LLM = client only.** `src/actions/*` (`'use server'`) do only Prisma/SQLite CRUD.
    No REST route handlers, no server-side `fetch` to internal endpoints, no LLM call on the server ever — API
-   keys must never leave the client / Tauri secure storage. **One documented exception:**
-   `src/app/api/auth/callback/google/route.ts` — Google OAuth requires a fixed server redirect URI. It is a
-   _dumb relay only_: no Prisma, no token exchange, no secrets. It stashes the authorization code in a
-   short-lived in-memory map (`src/lib/email/authCodeStore.ts`) for the client that started the flow to pick
-   up — the OAuth consent screen runs in the system browser (Google blocks it inside Tauri's embedded
-   webview), so there's no `window.opener` to postMessage back to. Token exchange, refresh, and Gmail API
-   calls all stay client-side; tokens live in `keyStorage`, never SQLite. `src/actions/**` and
-   `src/app/api/**` are lint-blocked (`eslint.config.mjs`) from importing `keyStorage`, `gmailClient`,
-   `@/lib/llm/*`, `@/store/*`, or `@tauri-apps/*` — that's the regression guard for this. See
-   [`.claude/knowledge/data-layer.md`](.claude/knowledge/data-layer.md) and
-   [`docs/EMAIL_TRACKING.md`](docs/EMAIL_TRACKING.md).
+   keys must never leave the client / Tauri secure storage. `src/actions/**` is lint-blocked
+   (`eslint.config.mjs`) from importing `keyStorage`, `@/lib/llm/*`, `@/store/*`, or `@tauri-apps/*` — that's
+   the regression guard for this. See [`.claude/knowledge/data-layer.md`](.claude/knowledge/data-layer.md).
 2. **`applyResumeOps()` (`src/lib/resume/editor.ts`) is the only way a resume is ever mutated.** Never add a
    second mutation path.
 3. **Untrusted text is delimiter-wrapped before prompt interpolation** (`src/lib/llm/prompts/sanitize.ts`).

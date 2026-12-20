@@ -1,10 +1,9 @@
-# LLM runtime — providers, keys, prompts, token tracking
+# LLM runtime — providers, keys, prompts
 
-Read this for: provider/model wiring, API-key storage, prompt registry, token accounting.
+Read this for: provider/model wiring, API-key storage, prompt registry.
 
-**For the chat assistant and MCP server specifically, read [chat-mcp.md](chat-mcp.md) instead** — it indexes
-`src/lib/llm/chat-bot/` + `src/mcp/` and their shared machinery. This file covers the layer underneath and
-deliberately does not restate it.
+**For the MCP server specifically, read [chat-mcp.md](chat-mcp.md) instead** — it indexes `src/mcp/` and
+its shared machinery. This file covers the layer underneath and deliberately does not restate it.
 
 ## The hard rule
 
@@ -27,28 +26,28 @@ Two workspace-local packages, consumed via `file:` deps and **built by `predev`/
 App-local providers extend the `llm-core` base classes and **self-register via `ProviderFactory`** — never
 instantiate a provider class directly, always go through the factory.
 
-- `factory.ts` — registration + resolution.
-- `index.ts` — barrel; importing it is what triggers registration side effects.
-- `managedProvider.ts` — `ManagedProvider`, an OpenAI-compatible provider pointed at the self-hosted LiteLLM
-  gateway in `server/llm-gateway/`, for users without their own key (paid, prepaid credits). Same client-only
-  call path as BYOK; the gateway only proxies upstream.
-- `manualProvider.ts` — `ProviderType.MANUAL`, "copy-paste mode" for browser-chat users with no API key.
-  It makes no network call. `runStructuredLLM`/`runLLM` push the prompt (plus `z.toJSONSchema` for structured
-  calls) to `src/store/manualBridgeStore.ts` (a FIFO queue, because `generateApplicationMaterials` asks in
-  parallel) and await the user's paste via `src/components/llm/ManualBridgeDialog.tsx` (mounted in `AppShell`).
-  A paste that fails JSON/zod is re-queued with the error and the previous paste. Cancel → `AbortError`. Usage
-  is always zero tokens. `getEmailModelPair` never falls back to it: background email classification would pop a
-  dialog per email. It's enabled from `/settings/mcp` ("Use copy-paste mode": `setSelectedModel`). It's not listed among Settings' key providers (`requiresAuth: false`).
+The in-app AI is a small optional fallback with exactly two providers, `ProviderType.CUSTOM` and
+`ProviderType.OLLAMA` (`src/types/llm.ts`). The managed gateway and copy-paste mode are gone.
+
+- `factory.ts` — registration + resolution. It keeps `import "@pranavraut033/llm-core/providers/register-builtins"`
+  (llm-core has no per-provider export, so all 10 builtins still register) plus `customProvider`.
+- `index.ts` — barrel; importing it is what triggers registration side effects. Its
+  `getAvailableProviders`/`getAvailableProviderTypes` filter llm-core's registry to `ollama` + `custom`, so
+  nothing else shows up in Settings, the model picker or `PROVIDER_INFO`.
 - `customProvider.ts` — `ProviderType.CUSTOM`, a user-configurable OpenAI-compatible slot for any
   compatible endpoint (e.g. NVIDIA NIM, a local proxy) the built-in provider list doesn't name. Its base URL
   is stored client-side in `localStorage` via `src/lib/llm/customEndpoint.ts` (`getCustomBaseUrl`/
   `setCustomBaseUrl`/`clearCustomBaseUrl`/`validateCustomBaseUrl`) — not the encrypted key store, since it's a
   URL rather than a secret (the paired API key still goes through `keyStorage` like every other provider's).
   `validateCustomBaseUrl` requires `https://`, except `http://` to loopback for self-hosted runtimes (vLLM, LM
-  Studio, llama.cpp). The Settings "Base URL" field (`ProviderCard.tsx`) only renders for this provider type.
+  Studio, llama.cpp). The Settings "Built-in AI (optional)" section (`src/components/settings/BuiltInAiSection.tsx`)
+  holds its base URL + key fields, next to the Ollama host.
 
-Known provider ids: `openai`, `anthropic`, `gemini`, `grok`, `perplexity`, `ollama`, `groq`, `mistral`,
-`deepseek`, `openrouter`, `managed`, `custom`, `manual`. Display metadata lives in `src/lib/llm/providerMetaInfo.ts`.
+Known provider ids: `ollama`, `custom`. Display metadata lives in `src/lib/llm/providerMetaInfo.ts`.
+
+`modelStore` persists with `version: 1`; `migrateModelStore` (exported) nulls an `activeModelPair` whose provider was
+removed and drops removed providers' `hiddenModelsByProvider` keys and `provider:model` entries from the per-model maps.
+Encrypted keys for removed providers stay on disk untouched (cleaning them would trigger a keychain prompt).
 
 ## API key storage (`src/lib/keyStorage.ts`)
 
@@ -63,22 +62,14 @@ Never store a key anywhere else, never put one in SQLite, and never include one 
 
 ## Operation layer
 
-| File                              | Purpose                                                                                                                                                                                                                                                                                       |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/lib/llm/domainOps.ts`        | Free functions per resume-domain operation: parsing, tailoring, cover letter, Deep Analysis (`analyzeDocument`), Fit Check (`analyzeFit`), humanizer. Provider-agnostic.                                                                                                                      |
-| `src/lib/llm/llmService.ts`       | High-level entry points built on `domainOps`: `parseJob()`, `parseResume()`, `generateVerifiedTailoredResume()`, `generateCoverLetter()`, `analyzeDocument()`, `analyzeFit()`, `humanizeContent()`, `generateApplicationMaterials()`.                                                         |
-| `src/lib/llm/clientLLM.ts`        | Client-side call plumbing.                                                                                                                                                                                                                                                                    |
-| `src/lib/llm/atsLLMClient.ts`     | ATS-specific client wrapper.                                                                                                                                                                                                                                                                  |
-| `src/lib/llm/verifiedResume.ts`   | Tailor → fact-check → at most one correction. Both follow-ups see only the fields tailoring changed, and are skipped when there are none.                                                                                                                                                     |
-| `src/lib/llm/ResumeHistory.ts`    | In-memory resume undo/redo history backing the chat `undo` intent.                                                                                                                                                                                                                            |
-| `src/lib/llm/tokenTracker.ts`     | Records usage per call, persisted through the `tokenUsage` server action. Understands cache-read/cache-creation and reasoning tokens per provider (see `TokenUsage` in [data-layer.md](data-layer.md)).                                                                                       |
-| `src/lib/llm/emailClassifier.ts`  | Client-side classification of a synced email into `EmailClassificationSchema` (recruiting email? company, stage, etc.) for the email tracker — see `JobEmail` in [data-layer.md](data-layer.md).                                                                                              |
-| `src/lib/llm/listingExtractor.ts` | Client-side extraction of the individual postings from a job-alert digest email (LinkedIn/Indeed/…) into `JobListing` rows; regex fallback when no model is configured or it returns nothing — see [data-layer.md](data-layer.md) and [docs/EMAIL_TRACKING.md](../../docs/EMAIL_TRACKING.md). |
-
-**Email AI model.** The email classifier and listing extractor both call `useModelStore.getState().getEmailModelPair()`
-(`src/store/modelStore.ts`), which returns the dedicated `emailModelPair` if set and otherwise the app-wide
-`activeModelPair`. It is edited via `ModelSelector scope="email"`; picking one never touches the primary model, and
-`setEmailModel(null, null)` resets it to inherit.
+| File                            | Purpose                                                                                                                                                                                                          |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/llm/domainOps.ts`      | Free functions per resume-domain operation: parsing, tailoring, cover letter, Deep Analysis (`analyzeDocument`), Fit Check (`analyzeFit`). Provider-agnostic.                                                    |
+| `src/lib/llm/llmService.ts`     | High-level entry points built on `domainOps`: `parseJob()`, `parseResume()`, `generateVerifiedTailoredResume()`, `generateCoverLetter()`, `analyzeDocument()`, `analyzeFit()`, `generateApplicationMaterials()`. |
+| `src/lib/llm/clientLLM.ts`      | Client-side call plumbing.                                                                                                                                                                                       |
+| `src/lib/llm/atsLLMClient.ts`   | ATS-specific client wrapper.                                                                                                                                                                                     |
+| `src/lib/llm/verifiedResume.ts` | Tailor → fact-check → at most one correction. Both follow-ups see only the fields tailoring changed, and are skipped when there are none.                                                                        |
+| `src/lib/llm/ResumeHistory.ts`  | In-memory resume undo/redo history backing the editor's undo/redo.                                                                                                                                               |
 
 ## Prompts (`src/lib/llm/prompts/`)
 
@@ -86,9 +77,13 @@ Never store a key anywhere else, never put one in SQLite, and never include one 
   **self-register on import**, so a missing prompt is usually a missing import, not a missing file.
 - `types.ts` — `PromptContext`, `PromptPurpose`, `PromptTemplate`.
 - `templates/` — one module per purpose (`parsing.ts`, `resume-tailoring.ts`, `cover-letter.ts`,
-  `deep-analysis.ts`, `fit-check.ts`, `humanizer.ts`) with `__snapshots__/` locking rendered prompt text.
+  `deep-analysis.ts`, `fit-check.ts`, `profile-audit.ts`) with `__snapshots__/` locking rendered
+  prompt text. `audit_profile` (`profile-audit.ts`) has no job: `getPromptByPurpose` always passes it the German
+  conventions fragment, `resumeFull` is the profile and `profileFindings` lists what code found. App entry:
+  `LLMService.auditProfile` → `domainOps.auditProfileWording` → `useProfileAudit`; results go through
+  `guardAiFindings` (`src/lib/profile/guardAudit.ts`) before display.
 - `lexicon.ts` — shared word-lists interpolated into more than one template (e.g. `AI_TELL_VERBS`, used by
-  both `humanizer.ts` and `cover-letter.ts`) — add a shared list here instead of copying it per-template,
+  both `resume-tailoring.ts` and `cover-letter.ts`) — add a shared list here instead of copying it per-template,
   which is how they drifted before.
 - `sanitize.ts` + `injection.test.ts` — **untrusted/user-supplied data is wrapped in delimiters before
   interpolation to block prompt injection.** Any new template interpolating job-description or profile text
@@ -112,6 +107,25 @@ Don't undo these without measuring; each removed a real cost or bug.
 - **Tailoring** returns a `TailorPatchSchema` (`src/lib/resume/tailorPatch.ts`), only what changes, by index into the
   base resume. `applyTailorPatch()` turns it into `applyResumeOps()` ops. Dates, employers, job titles, contact details,
   photo and layout can't be changed because the patch can't name them.
+- **Resume rules** (`Profile.rulesJson`, `src/types/resumeRules.ts`) are enforced by code, not the prompt:
+  `applyTailorPatch(base, patch, skipped, rules)` runs a second `applyResumeOps` pass for `maxProjects`
+  (`preferProjects`/`avoidProjects` order), `maxSkills`/`maxSkillGroups`, `omitHeaderFields`, `dropSections` and
+  `lockSummary`, and reports every change (and any bullet over `maxBulletChars`, never cut) in `skipped`. Callers:
+  `guardTailoredResume` (MCP), `domainOps.generateResume`, `verifiedResume.correctResume`; `runJobCreation` reads the
+  rules and passes them down. The tailoring prompt shows them as a "Rules set by the candidate" block (absent when no
+  rules, so snapshots are unchanged).
+- **Reader persona** (`readerPersona`, `src/types/readerPersona.ts`): `parse_job` also returns who reads the
+  application, from the posting text only (`ParsedJobSchema`, `templates/parsing.ts`; null when absent or malformed).
+  `normalizedFieldsToString` turns it into `readerBlock` (empty for no persona or role "unknown", so those prompts are
+  byte-identical); tailoring, cover letter, fit and document analysis use it in place of the fixed reader wording.
+  Persona text is untrusted: one quoted line each, through `sanitizeUntrustedText`. It falls back to
+  `jobDetails.readerPersona`, so in-app callers need no extra argument; MCP passes it explicitly.
+- **Rendered view**: `describeRenderedPdf` (`src/lib/pdf/renderedView.ts`) reads Udaan's own PDF with pdf.js. `rendered`
+  in the `analyze_fit`/`analyze_document` context becomes `renderedBlock` (page one capped at 1,500 characters, later
+  pages at 800) and feeds `lintResume`'s layout findings, which carry no auto-fix. Never blocks: no view, no block.
+- **Posting lines addressed to an AI** are removed by `flagAiAddressedLines()` (`sanitize.ts`) before the
+  `jobDescription` goes into a prompt; the MCP tools return them as `warnings`. Mentioning AI/LLM as a skill is not
+  flagged.
 - **Job context** for every later call is `jobDetailsToCompactPositional()`: a few labelled lines plus the posting. The
   structured fields are only sent when the posting is too short to stand alone.
 - **Resume context** has three forms: `resumeFull` (untruncated path lines, for quoting and naming exact paths),
@@ -126,23 +140,10 @@ field-level `PromptPurpose` without wiring a caller first.
 ## Applying model output to a resume
 
 `src/lib/resume/editor.ts`'s **`applyResumeOps()` is the single deterministic path-based resume mutator** —
-shared by Deep Analysis fixes, humanizer, chat edit, the tailor pipeline, and MCP. It uses RFC-6902
+shared by Deep Analysis fixes, the tailor pipeline, and MCP. It uses RFC-6902
 JSON Patch (`fast-json-patch`): the model names a JSON Pointer path per op instead of echoing whole
 text/arrays back. Each op is re-validated against `ResumeSchema`, and a bad op is rejected **without blocking
 the rest of the batch**. Never write a second mutation path.
 
-`src/lib/proofread/` — `lint.ts` (deterministic rule-based checks, auto-applied) and `applyFixes.ts`;
-LLM-judged issues go to `DeepAnalysisDrawer.tsx` for review. `src/lib/humanizer/` holds the humanizer helpers.
-
-## Mock interview — current state
-
-On `main` there is only `INTERVIEW_PROMPT` (`src/lib/llm/chat-bot/prompts/interviewPrompt.ts`), the chat
-`interview` intent's prompt: interview-prep Q&A and STAR structuring, explicitly forbidden from editing the
-resume. The fuller mock-interview feature (a `/practice` route, `interviewSession.ts`) lives on the
-`feature/mock-interview` branch and **does not exist on `main`** — do not cite those paths here.
-
-Its intended knowledge base is drafted outside this repo at
-`/Users/pranavraut/Documents/Workspace/interview-kb/playbooks/interview-playbook.md` and is not wired into any prompt
-yet. Design decision on record: ground it via an on-demand retrieval tool, **not** by stuffing the playbook
-into every turn's system prompt (small/local models this app supports have short effective context and poor
-mid-context recall).
+`src/lib/proofread/` — `lint.ts` (deterministic rule-based checks, merged into Deep Analysis);
+LLM-judged issues go to the Review drawer (`ReviewDrawer.tsx`) as a read-only list.

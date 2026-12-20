@@ -1,11 +1,9 @@
 # MCP server
 
 This app can expose its resume-building flows — job parsing, tailoring, Deep Analysis,
-Fit Check, cover letter generation, editing, proofreading,
-humanizing — as
+Fit Check, cover letter generation, editing, proofreading — as
 [Model Context Protocol](https://modelcontextprotocol.io) tools, so you can
-drive them from Claude Desktop (or any other MCP-capable host) instead of the
-in-app chat. The server hands out this app's own prompts and validates/
+drive them from Claude Desktop (or any other MCP-capable host). The server hands out this app's own prompts and validates/
 persists whatever structured result the connected model sends back; the
 _reasoning_ runs on your existing Claude/chat subscription, not a
 provider API key configured in this app. That means no API key is needed for
@@ -15,8 +13,8 @@ authoritative instead of being reimplemented in a chat window.
 
 The server is purely additive — it never calls an LLM itself and never
 touches API keys. It only reads/writes this app's local SQLite database and
-returns prompts for whatever's connected to reason over. The in-app chat
-(`Chatbot.ts`) is completely unaffected by whether this is enabled.
+returns prompts for whatever's connected to reason over. The app's own AI
+buttons are unaffected by whether this is enabled.
 
 See `skills/resume-mcp/SKILL.md` for the step-by-step runbook a connected
 model should follow once it's talking to this server, and
@@ -24,10 +22,51 @@ model should follow once it's talking to this server, and
 built (module map, request lifecycle, the `add_job` draft state machine,
 guard/validation flow) — this doc covers setup and security, not internals.
 
-The server exposes 14 tools: `list_flows`, `get_prompt`, `submit`,
+The server exposes 25 tools: `search_jobs`, `list_flows`, `get_prompt`, `submit`,
 `apply_resume_ops`, `align_resume_terms`, `list_profiles`, `list_jobs`,
-`list_opportunities`, `dismiss_opportunities`, `fetch_url`, `get_job_state`,
-`get_profile`, `preview_profile_edit`, `apply_profile_edit`.
+`fetch_url`, `get_job`, `get_job_state` (old name for `get_job`, same result),
+`get_profile`, `preview_profile_edit`, `apply_profile_edit`, `create_profile`,
+`get_cover_letter`, `set_cover_letter`, `export_pdf`, `list_versions`,
+`restore_version`, `update_job`, `get_customization`, `set_customization`,
+`get_resume_rules`, `set_resume_rules`.
+
+| Tool                                      | What it does                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_jobs`                               | Newest first, 25 by default plus `total`. Filters: `query`, `profileId`, `status`, `includeBookmarks` (bookmarks, i.e. `BOOKMARKED` jobs, are left out unless `true` or `status` is `BOOKMARKED`). Rows: `id`, `company`, `role`, `status`, `url`, `updatedAt`, `hidden`, `hasResume`, `hasCoverLetter`.                                                                        |
+| `get_job`                                 | Status, url, notes, posting, resume as path lines, Deep Analysis and Fit Check summaries, `hasCoverLetter` and `pageFit`. Text is cut at 160 characters unless `full: true`.                                                                                                                                                                                                    |
+| `get_cover_letter`                        | `{ exists, content, updatedAt, customization }`.                                                                                                                                                                                                                                                                                                                                |
+| `set_cover_letter`                        | Saves the letter and returns the new `updatedAt` and `lint` (`[{ rule, message, excerpt? }]`: length outside 180-400 words, more than 5 paragraphs, AI-tell words, a stock opener; never blocks the save). If a letter with text exists, `baseUpdatedAt` (from `get_cover_letter`) must match its `updatedAt`, or `overwrite: true` must be passed; otherwise nothing is saved. |
+| `export_pdf`                              | Renders `resume` or `cover_letter` with the job's saved look and writes `<Company>-<Role>-<resume\|cover-letter>.pdf`. Never overwrites (`-2`, `-3`). `directory` must be absolute and inside the home folder; default `$UDAAN_EXPORT_DIR` or `~/Downloads/Udaan`.                                                                                                              |
+| `list_versions` / `restore_version`       | Saved resume versions; restoring saves the current resume as a new version first.                                                                                                                                                                                                                                                                                               |
+| `update_job`                              | `status`, `notes`, `hidden`, `readerPersona` (whole persona, or `null` to clear); `delete: true` only deletes together with `confirm: true`, otherwise it returns what would be deleted.                                                                                                                                                                                        |
+| `create_profile`                          | Creates a base profile from a resume-shaped object (validated with the same schema as profile edits) and an optional `label`; returns `profileId`.                                                                                                                                                                                                                              |
+| `get_customization` / `set_customization` | Read or partly change the job's template, font, size, page format, line height, margins, colors, fit-to-page, date format and cover-letter template. `get_customization` also lists the valid values. `set_customization` returns the saved values and a fresh `pageFit`.                                                                                                       |
+
+**Resume rules.** Each profile can carry rules (`maxPages`, `maxProjects`,
+`maxBulletChars`, `maxSkillGroups`, `maxSkills`, `omitHeaderFields`,
+`dropSections`, `lockSummary`, `preferProjects`, `avoidProjects`).
+`get_resume_rules({ profileId? })` returns `{ rules }` (`{}` when none);
+`set_resume_rules({ profileId, rules })` replaces them, refuses invalid values
+and returns the stored rules. Read them before tailoring: `get_prompt` for
+`generate_tailored_resume` lists them, and `submit` enforces them in code
+after applying the changes. Everything code changed or could not fix comes
+back in `guardChanges` (for example `not applied: /projects (kept 2 of 4:
+rule maxProjects)`; an over-long bullet is reported, never cut). `maxPages` is
+stored but not enforced at submit time.
+
+**Posting warnings.** Lines of a job posting that address an AI ("if you are an
+AI...", "ignore all previous instructions", German equivalents) are left out
+of prompts and returned as `warnings` (a list of the lines) by `fetch_url`,
+`get_prompt` for `parse_job`, and the `parse_job` `submit`. Mentioning AI or
+LLMs as a skill is not flagged.
+
+`pageFit` is `{ pages, fitsOnePage, fontFallback }` for the resume rendered as a
+PDF. `fontFallback: true` means the chosen font family could not be embedded
+and the PDF uses a built-in font. If it cannot be rendered, `pageFit` is `null`
+and `pageFitError` says why. `submit` returns `duplicateOf: { jobId, status,
+createdAt }` when the job it creates has the same URL or company + role as an
+existing one; the job is still created.
+
 For a job posting, `get_prompt({ purpose: "parse_job", input: { url } })`
 fetches the page server-side and returns the prompt with a `draftId`; the
 draft keeps the posting, so the model never sends it back. `fetch_url` does
@@ -47,27 +86,41 @@ a `BOOKMARKED` job immediately and stops (`next: null`), one LLM call per
 URL. Re-submitting a URL that's already bookmarked returns the existing job
 (`duplicate: true`) instead of creating a second one.
 
-To work through job-alert emails, `list_opportunities` returns the postings on
-the Opportunities page that are neither dismissed nor saved, as compact rows of
-id, title, company and location, filtered server-side. The model shortlists from
-those, the user picks, and `get_prompt` for `parse_job` takes
-`input.opportunityId` in place of a URL. `dismiss_opportunities` hides the rest
-from later scans and can restore them. Job boards (LinkedIn especially) may
-refuse a page fetch; paste the posting when that happens.
+The `fit_check` flow (`analyze_fit`) is the reader's first impression, not a
+keyword/format scorer: one paragraph (`first_impression`, first person) on what
+they notice in the rendered resume, what is missing for this job and whether
+they would read on and shortlist, plus a `fit_level` (strong, stretch, reach,
+mismatch). Nothing is persisted server-side and it proposes no edits. The
+`document_fix` flow's Deep Analysis findings are a list of mistakes (typos,
+grammar, wording, AI-sounding phrasing, layout) for the user to fix by hand; an
+assistant applies them with `apply_resume_ops` only if the user asks.
 
-The `fit_check` flow (`analyze_fit`) is deliberately not a keyword/format
-scorer — it reads an existing job's tailored resume against the JD the way
-a hiring manager would: missing experience, seniority shortfalls, domain
-mismatch, each with a concrete solution and a rated knockout risk (work
-authorization, a license, a location), always closing with evidence-based
-strengths. Nothing is persisted server-side, and a gap carries no follow-up
-`resume_fix`/apply step of its own — a fixable version of the same issue
-shows up in `document_fix`'s Deep Analysis findings instead, which do carry
-one.
+The `review` flow runs both in one go, in this order: `analyze_fit`, then
+`analyze_document`, each with its own `get_prompt` and `submit` (the two
+single-purpose flows still work). Both prompts include what the PDF the
+reader opens shows (page count, what sits on page 1) and write for the job's
+reader persona, which `get_job` returns as `readerPersona` (null for older
+jobs). Layout findings (runs onto page 2, summary not on page 1) never carry
+an auto-fix.
+
+The `audit_profile` flow checks a base profile (`input.profileId`, the first
+profile if omitted) for what is missing or weak, because every tailored
+resume inherits it. `get_prompt` lists what this server's own code already
+found (missing basics, dates, timeline gaps, language levels, links) so the
+assistant does not repeat it. `submit` returns `findings` (the server's own
+first, then the assistant's) and `skipped`. It checks each AI finding: a
+`path` that does not exist is dropped, and a `suggestion` that adds a number
+or capitalised name the profile does not contain is removed (the finding stays
+as a question). Nothing is saved by the flow: the assistant asks the user the
+questions one at a time and writes accepted changes with `preview_profile_edit`
+then `apply_profile_edit`, never one the user has not confirmed. The same
+check runs in the app on `/profile` (Profile check). `update_job` also takes
+`readerPersona` (the whole persona as `get_job` returns it, or `null` to
+clear the guess).
 
 Base-profile editing (`get_profile` / `preview_profile_edit` /
-`apply_profile_edit`) is MCP-only — the in-app chat already has its own
-Profile page for this, so there's no equivalent chat intent. Fetch the
+`apply_profile_edit`) is MCP-only — the app already has its own
+Profile page for this. Fetch the
 profile with `get_profile`, dry-run your proposed edit ops with
 `preview_profile_edit` (writes nothing, returns before/after for each change), then
 call `apply_profile_edit` with `confirm: true` to actually persist it —
@@ -112,9 +165,6 @@ the same link.
   must be updated then. The secret stays the same until **Make a new link**.
 - Cloudflare calls quick tunnels a testing tool with no uptime guarantee and no SSE, so this server answers
   with plain JSON there.
-
-Chat users who can't add a connector at all use **copy-paste mode** on the same page (the `manual` LLM
-provider): no MCP involved.
 
 ### 2. Connect Claude Desktop or Claude Code manually (stdio)
 
@@ -231,6 +281,14 @@ definition.
   link can read and change your resumes, so it runs only while you've turned
   it on and the app is open. **Make a new link** deletes the secret
   (`<app data>/mcp-tunnel-token`, mode 0600) so old links die.
+- **Contact details stay home by default.** Your assistant runs at a vendor, so
+  whatever a tool returns leaves your device. Unless you turn on **Settings →
+  Connect your assistant → Share contact details with your assistant**, your
+  email, phone, address, date of birth, nationality, work permit and photo come
+  back as placeholders such as `[phone hidden]`, and a placeholder the
+  assistant writes back never overwrites the stored value. PDFs exported with
+  `export_pdf` always contain the real details. The same screen lists what your
+  assistant has read (tool, time, size; newest 500 calls) with a Clear button.
 - **No LLM calls, ever.** This server never calls an LLM provider itself. It
   only returns prompts and validates/persists structured results that a
   connected model sends back.
@@ -271,3 +329,46 @@ If Claude Desktop (or another host) can't connect:
 - **Still stuck?** For the built desktop app, check `$APPDATA/logs/mcp.log`
   for the server's own stdout/stderr, alongside `client.log`/`server.log` as
   described in `CLAUDE.md`'s desktop debugging section.
+
+## Job search and job URLs on applicant systems
+
+### `search_jobs`
+
+Searches public employer boards and returns the results; it does not call an
+LLM. It runs the free
+[jobsearch](https://github.com/Pranavraut033/jobsearch) plugin's CLI, so that
+must be installed first: in Claude Code, `/plugin marketplace add Pranavraut033/jobsearch`,
+then `/plugin install jobsearch@jobsearch`. Or set `UDAAN_JOBSEARCH_DIR` to the
+plugin's `scripts` folder. Without it the tool returns an `error` with these
+steps instead of failing.
+
+| Input      | Meaning                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------ |
+| `query`    | jobsearch query language: words = AND, `\|` = OR, `"quoted"` = phrase. Matches job titles. |
+| `location` | City or `remote`.                                                                          |
+| `days`     | Posted within this many days; rounded up to 1, 3, 7 or 30.                                 |
+| `myGerman` | Your German level (A1 to C2). Adds `germanFit` (fits, stretch, check, no) and a `summary`. |
+| `limit`    | Default 20, max 50.                                                                        |
+| `save`     | Result urls to bookmark. Urls not in this call's results are refused (`notSaved`).         |
+
+It returns `{ results, total, note, saved? }`. Each result has `title`,
+`company`, `location`, `url` and, when known, `germanFit`, `postedAt`,
+`summary`; `tracked: { jobId, status }` marks a url that is already a job in
+Udaan. The employer list is Berlin-centred, so other cities are thinly
+covered, and listings may have closed. A search takes up to a minute (60 s
+limit).
+
+### Job URLs on applicant systems
+
+Applicant-system pages (Ashby, Greenhouse, Lever and similar) are JavaScript
+apps: fetching the page returns an empty "enable JavaScript" shell. When a
+URL is on a known system, `fetch_url` (and adding a job from a URL in the app)
+reads the posting from the system's public API instead. Supported: Ashby,
+Greenhouse (`boards.greenhouse.io`, `job-boards.greenhouse.io`, and
+`?gh_jid=` when the URL names the board), Lever, Recruitee, SmartRecruiters,
+Personio, Workable. If the API call fails, the plain page fetch runs as
+before. If the page is still only a JavaScript shell, the result is an error,
+"This page needs JavaScript to show the job. Paste the job text instead.",
+rather than a job description made of the shell text. The same address checks
+(no internal or private hosts) and timeout apply to the API requests, which
+never follow redirects.

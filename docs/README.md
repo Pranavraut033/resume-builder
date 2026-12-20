@@ -7,7 +7,6 @@
 - [DISTRIBUTION.md](./DISTRIBUTION.md) — packaging and distributing the Tauri desktop app
 - [MCP.md](./MCP.md) — the MCP server's tool surface, for an external MCP host driving this app
 - [MCP_ARCHITECTURE.md](./MCP_ARCHITECTURE.md) — internal design of the MCP server implementation
-- [EMAIL_TRACKING.md](./EMAIL_TRACKING.md) — Gmail connection setup, email tracking and the Opportunities page
 - [SECURITY_AUDIT.md](./SECURITY_AUDIT.md) — security audit findings and current status
 
 ## Plans & Requirements (`plans/`)

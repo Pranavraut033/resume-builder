@@ -6,36 +6,40 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue.svg)
 ![Tauri](https://img.shields.io/badge/Tauri-2-orange.svg)
 
-**Udaan** (उड़ान — "flight, takeoff") is a local-first, AI-powered desktop app that turns a job description and your base profile into a tailored, ATS-friendly resume and cover letter. Every application deserves its own shot at flight, not a copy-pasted resume sent into the void — for job seekers who want full control of their data and a choice of AI provider, instead of a subscription-locked cloud service.
+**Udaan** (उड़ान — "flight, takeoff") is a free, local-first desktop app that turns a job description and your base profile into a tailored resume and cover letter. You connect the chat assistant you already use (Claude Desktop, Claude Code, Codex) and it writes; Udaan keeps your profile, jobs, versions and status, renders the PDF, and enforces your rules and facts on whatever the assistant writes. No account. Your assistant's plan may cost money; Udaan itself doesn't.
 
 ## Demo
 
 ![Inline WYSIWYG editor](./landing/public/screenshots/editor.png)
 
-More screenshots and demo clips (Fit Check, chat editing, cover letters, customization) are on the [landing page](https://udaan.pranavraut.dev).
+More screenshots and demo clips (Fit Check, cover letters, customization) are on the [landing page](https://udaan.pranavraut.dev).
 
 ## Features
 
 - **Base profile**: one reusable profile (experience, skills, projects, education) stored locally in SQLite
 - **Bookmarks**: save a job URL without generating a resume yet — JD parsing runs in a background queue (up to 5 concurrent), so you can keep pasting URLs; run a quick Fit Check against your base profile right from the list, promote a bookmark to a tracked job later, and bulk-clear stale bookmarks (30/60/90 days) from `/bookmarks`
 - **Job tracking**: manage applications with status (Bookmarked, Draft, Applied, Interview, Offer, Rejected); hide finished/irrelevant jobs from the dashboard grid without deleting them, with quick fit-level and status filters
-- **AI job parsing**: paste a job description and extract structured requirements client-side via your chosen LLM
-- **AI resume & cover letter tailoring**: generate content tailored to each job from your base profile
+- **Job parsing**: paste a job description or a link and get structured requirements; URLs on Ashby, Greenhouse, Lever, Personio and similar systems are read from the system itself
+- **Resume & cover letter tailoring**: your connected assistant writes content tailored to each job from your base profile
+- **Resume rules per profile**: max pages, max projects, keep my summary wording, hide phone/address/date of birth. Code enforces them on whatever the assistant writes
+- **Contact details stay home**: your assistant sees placeholders by default (the PDF has the real values), and Settings logs what it read
+- **Reader persona and Review**: pick a reader persona per job, then run one Review (the reader's first impression, and a list of mistakes to fix by hand) that reads the real rendered PDF
+- **Job search through your assistant**: needs the separate free [jobsearch](https://github.com/Pranavraut033/jobsearch) plugin
+- **Sample run**: try the app on a fictional sample with no AI and no setup
 - **Inline WYSIWYG editor**: edit the generated resume directly on the rendered document, with zoom controls and version history (`/job/[jobId]`)
 - **19 templates in 5 categories**: per-job color/font/layout customization, A4 or US Letter pages (A4 by default), plus a unified Document Size preset (compact→spacious) that scales font size, margins, line height, and spacing together; the on-screen preview and the exported PDF follow one shared size and spacing spec, so what you edit is what you download
 - **AI humanizer**: rewrite resume/cover letter content to read less like AI output, with reviewable before/after changes
 - **Deep Analysis**: deterministic lint checks plus an LLM pass catch grammar, consistency, keyword coverage, and unquantified-claim issues in a review drawer — each finding anchored to an editable line; lint-sourced fixes auto-apply
-- **Fit Check**: a blunt, substantive fit assessment against the job description — missing experience, seniority, and domain gaps a keyword scan can't see, plus knockout risks (work authorization, a license, a location), each with a concrete next step, closing with your real strengths; no invented "ATS score"
+- **Fit Check**: the reader's blunt 30-second first impression of your rendered resume for this job, as one paragraph plus a fit level; no invented "ATS score"
 - **EU/German CVs**: optional profile photo, nationality, date of birth, and hobbies section; DE/EU region prompt guidance; an Anschreiben cover letter style
 - **Documents view**: browse all generated resumes and cover letters across jobs (`/documents`)
 - **Notifications**: a bell in the sidebar shows background task progress and results (e.g. bookmark parsing, job creation — which now runs off the page and links back to the finished job), with history and a clear-all action
 - **PDF & TXT export**: generate application-ready documents, named `First_Last_Company_Resume.pdf`; **Preview PDF** shows the exact exported file before you download, and a hint suggests a smaller size or fit-to-one-page when the last page is nearly empty
-- **10 LLM providers**: OpenAI, Google Gemini, Anthropic (Claude), xAI Grok, Groq, DeepSeek, Mistral, OpenRouter, Perplexity, local Ollama — plus a custom OpenAI-compatible endpoint (e.g. NVIDIA NIM, a local proxy) for anything not on that list, or a managed pay-as-you-go gateway (no key required); switch per job. See [docs/FREE_SETUP.md](./docs/FREE_SETUP.md) for running entirely without paid API access.
-- **No API key needed**: use the ChatGPT, Claude or Gemini subscription you already have — one-click connect for Claude Desktop and Codex, a private link for claude.ai in a browser (any plan), or copy-paste mode for other chat sites (Settings → Connect your AI)
-- **MCP server**: drive the same job-parsing/tailoring/fit-check/deep-analysis/humanizing flows, plus reading and editing your base profile with a diff preview before anything saves, from Claude Desktop or another MCP host on your own chat subscription — no API key configured in this app required. It can also scan the postings from your job-alert emails and shortlist the best fits for you to pick from. Install the Claude Code plugin with `/plugin marketplace add Pranavraut033/udaan-plugin` then `/plugin install udaan@udaan` — nothing to download; see [docs/MCP.md](./docs/MCP.md)
+- **Optional built-in AI**: two providers, local Ollama or one custom OpenAI-compatible endpoint (base URL + key, e.g. OpenRouter, NVIDIA NIM, a local proxy). Only needed if you don't connect an assistant. See [docs/FREE_SETUP.md](./docs/FREE_SETUP.md) for running entirely without paid API access.
+- **No API key needed**: use the assistant plan you already have. Tested and supported: Claude Desktop, Claude Code and Codex (one-click connect or plugin); claude.ai in a browser works through a private tunnel link. Other MCP assistants may work but are untested (Settings → Connect your assistant)
+- **MCP server**: drive the same job-parsing/tailoring/fit-check/deep-analysis/humanizing flows, plus reading and editing your base profile with a diff preview before anything saves, from Claude Desktop or another MCP host on your own chat subscription — no API key configured in this app required. Install the Claude Code plugin with `/plugin marketplace add Pranavraut033/udaan-plugin` then `/plugin install udaan@udaan` — nothing to download; see [docs/MCP.md](./docs/MCP.md)
 - **Secure key storage**: API keys are AES-256-GCM encrypted on disk (desktop), keyed off a per-install master key held in the OS keychain, or `localStorage` (web) — never on the server
 - **Backup & restore**: export the entire local database to a JSON file and restore it later, from **Settings**
-- **Email job tracking (optional)**: connect Gmail read-only — a build can bundle a default OAuth client so this needs no setup, otherwise (or to override it) provision your own in a few minutes — and recruiting emails are classified and linked to the matching job automatically, browsable on an **Emails** page, while job-alert digests (LinkedIn, Indeed, …) are split into individual postings on a **Job Opportunities** page; see [docs/EMAIL_TRACKING.md](./docs/EMAIL_TRACKING.md)
 - **Local-first**: all data in a local SQLite database; no mandatory cloud dependency
 
 ## Download & Install
@@ -81,8 +85,8 @@ macOS builds are signed with an Apple Developer ID and notarized, so they need n
 - **Database**: SQLite via Prisma ORM 7
 - **Styling**: Tailwind CSS v4
 - **State**: Zustand (LLM provider/model selection, notifications, background bookmark-parsing queue)
-- **LLM providers**: OpenAI, Google Gemini, Anthropic, Grok, Groq, DeepSeek, Mistral, OpenRouter, Perplexity, Ollama, or the managed gateway (all client-side); provider base classes/prompt infra live in the `@pranavraut033/llm-core` package (`packages/llm-core/`), ATS scoring logic in `@pranavraut033/ats-checker` (`packages/ats-checker/`)
-- **PDF export**: `@react-pdf/renderer` / `pdf-lib` (preview rendered with `pdfjs-dist`)
+- **LLM providers**: Ollama or one custom OpenAI-compatible endpoint (client-side); provider base classes/prompt infra live in the `@pranavraut033/llm-core` package (`packages/llm-core/`), ATS scoring logic in `@pranavraut033/ats-checker` (`packages/ats-checker/`)
+- **PDF export**: `@react-pdf/renderer` (preview rendered with `pdfjs-dist`)
 - **Drag & drop**: `@dnd-kit`
 - **Testing**: Vitest + Testing Library, Playwright for e2e
 
@@ -114,12 +118,10 @@ macOS builds are signed with an Apple Developer ID and notarized, so they need n
 **Why client-side LLM?**
 
 - API keys never leave the client (Tauri encrypted storage / `localStorage`), so they're never exposed to a server you don't control
-- No backend to host, rate-limit, or pay for — every user supplies their own provider key (or runs Ollama locally for free)
+- No backend to host, rate-limit, or pay for — the optional built-in AI uses your own endpoint key (or Ollama locally for free), and the main route needs no key in Udaan at all
 - Clean separation: the Next.js server only ever talks to SQLite
 
-The optional **managed provider** is an alternative to BYOK for users without their own key: `server/llm-gateway/` is a separate, self-hosted LiteLLM proxy (+ a Stripe webhook handler for prepaid credits) that the client talks to exactly like any other OpenAI-compatible endpoint — it doesn't change the Next.js server's DB-only role. See [server/llm-gateway/README.md](./server/llm-gateway/README.md) for self-hosting it.
-
-The optional **MCP server** (`src/mcp/`) is a third, purely additive way to drive the same flows: an external chat host (Claude Desktop, etc.) reasons on its own subscription while the server hands out this app's prompts and validates/persists results into the same local SQLite database — no LLM calls and no API keys touched inside the server itself. Off by default; see [docs/MCP.md](./docs/MCP.md).
+The optional **MCP server** (`src/mcp/`) is the main way to drive the same flows: an external chat host (Claude Desktop, etc.) reasons on its own subscription while the server hands out this app's prompts and validates/persists results into the same local SQLite database — no LLM calls and no API keys touched inside the server itself. Off by default; see [docs/MCP.md](./docs/MCP.md).
 
 ## Getting Started
 
@@ -151,7 +153,7 @@ The app reads a `.env` file for local database/server settings:
 | `DATABASE_URL` | `file:dev.db` | SQLite connection string used by Prisma |
 | `PORT`         | `3008`        | Port for the Next.js dev/start server   |
 
-AI provider API keys are **not** set via environment variables — add them in-app under `/settings`, where they're stored in Tauri's encrypted store (desktop) or `localStorage` (web). Ollama requires no key, just a local Ollama install. The managed provider talks to a LiteLLM gateway at `NEXT_PUBLIC_LLM_GATEWAY_URL` (defaults to `http://localhost:4000/v1`) — only relevant if you're self-hosting `server/llm-gateway/`.
+AI provider API keys are **not** set via environment variables — add them in-app under `/settings`, where they're stored in Tauri's encrypted store (desktop) or `localStorage` (web). Ollama requires no key, just a local Ollama install.
 
 ### Desktop build (Tauri)
 
@@ -163,13 +165,12 @@ npm run tauri build  # produces .dmg / .exe / .AppImage
 ## Usage Walkthrough
 
 1. Run `npm run dev` and open [http://localhost:3008](http://localhost:3008)
-2. Go to **Settings → Connect your AI** (`/settings/mcp`) and pick how you use AI — no API key needed for the first three:
+2. Go to **Settings → Connect your assistant** (`/settings#assistant`) and pick how you use AI — no API key needed for the first two:
    - **Claude Desktop or Codex** (ChatGPT plan): one click registers Udaan with the app; you then just chat with it.
    - **claude.ai in a browser** (any plan): get a private link and add it as a custom connector; it works while Udaan is open.
-   - **ChatGPT / Gemini in a browser** (any plan): copy-paste mode shows each prompt to paste into your chat, and you paste the answer back.
-   - **API key** (or Ollama, local): under _Advanced_ in Settings.
+   - **Built-in AI (optional)**: an OpenAI-compatible endpoint (base URL + key) or local Ollama, further down the same page.
 3. Go to **Profile** (`/profile`) and fill in your base profile
-4. Create a job (`/job/new`): paste a job description, pick a provider/model — the app parses the JD and generates a tailored resume and cover letter. (Or save it as a bookmark first from `/bookmarks` — parsing happens in the background — then click **Start tracking** later to jump straight to tailoring.)
+4. Create a job (`/job/new`): paste a job description or a link, then ask your connected assistant to tailor the resume and cover letter (or use the optional built-in AI). (Or save it as a bookmark first from `/bookmarks` — parsing happens in the background — then click **Start tracking** later to jump straight to tailoring.)
 5. Open the job (`/job/[jobId]`) and edit the result in the inline WYSIWYG editor — pick a template, tweak colors/fonts, or use the AI humanizer
 6. Export as PDF or TXT from the job page; browse past versions across jobs on the **Documents** page (`/documents`)
 
@@ -183,12 +184,8 @@ udaan/
 │   │   ├── job/new/              # Create job + AI generation (or promote a bookmark)
 │   │   ├── job/[jobId]/          # Job detail (Inline WYSIWYG editor)
 │   │   ├── documents/             # All generated resumes/cover letters + version history
-│   │   ├── emails/                # Tracked recruiting emails (optional Gmail connection)
-│   │   ├── opportunities/         # Postings split out of job-alert digests
 │   │   ├── profile/              # Base profile editor
-│   │   ├── find-jobs/            # Job search/browse
-│   │   ├── analytics/tokens/     # LLM token usage analytics
-│   │   └── settings/             # API key management
+│   │   └── settings/             # Connect your assistant, built-in AI, preferences, backup
 │   ├── actions/                  # Server Actions (Prisma CRUD only)
 │   ├── components/
 │   │   ├── job/templates/        # TemplateRenderer (dispatches to engine, falls back to modern-minimal)
@@ -204,7 +201,6 @@ udaan/
 ├── skills/resume-mcp/             # SKILL.md runbook for driving the MCP server's tool chain
 ├── packages/llm-core/             # LLM provider base classes, prompt resolver, registry (local package)
 ├── packages/ats-checker/          # ATS scoring/parsing logic (local package)
-├── server/llm-gateway/            # Optional self-hosted LiteLLM proxy for the managed provider
 ├── landing/                       # Astro marketing landing page (separate app)
 ├── prisma/schema.prisma          # Database schema
 ├── src-tauri/                    # Tauri desktop app
@@ -214,8 +210,7 @@ udaan/
     ├── UI_COMPONENTS_GUIDE.md
     ├── DISTRIBUTION.md
     ├── SECURITY_AUDIT.md
-    ├── FREE_SETUP.md               # Running the whole app for free (OpenRouter free tier, Ollama, MCP)
-    ├── EMAIL_TRACKING.md          # Google OAuth setup for the email job tracker
+    ├── FREE_SETUP.md               # Running the whole app for free (your assistant via MCP, Ollama, OpenAI-compatible endpoint)
     ├── MCP.md                     # MCP server setup, security, troubleshooting
     └── MCP_ARCHITECTURE.md        # MCP server internals: tool surface, request lifecycle, add_job draft state machine
 ```

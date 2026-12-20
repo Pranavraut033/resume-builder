@@ -1,12 +1,12 @@
 # Security Audit — resume-builder (Udaan)
 
 Date: 2026-07-17
-Scope: full repo (`src/`, `src-tauri/`, `server/llm-gateway/`, `packages/`, CI workflows, git history).
+Scope: full repo (`src/`, `src-tauri/`, `server/llm-gateway/` (since deleted), `packages/`, CI workflows, git history).
 Read-only pass. No fixes applied. Findings below carry hints for the next agent instead of prescribed fixes — verify current state before acting, don't act on the memory of this report alone.
 
 ## Threat model
 
-This is a **local-first desktop app** (Tauri wrapping a Next.js server bound to `127.0.0.1`, single local user, no auth layer by design — see `CLAUDE.md`'s "Server = database only, LLM = client only" rule). Untrusted inputs: pasted job descriptions/URLs, third-party job-site content scraped through an in-app embedded browser (`src-tauri/src/browser.rs`), and LLM responses. Secrets in scope: BYOK LLM API keys (meant to live in Tauri's encrypted store or dev-mode `localStorage`), and a _separate_ multi-tenant paid gateway (`server/llm-gateway/`, Stripe + LiteLLM) that has a different, internet-facing threat model from the desktop app itself — audited separately below, not folded into the "it's just local" assumption.
+This is a **local-first desktop app** (Tauri wrapping a Next.js server bound to `127.0.0.1`, single local user, no auth layer by design — see `CLAUDE.md`'s "Server = database only, LLM = client only" rule). Untrusted inputs: pasted job descriptions/URLs, third-party job-site content scraped through an in-app embedded browser (`src-tauri/src/browser.rs`, since deleted), and LLM responses. Secrets in scope: BYOK LLM API keys (meant to live in Tauri's encrypted store or dev-mode `localStorage`), and a _separate_ multi-tenant paid gateway (`server/llm-gateway/`, Stripe + LiteLLM; since deleted) that has a different, internet-facing threat model from the desktop app itself — audited separately below, not folded into the "it's just local" assumption.
 
 ---
 
@@ -27,18 +27,18 @@ This is a **local-first desktop app** (Tauri wrapping a Next.js server bound to 
 ### [High] macOS App Sandbox explicitly disabled
 
 - **Where**: `src-tauri/entitlements.plist:12-13` (`com.apple.security.app-sandbox` = `false`)
-- **What**: The shipped macOS app opts out of the sandbox entirely, alongside `csp: null` (next finding) and an embedded browser feature that loads arbitrary third-party origins (LinkedIn/Indeed/Glassdoor/etc., see `src-tauri/src/browser.rs`) into child webviews. If any other bug (e.g. the finding below on command ACLs, or a future XSS) is exploitable, the blast radius is materially larger without the sandbox.
+- **What**: The shipped macOS app opts out of the sandbox entirely, alongside `csp: null` (next finding) and an embedded browser feature that loads arbitrary third-party origins (LinkedIn/Indeed/Glassdoor/etc., see `src-tauri/src/browser.rs`, since deleted) into child webviews. If any other bug (e.g. the finding below on command ACLs, or a future XSS) is exploitable, the blast radius is materially larger without the sandbox.
 - **Notes for next agent**: Check whether this was disabled because the bundled Next server (`spawn_bundled_next_server` in `lib.rs`) needs filesystem/network access the sandbox would otherwise scope — the two entitlements already declared (`network.client`, `files.user-selected.read-write`) suggest a scoped sandbox should work. Try re-enabling `app-sandbox: true` with just those entitlements and see what actually breaks before concluding it's required to stay off.
 
 ### [Medium/High] CSP explicitly disabled in Tauri webview
 
 - **Where**: `src-tauri/tauri.conf.json` → `"security": { "csp": null }`
 - **What**: No Content-Security-Policy for the main window, which renders LLM output, pasted job content, and resume/cover-letter templates. A CSP is meaningful defense-in-depth against any XSS gap elsewhere (see the DOMPurify race finding below).
-- **Notes for next agent**: The main window loads only from `http://127.0.0.1:3008` (`frontendDist`/`devUrl` in `tauri.conf.json`), so a `default-src 'self'`-style policy is a reasonable starting point. Note the child job-site webviews created by `browser.rs` are separate `WebviewUrl::External` views not bound by the main window's CSP — a CSP here hardens the app UI, not the embedded browser (that surface needs its own hardening, if any, via the sandbox item above). Expect to iterate on allowances for Tailwind inline styles / react-pdf / TipTap before it's tight and non-breaking.
+- **Notes for next agent**: The main window loads only from `http://127.0.0.1:3008` (`frontendDist`/`devUrl` in `tauri.conf.json`), so a `default-src 'self'`-style policy is a reasonable starting point. Note the child job-site webviews created by `browser.rs` (since deleted) are separate `WebviewUrl::External` views not bound by the main window's CSP — a CSP here hardens the app UI, not the embedded browser (that surface needs its own hardening, if any, via the sandbox item above). Expect to iterate on allowances for Tailwind inline styles / react-pdf / TipTap before it's tight and non-breaking.
 
 ### [Medium] Custom Tauri commands not visibly covered by capability permissions
 
-- **Where**: `src-tauri/capabilities/default.json` permissions list vs. every `#[tauri::command]` in `src-tauri/src/browser.rs` (`browser_create_webview`, `browser_go_back`, `browser_reload`, `browser_get_url`, `browser_extract_content`, `browser_set_bounds`, `browser_destroy_all`), registered in `src-tauri/src/lib.rs:231-239`.
+- **Where**: `src-tauri/capabilities/default.json` permissions list vs. every `#[tauri::command]` in `src-tauri/src/browser.rs` (since deleted: `browser_create_webview`, `browser_go_back`, `browser_reload`, `browser_get_url`, `browser_extract_content`, `browser_set_bounds`, `browser_destroy_all`), registered in `src-tauri/src/lib.rs:231-239`.
 - **What**: `default.json` grants only `core:*`, `fs:*`, `process:*`, `stronghold:default`, `updater:*`, `opener:allow-open-url`. None of the seven app-defined `browser_*` commands appear as explicit permission entries or a wildcard covering app commands.
 - **Notes for next agent**: Verify against the exact Tauri version pinned (`@tauri-apps/cli` `^2.9.6` in `package.json`, check `src-tauri/Cargo.toml`) — Tauri v2's ACL behavior for app-defined (non-plugin) commands has evolved across minor versions, and `core:default` may implicitly cover the app's own commands in some configurations while plugin commands still need explicit grants. Cheapest way to resolve: try invoking `browser_create_webview` from the main window in a dev build — if it already works, this finding downgrades to "add explicit permissions for clarity/forward-compat," not a live gap. Also check `src-tauri/gen/schemas/` for an auto-generated allow-list this pass may have missed.
 
@@ -46,7 +46,7 @@ This is a **local-first desktop app** (Tauri wrapping a Next.js server bound to 
 
 - **Where**: `src/lib/htmlUtils.ts:1-22` (`sanitizeHtml`), consumed via `dangerouslySetInnerHTML` in `src/components/form/RichTextEditor/RichTextEditorContent.tsx:13`
 - **What**: `DOMPurify` is loaded with a fire-and-forget `import("dompurify").then(...)` at module scope. Until that promise resolves, the module-level `DOMPurify` variable is `null`. `sanitizeHtml()`'s branch condition is `typeof window === "undefined" || !DOMPurify` — so on the client, _before_ the dynamic import resolves, it silently takes the "server-side" fallback path (naive `<script>` strip + blanket tag-strip regex) even though it's running in a browser. That regex fallback is not a robust HTML sanitizer.
-- **Notes for next agent**: Window is likely one microtask/module-eval tick, but "narrow" isn't "safe" — this is a WYSIWYG editor rendering LLM-touched content (humanizer/tailoring output) on every job page load. Simplest fix direction: import `dompurify` statically instead of racing a dynamic import, unless there's a bundle-size reason for the lazy load that should be re-examined. Correlate with the `quill` XSS advisory in the npm-audit finding below — same component.
+- **Notes for next agent**: Window is likely one microtask/module-eval tick, but "narrow" isn't "safe" — this is a WYSIWYG editor rendering LLM-touched content (tailoring output) on every job page load. Simplest fix direction: import `dompurify` statically instead of racing a dynamic import, unless there's a bundle-size reason for the lazy load that should be re-examined. Correlate with the `quill` XSS advisory in the npm-audit finding below — same component.
 
 ### [Low/Medium] External-link guard doesn't scheme-allowlist before opening
 
@@ -62,7 +62,7 @@ This is a **local-first desktop app** (Tauri wrapping a Next.js server bound to 
 
 ### [Info] Managed-gateway `/success` redemption page and the `.p12`/`keys.enc` files on disk
 
-- **Where**: `server/llm-gateway/webhook-handler/index.js` `/success` route (GET); `resume-builder.p12`, `keys.enc` in repo root (both gitignored, present locally only)
+- **Where**: `server/llm-gateway/webhook-handler/index.js` (since deleted) `/success` route (GET); `resume-builder.p12`, `keys.enc` in repo root (both gitignored, present locally only)
 - **What**: `/success` renders the LiteLLM virtual key into an HTML page keyed only by Stripe's `session_id` query param. The webhook itself does correctly verify `stripe-signature` via `stripe.webhooks.constructEvent` before granting a key, and Stripe session IDs are long/random/single-purpose by design, so this is a defensible pattern rather than a bug as written.
 - **Notes for next agent**: Just confirm `session_id` isn't logged anywhere (reverse proxy access logs, error trackers, `Referer` leakage to a third-party script if one is ever added to that page) in a way that would let someone else replay the URL and steal the key. `resume-builder.p12` (code-signing cert, mode 600) and `keys.enc` (a local encrypted-key-store artifact) are correctly gitignored and untracked — confirmed, not a finding, noted so it's not re-checked from scratch next time.
 
@@ -85,13 +85,13 @@ This is a **local-first desktop app** (Tauri wrapping a Next.js server bound to 
 - **SQL injection**: no `$queryRaw`/`$executeRaw`/raw-query usage anywhere in `src/`, `server/`, `packages/` — Prisma's typed client is used exclusively. No surface found.
 - **Command injection**: the only `Command::new` call (`src-tauri/src/lib.rs:57`, `spawn_bundled_next_server`) runs with a fixed `"server.js"` arg and a `node_cmd` chosen from a hardcoded candidate list / `TAURI_NODE_PATH` env var — not derived from request/user input at runtime.
 - **Secrets in working tree / git history**: no live-looking secret patterns found (`gitleaks`/`trufflehog` not installed locally — hand-rolled greps only, re-run with a real scanner if one becomes available). Only `.env` and `.env.test.example` were ever committed, both non-sensitive. CI workflows (`build.yml`, `release.yml`) source `KEYCHAIN_PASSWORD` from `secrets.*`, never hardcoded.
-- **Webhook auth**: `server/llm-gateway/webhook-handler` correctly verifies the Stripe signature before trusting any payload.
+- **Webhook auth**: `server/llm-gateway/webhook-handler` (since deleted) correctly verifies the Stripe signature before trusting any payload.
 - **CORS**: no wildcard `Access-Control-Allow-Origin`; `next.config.ts` sets no CORS headers at all (not a hosted multi-origin API today).
 - **Auth/IDOR in Server Actions**: N/A by design, not an oversight — this is a local-first, single-user desktop app; `src/actions/` does only local SQLite CRUD with no session/auth layer, matching the architecture documented in `CLAUDE.md`. **Caveat for next agent**: if the web deployment mode (`npm run start`) is ever exposed beyond `localhost` to more than one user, every file in `src/actions/` needs a full IDOR/auth re-audit from scratch — none of it has ownership checks today because none was ever needed.
 
 ## Not applicable
 
-- No `#[tauri::command]` handlers outside `src-tauri/src/browser.rs` take path or shell arguments, so path-traversal/shell-argument-injection checks on handler inputs are covered by the ACL finding above rather than a separate section.
+- No `#[tauri::command]` handlers outside `src-tauri/src/browser.rs` (since deleted) take path or shell arguments, so path-traversal/shell-argument-injection checks on handler inputs are covered by the ACL finding above rather than a separate section.
 - Windows/Linux OS-sandbox equivalents (AppArmor/snap, Windows app manifest capabilities) — not configured in this repo (macOS-only signing/entitlements setup found); flag if Windows/Linux distribution is added later.
 
 ## Explicitly not re-verified this pass

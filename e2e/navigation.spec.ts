@@ -16,6 +16,6 @@ test("job/new shows the resume-tailoring form or the profile-required guard", as
   await expect(
     page
       .getByRole("heading", { name: "Tailor Your Resume" })
-      .or(page.getByRole("heading", { name: "Base Profile Required" }))
+      .or(page.getByRole("heading", { name: "How do you want to start?" }))
   ).toBeVisible();
 });

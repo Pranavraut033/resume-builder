@@ -122,23 +122,11 @@ touching the live install/DB:
   read, never rotated, when one already exists. Port 3009 is hardcoded (`lib.rs`), so canary and stable
   can't run at the same time.
 
-## Deep link (OAuth success page → app)
+## Single instance
 
-`tauri-plugin-deep-link` registers one URL scheme per build — `udaan` (`tauri.conf.json`) and `udaan-canary`
-(`canary.conf.json`), under `plugins.deep-link.desktop.schemes` — so the Gmail OAuth success page, which
-lives in the _system browser_, can launch the app. There is deliberately **no handler**: opening the URL
-just foregrounds the app, and the running app already picks up the sign-in by polling; it also raises its own
-window (`core:window:allow-set-focus`/`allow-unminimize` in `capabilities/default.json`) once the code arrives.
-
-- The page can't see which build started the flow, so `connectGmail.ts` tags the OAuth `state`
-  (`udaan~<random>` / `web~<random>`, `src/lib/email/appLink.ts`) and the route resolves it against an
-  allow-list — never echoing the raw value. The bundle-identifier → scheme map in `appLink.ts` must match the
-  two conf files.
-- **Not registered under `tauri dev` on macOS** — the scheme lives in the bundled app's `Info.plist`, so test
-  it in a built/installed app. Windows/Linux register at install.
 - **`tauri-plugin-single-instance` is intentionally absent.** Without it, on Windows/Linux the launch spawns a
   second process (which loses the port-3009 race and exits, per the section above) instead of focusing the
-  first — the in-app focus covers that. Don't add it without testing the updater's restart path end to end:
+  first. Don't add it without testing the updater's restart path end to end:
   `restart()` starts the new process while the old one still holds the single-instance lock.
 
 ## Rust sources (`src-tauri/src/`)
@@ -148,7 +136,6 @@ window (`core:window:allow-set-focus`/`allow-unminimize` in `capabilities/defaul
 | `main.rs`       | Binary entry point.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `lib.rs`        | App setup — `spawn_bundled_next_server`, `sync_database_schema`, `clear_quarantine`. On restart (e.g. after an update install), it kills the old bundled-server child and `.wait()`s for it before a new one spawns — without the wait, the new instance's bind can race a still-open port-3009 socket and the app exits before its window appears.                                                                                                                                                                                                          |
 | `keychain.rs`   | OS keychain access (`keyring`) for the per-install master key behind encrypted API-key storage — see [llm-runtime.md](llm-runtime.md).                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `browser.rs`    | In-app browser webview backing `/find-jobs/browse` (client side: `src/lib/browserWebview.ts`).                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `mcp_server.rs` | Hosts the MCP server process (client side: `src/lib/mcpServer.ts`, `src/store/mcpServerStore.ts`). Autostart checks for a stranger already bound to the MCP port (a leftover child from a prior instance whose `RunEvent::Exit` cleanup was skipped) before spawning, verifies the new child is still alive after the readiness probe passes, and gives first-launch-after-update a longer timeout for Gatekeeper's scan of the freshly-extracted Node binary. Autostart failures surface as a notification instead of being dropped silently in the logger. |
 
 ## Build scripts

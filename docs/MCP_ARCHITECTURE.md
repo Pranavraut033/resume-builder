@@ -29,7 +29,7 @@ graph TD
 
     DB["db.ts<br/>resolves DATABASE_URL, sets SQLite WAL<br/>MUST import first"]
 
-    SRV["server.ts — buildServer()<br/>14 tools, all business logic"]
+    SRV["server.ts — buildServer()<br/>12 tools, all business logic"]
 
     subgraph Support["src/mcp/ — support modules"]
         DRAFT["draft.ts<br/>in-memory add_job scratch state"]
@@ -63,26 +63,24 @@ graph TD
 
 ## 2. Tool surface
 
-14 tools, all registered in `buildServer()`. `readOnlyHint`/`idempotentHint`
+12 tools, all registered in `buildServer()`. `readOnlyHint`/`idempotentHint`
 annotations (native to `@modelcontextprotocol/sdk`) tell a host which calls
 are safe to retry or skip confirming.
 
-| Tool                    | Read-only?      | Purpose                                                                                |
-| ----------------------- | --------------- | -------------------------------------------------------------------------------------- |
-| `list_flows`            | ✅              | Static catalog of every flow and its purpose order                                     |
-| `get_prompt`            | ✅              | Resolve a purpose's `systemPrompt`/`userPrompt`/`outputSchema`                         |
-| `submit`                | ❌              | Validate → guard → persist a result; returns `nextPrompt` inline                       |
-| `apply_resume_ops`      | ❌ (idempotent) | Apply JSON-Patch-style ops to a job's resume                                           |
-| `align_resume_terms`    | ❌ (idempotent) | Additive-only term swaps from Deep Analysis findings                                   |
-| `list_profiles`         | ✅              | Base profiles, for `generate_cover_letter`'s/bookmark's profile disambiguation         |
-| `list_jobs`             | ✅              | Jobs already tracked in the app                                                        |
-| `list_opportunities`    | ✅              | Open job-alert postings as compact rows, filtered server-side (MCP-only)               |
-| `dismiss_opportunities` | ❌ (idempotent) | Dismiss or restore job-alert postings (MCP-only)                                       |
-| `fetch_url`             | ✅              | Fetch a job posting URL server-side (SSRF-guarded) when a host's own fetch is blocked  |
-| `get_job_state`         | ✅              | A job's details, resume path-lines, Skim score, cover-letter presence                  |
-| `get_profile`           | ✅              | Full base-profile content + pathLines (MCP-only, see §5)                               |
-| `preview_profile_edit`  | ✅              | Dry-run profile edit ops, returns a before/after diff, writes nothing (MCP-only)       |
-| `apply_profile_edit`    | ❌              | Persist profile edit ops — requires `confirm: true`, warns to back up first (MCP-only) |
+| Tool                   | Read-only?      | Purpose                                                                                |
+| ---------------------- | --------------- | -------------------------------------------------------------------------------------- |
+| `list_flows`           | ✅              | Static catalog of every flow and its purpose order                                     |
+| `get_prompt`           | ✅              | Resolve a purpose's `systemPrompt`/`userPrompt`/`outputSchema`                         |
+| `submit`               | ❌              | Validate → guard → persist a result; returns `nextPrompt` inline                       |
+| `apply_resume_ops`     | ❌ (idempotent) | Apply JSON-Patch-style ops to a job's resume                                           |
+| `align_resume_terms`   | ❌ (idempotent) | Additive-only term swaps from Deep Analysis findings                                   |
+| `list_profiles`        | ✅              | Base profiles, for `generate_cover_letter`'s/bookmark's profile disambiguation         |
+| `list_jobs`            | ✅              | Jobs already tracked in the app                                                        |
+| `fetch_url`            | ✅              | Fetch a job posting URL server-side (SSRF-guarded) when a host's own fetch is blocked  |
+| `get_job_state`        | ✅              | A job's details, resume path-lines, Skim score, cover-letter presence                  |
+| `get_profile`          | ✅              | Full base-profile content + pathLines (MCP-only, see §5)                               |
+| `preview_profile_edit` | ✅              | Dry-run profile edit ops, returns a before/after diff, writes nothing (MCP-only)       |
+| `apply_profile_edit`   | ❌              | Persist profile edit ops — requires `confirm: true`, warns to back up first (MCP-only) |
 
 There is deliberately no `validate` tool — `submit` already runs the same
 schema check before persisting, so a failed `submit` doubles as the dry
@@ -274,10 +272,6 @@ graph TD
         A4 --> A5["apply_resume_ops(jobId, ops)"]
     end
 
-    subgraph humanize["humanize"]
-        H1["get_prompt(humanize_content,<br/>input.userInput REQUIRED —<br/>no DB fallback, throws if missing)"] --> H2["submit(...)"]
-    end
-
     subgraph cover_letter["cover_letter"]
         C1["get_prompt(generate_cover_letter, jobId)"] --> C2["submit(...)"]
     end
@@ -308,8 +302,8 @@ content (a `ResumeJSON` under a non-schema `label` field — see
 `src/actions/profile.ts`) exactly the same way `apply_resume_ops` does
 against a `Resume` row's.
 
-This is MCP-only by design — the in-app chat has its own Profile page UI,
-so there's no matching `IntentLabel`. `apply_profile_edit` refuses to write
+This is MCP-only by design — the app has its own Profile page UI.
+`apply_profile_edit` refuses to write
 unless the SAME call passes `confirm: true`; its description and its
 refusal both tell the calling host to have the user back up first via Settings →
 "Backup & Restore" (the existing full-database JSON export) before
@@ -453,5 +447,5 @@ classDiagram
 Reused (not MCP-specific): `src/lib/db/job.ts` (Prisma reads/writes with no
 `next/cache` import, so the MCP bundle never needs Next resolvable at
 runtime), `src/lib/llm/prompts/` (the same template/prompt system the
-in-app chat uses), `src/lib/resume/editor.ts` (`applyResumeOps`,
+app's own AI buttons use), `src/lib/resume/editor.ts` (`applyResumeOps`,
 `resumePathLines`), `src/lib/proofread/lint.ts`.
