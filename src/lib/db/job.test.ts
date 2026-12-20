@@ -32,6 +32,9 @@ let saveFitCheck: typeof import("./job").saveFitCheck;
 let saveFitCheckForJob: typeof import("./job").saveFitCheckForJob;
 let getAllJob: typeof import("./job").getAllJob;
 let deleteBookmarksOlderThan: typeof import("./job").deleteBookmarksOlderThan;
+let setDefaultCustomization: typeof import("./job").setDefaultCustomization;
+let updateOrCreateCustomization: typeof import("./job").updateOrCreateCustomization;
+let updateJobReaderPersona: typeof import("./job").updateJobReaderPersona;
 
 beforeAll(async () => {
   cleanupDbFiles();
@@ -52,6 +55,9 @@ beforeAll(async () => {
     saveFitCheckForJob,
     getAllJob,
     deleteBookmarksOlderThan,
+    setDefaultCustomization,
+    updateOrCreateCustomization,
+    updateJobReaderPersona,
   } = await import("./job"));
 }, 60_000);
 
@@ -61,7 +67,6 @@ afterAll(async () => {
 });
 
 async function wipeAllTables() {
-  await prisma.tokenUsage.deleteMany();
   await prisma.resumeSnapshot.deleteMany();
   await prisma.job.deleteMany();
   await prisma.coverLetter.deleteMany();
@@ -217,14 +222,9 @@ const atsAnalysis: DocumentAnalysisJSON = {
 };
 
 const fitCheck: FitCheckJSON = {
-  v: 2,
+  v: 3,
   fit_level: "stretch",
-  verdict: "Solid backend depth, thin on Kafka scale.",
-  knockout_risks: [],
-  gaps: [],
-  strengths: [
-    { requirement: "PostgreSQL", evidence: "6 years on payments platform" },
-  ],
+  first_impression: "Good match on page one.",
 };
 
 describe("attachGeneratedMaterials", () => {
@@ -255,6 +255,135 @@ describe("attachGeneratedMaterials", () => {
 
     const coverLetter = await getCoverLetterByJobId(jobId);
     expect(coverLetter.contentText).toBe("some text");
+  });
+});
+
+describe("updateJobReaderPersona", () => {
+  beforeEach(async () => {
+    await wipeAllTables();
+  });
+
+  const persona = {
+    role: "hr_screener" as const,
+    seniority: "HR generalist",
+    scansFor: ["Deutsch C1"],
+    putOffBy: [],
+    tone: "formal" as const,
+    language: "de" as const,
+    evidence: [],
+  };
+
+  it("changes only readerPersona and can clear it", async () => {
+    const { jobId } = await createJob({ jobDetails, status: "BOOKMARKED" });
+    const before = await getJob(jobId);
+
+    await updateJobReaderPersona(jobId, persona);
+    const after = await getJob(jobId);
+    expect(after.details.readerPersona).toEqual(persona);
+    expect({ ...after.details, readerPersona: undefined }).toEqual({
+      ...before.details,
+      readerPersona: undefined,
+    });
+    expect(after.status).toBe(before.status);
+
+    await updateJobReaderPersona(jobId, null);
+    expect((await getJob(jobId)).details.readerPersona).toBeNull();
+  });
+
+  it("rejects an invalid role and writes nothing", async () => {
+    const { jobId } = await createJob({ jobDetails, status: "BOOKMARKED" });
+    await updateJobReaderPersona(jobId, persona);
+
+    await expect(
+      updateJobReaderPersona(jobId, {
+        ...persona,
+        role: "ceo",
+      } as unknown as typeof persona)
+    ).rejects.toThrow();
+    expect((await getJob(jobId)).details.readerPersona).toEqual(persona);
+  });
+});
+
+describe("default customization", () => {
+  beforeEach(async () => {
+    await wipeAllTables();
+  });
+
+  const look = {
+    template: "tech-sidebar",
+    pageFormat: "letter",
+    fontSize: "large",
+    fontFamily: "Lora",
+    lineHeight: "small",
+    colors: "#111111,#222222,#333333,#444444,#555555",
+    marginSize: "wide",
+    background: "none",
+    dateFormat: "locale",
+    themeJson: null,
+    fitToPage: true,
+    coverLetterTemplate: null,
+  };
+
+  it("new jobs start with the default look and isDefault false", async () => {
+    await setDefaultCustomization(look);
+    const { jobId } = await createJob({
+      jobDetails,
+      tailoredResume: makeResume(),
+      coverLetterText: "hi",
+    });
+
+    const rows = [
+      (await getResumeByJobId(jobId)).customizations,
+      (await getCoverLetterByJobId(jobId)).customizations,
+    ];
+    for (const row of rows) {
+      expect(row).toMatchObject(look);
+      expect(row.isDefault).toBe(false);
+    }
+  });
+
+  it("calling setDefaultCustomization twice leaves one isDefault row with the latest values", async () => {
+    await setDefaultCustomization(look);
+    await setDefaultCustomization({ ...look, fontFamily: "Inter" });
+
+    const defaults = await prisma.customization.findMany({
+      where: { isDefault: true },
+    });
+    expect(defaults).toHaveLength(1);
+    expect(defaults[0].fontFamily).toBe("Inter");
+  });
+
+  it("updateOrCreateCustomization cannot set isDefault", async () => {
+    const { jobId } = await createJob({
+      jobDetails,
+      tailoredResume: makeResume(),
+    });
+    const { customizations } = await getResumeByJobId(jobId);
+
+    await updateOrCreateCustomization({ ...customizations, isDefault: true });
+
+    expect(
+      await prisma.customization.count({ where: { isDefault: true } })
+    ).toBe(0);
+  });
+
+  it("updateOrCreateCustomization adds no resume snapshot", async () => {
+    const { jobId } = await createJob({
+      jobDetails,
+      tailoredResume: makeResume(),
+    });
+    const { customizations } = await getResumeByJobId(jobId);
+
+    await updateOrCreateCustomization({ ...customizations, fontSize: "small" });
+
+    expect(await prisma.resumeSnapshot.count()).toBe(0);
+    expect(
+      (
+        await prisma.customization.findUniqueOrThrow({
+          where: { id: customizations.id },
+        })
+      ).fontSize
+    ).toBe("small");
   });
 });
 

@@ -17,7 +17,8 @@ import {
   DocumentAnalysisSchema,
 } from "@/types/documentAnalysis";
 import { FitCheckJSON, FitCheckSchema } from "@/types/fitCheck";
-import { JobStatus } from "@/types/job";
+import { JobStatus, JOB_STATUSES } from "@/types/job";
+import { ReaderPersona, ReaderPersonaSchema } from "@/types/readerPersona";
 import {
   ResumeJSON,
   JobDetailsJSON,
@@ -45,7 +46,7 @@ export type JobData = Omit<Job, "baseProfileAnalysis"> & {
  */
 /**
  * Parse a stored DocumentAnalysisJSON blob, falling back to null (and
- * logging) on any failure — including a pre-v:2 blob that no longer
+ * logging) on any failure — including a pre-v:3 blob that no longer
  * matches the schema. Mirrors getJob()'s own inline baseProfileAnalysis
  * guard below; factored out so getResumeByJobId/createResume don't each
  * carry an unguarded `.parse()` that would crash the whole page load on a
@@ -67,7 +68,7 @@ function safeParseDocumentAnalysis(
 /**
  * Same contract as safeParseDocumentAnalysis above, for FitCheck blobs.
  * Uses safeParse (not parse+catch) because FitCheckSchema's `v: z.literal(2)`
- * deliberately rejects pre-v:2 rows — that's an expected "predates the new
+ * deliberately rejects pre-v:3 rows — that's an expected "predates the new
  * format, re-run it" case, not a parse bug.
  */
 function safeParseFitCheck(
@@ -169,7 +170,7 @@ export async function getResumeByJobId(
           education: normalizeEducation(contentJson.education),
         },
         // Guarded like getJob()'s baseProfileAnalysis above: a stale
-        // pre-v:2 blob must fall back to null and let the drawer's own
+        // pre-v:3 blob must fall back to null and let the drawer's own
         // "predates the new format, re-run it" empty state handle it — not
         // throw and take down the whole job-editor page load with it.
         atsAnalysis: safeParseDocumentAnalysis(
@@ -196,14 +197,15 @@ export async function getCoverLetterByJobId(
     })
     .then(async (job) => {
       if (!job.coverLetter) {
+        const defaults = await getDefaultCustomization();
         const coverLetter = await prisma.coverLetter.create({
           data: {
             contentText: "",
-            customizations: { create: { ...DEFAULT_CUSTOMIZATION } },
+            customizations: { create: defaults },
           },
           include: { customizations: true },
         });
-        prisma.job.update({
+        await prisma.job.update({
           where: { id: jobId },
           data: { coverLetterId: coverLetter.id },
         });
@@ -221,7 +223,6 @@ export type JobRecord = Job & {
   status: JobStatus;
   fitCheck: { contentJson: string } | null;
   resume: { fitCheck: { contentJson: string } | null } | null;
-  emails?: { id: number; stage: string | null; actionRequired: boolean }[];
 };
 
 export async function getAllJob(
@@ -235,7 +236,6 @@ export async function getAllJob(
       contact: true,
       fitCheck: true,
       resume: { select: { fitCheck: { select: { contentJson: true } } } },
-      emails: { select: { id: true, stage: true, actionRequired: true } },
     },
   });
 
@@ -249,8 +249,55 @@ export async function getAllJob(
  */
 export async function findJobByUrl(
   url: string
-): Promise<{ id: number } | null> {
-  return prisma.job.findFirst({ where: { url }, select: { id: true } });
+): Promise<{ id: number; status: string; createdAt: Date } | null> {
+  return prisma.job.findFirst({
+    where: { url },
+    select: { id: true, status: true, createdAt: true },
+  });
+}
+
+/** Next-free status write (the action wrapper adds revalidation). */
+export async function updateJobStatus(id: number, status: JobStatus) {
+  if (!JOB_STATUSES.includes(status)) {
+    throw new Error(`Invalid job status: ${status}`);
+  }
+  await prisma.job.update({ where: { id }, data: { status } });
+  return { success: true };
+}
+
+/** Next-free notes write; null or empty clears the notes. */
+export async function updateJobNotes(id: number, notes: string | null) {
+  await prisma.job.update({ where: { id }, data: { notes: notes || null } });
+  return { success: true };
+}
+
+/**
+ * Replace (or clear, with null) who the job's reader is guessed to be. Only
+ * `readerPersona` inside `jobDetailsJson` changes; every other field is
+ * written back as stored. Throws on an invalid persona, nothing is written.
+ */
+export async function updateJobReaderPersona(
+  id: number,
+  persona: ReaderPersona | null
+) {
+  const readerPersona =
+    persona === null ? null : ReaderPersonaSchema.parse(persona);
+  const job = await prisma.job.findUniqueOrThrow({
+    where: { id },
+    select: { jobDetailsJson: true },
+  });
+  const details = JSON.parse(job.jobDetailsJson) as Record<string, unknown>;
+  await prisma.job.update({
+    where: { id },
+    data: { jobDetailsJson: JSON.stringify({ ...details, readerPersona }) },
+  });
+  return { success: true };
+}
+
+/** Next-free delete (cascades to resume and cover letter). */
+export async function deleteJob(id: number) {
+  await prisma.job.delete({ where: { id } });
+  return { success: true };
 }
 
 /**
@@ -357,11 +404,13 @@ export async function createJob(input: {
     };
   }
 
+  const defaults = await getDefaultCustomization();
+
   if (tailoredResume) {
     data.resume = {
       create: {
         contentJson: JSON.stringify(tailoredResume),
-        customizations: { create: { ...DEFAULT_CUSTOMIZATION } },
+        customizations: { create: defaults },
       },
     };
   }
@@ -370,7 +419,7 @@ export async function createJob(input: {
     data.coverLetter = {
       create: {
         contentText: coverLetterText,
-        customizations: { create: { ...DEFAULT_CUSTOMIZATION } },
+        customizations: { create: defaults },
       },
     };
   }
@@ -399,12 +448,13 @@ export async function attachGeneratedMaterials(
   const { tailoredResume, coverLetterText, atsAnalysis, status } = input;
 
   const data: Parameters<typeof prisma.job.update>[0]["data"] = {};
+  const defaults = await getDefaultCustomization();
 
   if (tailoredResume) {
     data.resume = {
       create: {
         contentJson: JSON.stringify(tailoredResume),
-        customizations: { create: { ...DEFAULT_CUSTOMIZATION } },
+        customizations: { create: defaults },
       },
     };
   }
@@ -413,7 +463,7 @@ export async function attachGeneratedMaterials(
     data.coverLetter = {
       create: {
         contentText: coverLetterText,
-        customizations: { create: { ...DEFAULT_CUSTOMIZATION } },
+        customizations: { create: defaults },
       },
     };
   }
@@ -437,8 +487,9 @@ export async function attachGeneratedMaterials(
 // sync manually): that function stays untouched there since it has its own
 // public contract, but importing it here would pull in the Next cache
 // module via that "use server" file's top-level import.
-async function updateOrCreateCustomization({
+export async function updateOrCreateCustomization({
   id,
+  isDefault: _isDefault, // never writable here: only setDefaultCustomization owns it
   ...rest
 }: SanitizedCustomization): Promise<Customization> {
   validateCustomization(rest);
@@ -456,6 +507,54 @@ async function updateOrCreateCustomization({
       createdAt: new Date(),
       updatedAt: new Date(),
     },
+  });
+}
+
+export type CustomizationValues = Omit<
+  SanitizedCustomization,
+  "id" | "createdAt" | "updatedAt" | "isDefault"
+>;
+
+function stripCustomizationMeta(
+  c: SanitizedCustomization
+): CustomizationValues {
+  const {
+    id: _id,
+    createdAt: _createdAt,
+    updatedAt: _updatedAt,
+    isDefault: _isDefault,
+    ...values
+  } = c;
+  return values;
+}
+
+/** Look applied to new jobs: the `isDefault` row's fields, else the built-in. */
+export async function getDefaultCustomization(): Promise<CustomizationValues> {
+  const row = await prisma.customization.findFirst({
+    where: { isDefault: true },
+  });
+  return stripCustomizationMeta(row ?? DEFAULT_CUSTOMIZATION);
+}
+
+/** Upsert the single `isDefault` row (attached to no resume or cover letter). */
+export async function setDefaultCustomization(
+  input: SanitizedCustomization
+): Promise<void> {
+  const values = stripCustomizationMeta(input);
+  validateCustomization(values);
+  await prisma.$transaction(async (tx) => {
+    const existing = await tx.customization.findFirst({
+      where: { isDefault: true },
+      select: { id: true },
+    });
+    if (existing) {
+      await tx.customization.update({
+        where: { id: existing.id },
+        data: { ...values, updatedAt: new Date() },
+      });
+    } else {
+      await tx.customization.create({ data: { ...values, isDefault: true } });
+    }
   });
 }
 
@@ -636,15 +735,71 @@ export async function updateCoverLetter(
   return { success: true };
 }
 
+/** List saved version snapshots for a job's resume, newest first. */
+export async function getResumeSnapshots(jobId: number) {
+  const job = await prisma.job.findUniqueOrThrow({
+    where: { id: jobId },
+    select: {
+      resume: {
+        select: {
+          snapshots: {
+            orderBy: { createdAt: "desc" },
+            select: { id: true, label: true, createdAt: true },
+          },
+        },
+      },
+    },
+  });
+
+  return job.resume?.snapshots ?? [];
+}
+
+/** Restore a resume to a prior snapshot, snapshotting the current content first. */
+export async function restoreResumeSnapshot(
+  jobId: number,
+  snapshotId: number
+): Promise<ResumeJSON> {
+  const job = await prisma.job.findUniqueOrThrow({
+    where: { id: jobId },
+    select: { resume: { select: { id: true, contentJson: true } } },
+  });
+
+  if (!job.resume) {
+    throw new Error(`Resume not found for job ${jobId}`);
+  }
+
+  const snapshot = await prisma.resumeSnapshot.findUniqueOrThrow({
+    where: { id: snapshotId },
+  });
+
+  if (snapshot.resumeId !== job.resume.id) {
+    throw new Error(`Snapshot ${snapshotId} does not belong to job ${jobId}`);
+  }
+
+  await snapshotResume(job.resume.id, job.resume.contentJson, "Before restore");
+  await prisma.resume.update({
+    where: { id: job.resume.id },
+    data: { contentJson: snapshot.contentJson, updatedAt: new Date() },
+  });
+
+  const restored = JSON.parse(snapshot.contentJson) as ResumeJSON;
+  return {
+    ...restored,
+    skills: normalizeSkills(restored.skills),
+    education: normalizeEducation(restored.education),
+  };
+}
+
 export async function createResume(
   resume: ResumeJSON,
   jobId: number
 ): Promise<ResumeWithDetails> {
+  const defaults = await getDefaultCustomization();
   return await prisma.resume
     .create({
       data: {
         contentJson: JSON.stringify(resume),
-        customizations: { create: { ...DEFAULT_CUSTOMIZATION } },
+        customizations: { create: defaults },
         jobs: { connect: { id: jobId } },
       },
       include: { customizations: true, atsAnalysis: true },

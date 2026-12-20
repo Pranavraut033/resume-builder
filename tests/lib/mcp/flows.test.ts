@@ -32,7 +32,6 @@ describe("nextPurposeFor", () => {
 
   it("terminates flows whose remaining steps are apply_resume_ops/align_resume_terms, not another purpose", () => {
     expect(nextPurposeFor("extract_fields_to_edit")).toBeNull();
-    expect(nextPurposeFor("humanize_content")).toBeNull();
   });
 
   it("terminates analyze_fit (it has no apply path at all)", () => {
@@ -47,11 +46,22 @@ describe("FLOW_CATALOG", () => {
       "add_job",
       "edit",
       "document_fix",
-      "humanize",
       "cover_letter",
       "bookmark",
       "fit_check",
+      "review",
+      "audit_profile",
     ]);
+  });
+
+  it("orders review as analyze_fit then analyze_document, leaving the two single-purpose flows as they were", () => {
+    const flow = (name: string) => FLOW_CATALOG.find((f) => f.name === name);
+    expect(flow("review")?.purposes).toEqual([
+      "analyze_fit",
+      "analyze_document",
+    ]);
+    expect(flow("fit_check")?.purposes).toEqual(["analyze_fit"]);
+    expect(flow("document_fix")?.purposes).toEqual(["analyze_document"]);
   });
 
   it("orders bookmark as a single parse_job step (no chain — persistence is a submit-time flag, not a next purpose)", () => {

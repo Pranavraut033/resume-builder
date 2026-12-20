@@ -10,6 +10,8 @@ export default defineConfig({
   entry: {
     stdio: "src/mcp/stdio.ts",
     http: "src/mcp/http.ts",
+    // Only for scripts/mcp-render-smoke.mjs; not shipped.
+    render: "src/mcp/render.ts",
   },
   outDir: "dist-mcp",
   // CJS (not ESM) specifically so the output lands as plain `.js` without
@@ -28,6 +30,17 @@ export default defineConfig({
   // require(); keep it (and the two DB submodule packages, which have their
   // own native/optional deps) external and let Node resolve them from
   // node_modules at runtime instead.
+  // PDF rendering is loaded lazily (`import()` in src/mcp/render.ts), so it is
+  // never `require()`d while prepareTauriServer.mjs traces the entry points
+  // and an external copy would be missing from the packaged app. Bundle it.
+  // react and @react-pdf/renderer must stay together, so both are inlined.
+  noExternal: [
+    "@react-pdf/renderer",
+    "react",
+    "linkedom",
+    "pdfjs-dist",
+    "dompurify",
+  ],
   external: [
     "better-sqlite3",
     "@prisma/client",

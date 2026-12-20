@@ -142,4 +142,80 @@ describe("fetchJobDescriptionFromUrl", () => {
         .filter(Boolean)
     ).toEqual(["Backend Engineer", duties, "Kafka", "Go"]);
   });
+
+  it("fails with a paste hint instead of returning a JavaScript shell as the job", async () => {
+    mockedLookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
+    global.fetch = vi.fn().mockResolvedValueOnce({
+      status: 200,
+      ok: true,
+      headers: new Headers({ "content-type": "text/html" }),
+      text: async () =>
+        '<html><head><title>Jobs</title></head><body><noscript>You need to enable JavaScript to run this app.</noscript><div id="root"></div></body></html>',
+    }) as unknown as typeof fetch;
+
+    const result = await fetchJobDescriptionFromUrl("https://example.com/job");
+
+    expect(result).toEqual({
+      success: false,
+      error:
+        "This page needs JavaScript to show the job. Paste the job text instead.",
+    });
+  });
+
+  it("reads a known applicant-system posting from its API, not the JavaScript page", async () => {
+    mockedLookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
+    const fetchSpy = vi.fn().mockResolvedValueOnce({
+      status: 200,
+      ok: true,
+      json: async () => ({
+        jobs: [
+          {
+            id: "j1",
+            title: "Backend Engineer",
+            location: "Berlin",
+            descriptionPlain:
+              "Own the payments platform from design to production, together with a small team.",
+          },
+        ],
+      }),
+    });
+    global.fetch = fetchSpy as unknown as typeof fetch;
+
+    const result = await fetchJobDescriptionFromUrl(
+      "https://jobs.ashbyhq.com/acme/j1"
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.content).toContain("Backend Engineer");
+    expect(result.content).toContain("Own the payments platform");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy.mock.calls[0][0]).toBe(
+      "https://api.ashbyhq.com/posting-api/job-board/acme"
+    );
+    expect(fetchSpy.mock.calls[0][1]).toMatchObject({ redirect: "manual" });
+  });
+
+  it("falls back to the page fetch when the applicant-system API fails", async () => {
+    mockedLookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValueOnce({ status: 500, ok: false })
+      .mockResolvedValueOnce({
+        status: 200,
+        ok: true,
+        headers: new Headers({ "content-type": "text/html" }),
+        text: async () =>
+          "<html><body><noscript>Please enable JavaScript to view this page.</noscript></body></html>",
+      });
+    global.fetch = fetchSpy as unknown as typeof fetch;
+
+    const result = await fetchJobDescriptionFromUrl(
+      "https://jobs.ashbyhq.com/acme/j1"
+    );
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy.mock.calls[1][0]).toBe("https://jobs.ashbyhq.com/acme/j1");
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/needs JavaScript/);
+  });
 });

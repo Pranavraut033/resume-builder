@@ -2,6 +2,13 @@
 
 import dns from "node:dns";
 
+import {
+  detectAts,
+  fetchAtsPosting,
+  htmlToText,
+  looksLikeJsShell,
+} from "@/lib/jobs/atsFetch";
+
 /**
  * Server action to fetch and extract job description content from a URL
  * Uses server-side fetch to avoid CORS issues and perform basic HTML parsing
@@ -112,6 +119,24 @@ async function validateUrlIsSafe(
 }
 
 /**
+ * fetch for the ATS API requests: same host check as the page fetch, no
+ * redirect following (a redirect counts as a failed request), same timeout.
+ */
+async function guardedFetch(
+  url: string,
+  init?: RequestInit
+): Promise<Response> {
+  const target = new URL(url);
+  const check = await validateUrlIsSafe(target);
+  if (!check.safe) throw new Error(check.error);
+  return fetch(target.toString(), {
+    ...init,
+    redirect: "manual",
+    signal: AbortSignal.timeout(10000),
+  });
+}
+
+/**
  * Fetches content from a URL and extracts text content
  * This is a basic implementation that strips HTML tags
  * For production, consider using cheerio or similar for better extraction
@@ -134,6 +159,28 @@ export async function fetchJobDescriptionFromUrl(
     const initialCheck = await validateUrlIsSafe(validatedUrl);
     if (!initialCheck.safe) {
       return { success: false, error: initialCheck.error };
+    }
+
+    // Known applicant systems are JavaScript apps: read the posting from their
+    // public API instead. Any failure falls through to the page fetch below.
+    const ats = detectAts(validatedUrl.toString());
+    if (ats) {
+      try {
+        const posting = await fetchAtsPosting(ats, guardedFetch);
+        const content = [
+          posting.title,
+          [posting.company, posting.location].filter(Boolean).join(" - "),
+          "",
+          posting.description,
+        ]
+          .join("\n")
+          .trim();
+        if (posting.description.length >= 50) {
+          return { success: true, content };
+        }
+      } catch {
+        // fall back to the HTML path
+      }
     }
 
     // Manually follow redirects, re-validating each hop's target so an
@@ -236,42 +283,17 @@ export async function fetchJobDescriptionFromUrl(
         : html;
 
     // Basic text extraction - remove script/style tags and strip HTML
-    const textContent = mainContent
-      // Remove script tags and their content
-      .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
-      // Remove style tags and their content
-      .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, "")
-      // Remove HTML comments
-      .replace(/<!--[\s\S]*?-->/g, "")
-      // Drop nav/header/footer/aside/form chrome (site nav, cookie banners,
-      // related-jobs rails, sign-in prompts) - not part of the job
-      // description itself.
-      .replace(/<nav\b[^<]*(?:(?!<\/nav>)<[^<]*)*<\/nav>/gi, "")
-      .replace(/<header\b[^<]*(?:(?!<\/header>)<[^<]*)*<\/header>/gi, "")
-      .replace(/<footer\b[^<]*(?:(?!<\/footer>)<[^<]*)*<\/footer>/gi, "")
-      .replace(/<aside\b[^<]*(?:(?!<\/aside>)<[^<]*)*<\/aside>/gi, "")
-      .replace(/<form\b[^<]*(?:(?!<\/form>)<[^<]*)*<\/form>/gi, "")
-      // Keep line breaks where the page had blocks: this text is stored and
-      // shown as the job description, not just parsed.
-      .replace(/\s+/g, " ")
-      .replace(
-        /<(?:br|\/?(?:p|div|li|ul|ol|h[1-6]|section|article|tr|table))\b[^>]*>/gi,
-        "\n"
-      )
-      // Remove all HTML tags
-      .replace(/<[^>]+>/g, " ")
-      // Decode common HTML entities
-      .replace(/&nbsp;/g, " ")
-      .replace(/&amp;/g, "&")
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
-      // Collapse spaces and blank lines
-      .replace(/[^\S\n]+/g, " ")
-      .replace(/ ?\n[ \n]*/g, "\n")
-      // Trim
-      .trim();
+    const textContent = htmlToText(mainContent);
+
+    // A JavaScript app's empty shell is not a job description, however
+    // "successful" the fetch was.
+    if (looksLikeJsShell(textContent)) {
+      return {
+        success: false,
+        error:
+          "This page needs JavaScript to show the job. Paste the job text instead.",
+      };
+    }
 
     if (!textContent || textContent.length < 50) {
       return {

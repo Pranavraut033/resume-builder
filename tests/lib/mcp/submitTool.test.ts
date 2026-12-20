@@ -158,26 +158,10 @@ const documentAnalysis: DocumentAnalysisJSON = {
 };
 
 const fitCheck: FitCheckJSON = {
-  v: 2,
+  v: 3,
   fit_level: "stretch",
-  verdict:
-    "Solid backend fundamentals, but no evidence of the Kafka-scale streaming work this role needs.",
-  knockout_risks: [],
-  gaps: [
-    {
-      requirement: "5+ years operating Kafka at scale",
-      severity: "major",
-      gap_type: "seniority",
-      evidence_in_resume: "Owns the checkout and payments platform.",
-      solution: "Quantify the Kafka throughput/scale you actually owned.",
-    },
-  ],
-  strengths: [
-    {
-      requirement: "Backend ownership",
-      evidence: "Owns the checkout and payments platform.",
-    },
-  ],
+  first_impression:
+    "Solid backend fundamentals, but I see no sign of the Kafka-scale streaming work this role needs.",
 };
 
 function makeDeps(overrides: Partial<McpDeps> = {}): McpDeps {
@@ -195,6 +179,7 @@ function makeDeps(overrides: Partial<McpDeps> = {}): McpDeps {
     updateResume: vi.fn().mockResolvedValue({ success: true }),
     saveAtsAnalysis: vi.fn().mockResolvedValue({ success: true }),
     updateCoverLetter: vi.fn().mockResolvedValue({ success: true }),
+    getResumeRules: vi.fn().mockResolvedValue({}),
     ...overrides,
   } as unknown as McpDeps;
 }
@@ -389,29 +374,6 @@ describe("submitTool — client-stringified result", () => {
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("unreachable");
     expect(result.errors[0]).toMatch(/truncated or malformed in transit/);
-  });
-});
-
-describe("get_prompt — humanize_content requires input.userInput", () => {
-  it("throws a clear error instead of silently rendering an empty CONTENT block", async () => {
-    const deps = makeDeps();
-
-    await expect(
-      getPromptTool(deps, { purpose: "humanize_content" })
-    ).rejects.toThrow(/requires input.userInput/);
-  });
-
-  it("succeeds and inlines the text once input.userInput is supplied", async () => {
-    const deps = makeDeps();
-
-    const result = await getPromptTool(deps, {
-      purpose: "humanize_content",
-      input: { userInput: "Successfully leveraged Go to build a queue." },
-    });
-
-    expect(result.userPrompt).toContain(
-      "Successfully leveraged Go to build a queue."
-    );
   });
 });
 
@@ -795,12 +757,12 @@ describe("submitTool — analyze_fit", () => {
     expect(deps.saveAtsAnalysis).not.toHaveBeenCalled();
   });
 
-  it("returns { ok: false, errors } when strengths is empty (violates .min(1))", async () => {
+  it("returns { ok: false, errors } when first_impression is empty", async () => {
     const deps = makeDeps();
 
     const result = await submitTool(deps, {
       purpose: "analyze_fit",
-      result: { ...fitCheck, strengths: [] },
+      result: { ...fitCheck, first_impression: "" },
     });
 
     expect(result.ok).toBe(false);
@@ -808,23 +770,18 @@ describe("submitTool — analyze_fit", () => {
     expect(result.errors.length).toBeGreaterThan(0);
   });
 
-  it("returns { ok: false, errors } for an out-of-enum gap_type (superseded by the v: 2 3-value enum)", async () => {
+  it("returns { ok: false, errors } for the old v: 2 shape", async () => {
     const deps = makeDeps();
-
-    const invalid = {
-      ...fitCheck,
-      gaps: [{ ...fitCheck.gaps[0], gap_type: "understated" }],
-    };
 
     const result = await submitTool(deps, {
       purpose: "analyze_fit",
-      result: invalid,
+      result: { ...fitCheck, v: 2, verdict: "x", gaps: [], strengths: [] },
     });
 
     expect(result.ok).toBe(false);
   });
 
-  it("returns { ok: false, errors } for a blob missing the v: 2 literal", async () => {
+  it("returns { ok: false, errors } for a blob missing the v: 3 literal", async () => {
     const deps = makeDeps();
 
     const withoutVersion: Partial<FitCheckJSON> = { ...fitCheck };
@@ -853,8 +810,8 @@ describe("submitTool — nextPrompt", () => {
     expect(withNext.nextPrompt?.systemPrompt).toBeTruthy();
 
     const terminal = await submitTool(deps, {
-      purpose: "humanize_content",
-      result: { rewritten: "Rewritten text.", changes: [] },
+      purpose: "extract_fields_to_edit",
+      result: { edits: [] },
     });
     if (!terminal.ok) throw new Error("unreachable");
     expect(terminal.next).toBeNull();

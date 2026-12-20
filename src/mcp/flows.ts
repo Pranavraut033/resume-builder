@@ -1,7 +1,7 @@
 /**
  * Flow catalog for the MCP server — mirrors the in-app pipelines
  * (`src/app/job/new/page.tsx`'s `GENERATION_STEPS`, the Deep Analysis /
- * Fit Check drawers, `ChatOverlay.tsx`'s align-terms/humanize intents) as
+ * Fit Check drawers) as
  * data, so `list_flows` and `get_prompt`/`submit`'s `next` field can stay in
  * sync by construction.
  *
@@ -41,14 +41,8 @@ export const FLOW_CATALOG: McpFlow[] = [
   {
     name: "document_fix",
     description:
-      "Run Deep Analysis on an existing job's tailored resume (correctness, impact, keyword, duplication, provenance, and title findings — lint findings are merged in automatically). Turn the findings you want fixed into ops: form-only alignment swaps (acronym/expansion, alias matching) go through the align_resume_terms tool, everything else through apply_resume_ops directly.",
+      "Run Deep Analysis on an existing job's tailored resume (correctness, impact, keyword, duplication, provenance, and title findings — lint findings are merged in automatically). These are mistakes for the user to fix by hand; only if they ask you to apply some, turn those findings into ops: form-only alignment swaps (acronym/expansion, alias matching) go through the align_resume_terms tool, everything else through apply_resume_ops directly.",
     purposes: ["analyze_document"],
-  },
-  {
-    name: "humanize",
-    description:
-      "Rewrite AI-sounding text (a cover letter, or resume content) to read naturally while preserving every fact.",
-    purposes: ["humanize_content"],
   },
   {
     name: "cover_letter",
@@ -65,8 +59,20 @@ export const FLOW_CATALOG: McpFlow[] = [
   {
     name: "fit_check",
     description:
-      "Blunt, substantive resume-vs-JD fit assessment for an existing job's tailored resume — knockout risks, missing experience, seniority, and domain gaps a keyword scorer can't see, each gap with a concrete (non-editing) solution, always closing with evidence-based strengths. This is a judgment call ('should I apply?'), not a document edit: nothing here is auto-appliable — for line-level changes, use the document_fix flow instead.",
+      "The reader's blunt first impression of an existing job's tailored resume: one paragraph (what they notice, what is missing for this job, whether they would read on and shortlist) plus a fit level (strong/stretch/reach/mismatch). This is a judgment, not a document edit: it proposes no changes — for line-level mistakes, use the document_fix flow instead.",
     purposes: ["analyze_fit"],
+  },
+  {
+    name: "review",
+    description:
+      "One review of an existing job's tailored resume, as the app's Review screen does it: first analyze_fit (the reader's one-paragraph first impression plus a fit level; never an edit), then analyze_document (a list of mistakes: typos, grammar, wording, AI-sounding phrasing, layout). The user fixes the mistakes by hand; only if they ask you to apply some, turn those findings into ops with apply_resume_ops. Call get_prompt and submit for each purpose in that order; they stay separate, so an impression never becomes an invented edit. Both prompts read the PDF the reader opens (page count, what sits on page 1) and write for the job's reader persona (see get_job). The single-purpose fit_check and document_fix flows still work.",
+    purposes: ["analyze_fit", "analyze_document"],
+  },
+  {
+    name: "audit_profile",
+    description:
+      "Audit a base profile (input.profileId; the first profile if omitted) for what is missing or weak, so every resume derived from it starts from a better base. Run it when a profile is set up and before the first tailoring. submit returns this server's deterministic findings first (missing basics, dates, timeline gaps, language levels, links), then yours. Findings with a `question` need an answer from the user: walk through them one at a time, never answer for them. A `suggestion` only rewords what is there. Write accepted changes with preview_profile_edit then apply_profile_edit; never apply a change the user has not confirmed. There is no other write tool for this flow.",
+    purposes: ["audit_profile"],
   },
 ];
 
@@ -94,8 +100,8 @@ export function nextPurposeFor(
       return "generate_cover_letter";
     case "generate_cover_letter":
     case "extract_fields_to_edit":
-    case "humanize_content":
     case "analyze_fit":
+    case "audit_profile":
       return null;
     // Base-profile builder purposes and generate_text/parse_resume are
     // never exposed via MCP (see server.ts's MCP_PURPOSES allowlist) — no

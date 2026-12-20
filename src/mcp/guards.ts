@@ -8,19 +8,22 @@
  */
 import { getValueByPointer } from "fast-json-patch";
 
+import { assertResumeNotGutted } from "@/lib/llm/domainOps";
 import {
   AtsFixMapping,
   mappingsToResumeOps,
-} from "@/lib/llm/chat-bot/prompts/keywordMappingPrompt";
-import { assertResumeNotGutted } from "@/lib/llm/domainOps";
-import { lintResume } from "@/lib/proofread/lint";
+} from "@/lib/llm/prompts/keywordMappingPrompt";
+import { mergeProfileAudit } from "@/lib/profile/guardAudit";
+import { lintResume, LintResumeOptions } from "@/lib/proofread/lint";
 import { ResumeOp } from "@/lib/resume/editor";
 import { applyTailorPatch, TailorPatch } from "@/lib/resume/tailorPatch";
 import {
   DocumentAnalysisJSON,
   DocumentFinding,
 } from "@/types/documentAnalysis";
+import { ProfileAuditSchema } from "@/types/profileAudit";
 import { JobDetailsJSON, ResumeJSON } from "@/types/resume";
+import { ResumeRules } from "@/types/resumeRules";
 
 export type GuardResult<T> =
   | { ok: true; value: T }
@@ -50,10 +53,11 @@ export function applyGuard<T>(fn: () => T): GuardResult<T> {
  */
 export function guardTailoredResume(
   baseProfile: ResumeJSON,
-  patch: TailorPatch
+  patch: TailorPatch,
+  rules?: ResumeRules
 ): { resume: ResumeJSON; skipped: string[] } {
   const skipped: string[] = [];
-  const resume = applyTailorPatch(baseProfile, patch, skipped);
+  const resume = applyTailorPatch(baseProfile, patch, skipped, rules);
   assertResumeNotGutted(baseProfile, resume);
   return { resume, skipped };
 }
@@ -73,8 +77,8 @@ function documentFindingDedupeKey(finding: DocumentFinding): string {
  * `analyze_document` guard — security-relevant, not optional: re-stamp
  * EVERY submitted finding to `source: "llm"` regardless of what the client
  * sent, then merge in this server's own `lintResume()` findings (the only
- * findings allowed to carry `source: "lint"`). Downstream consumers (e.g.
- * `Chatbot.ts`) auto-apply `source === "lint"` findings without review, so
+ * findings allowed to carry `source: "lint"`). Downstream consumers may
+ * auto-apply `source === "lint"` findings without review, so
  * trusting a client-supplied `"lint"` label would let an unreviewed —
  * possibly destructive — suggestion slip through as if it were a
  * deterministic, always-safe lint fix.
@@ -82,9 +86,10 @@ function documentFindingDedupeKey(finding: DocumentFinding): string {
 export function guardDocumentAnalysis(
   resumeFull: ResumeJSON,
   submitted: DocumentAnalysisJSON,
-  jobDetails?: JobDetailsJSON | null
+  jobDetails?: JobDetailsJSON | null,
+  rendered?: LintResumeOptions["rendered"]
 ): DocumentAnalysisJSON {
-  const lintFindings = lintResume(resumeFull, { jobDetails });
+  const lintFindings = lintResume(resumeFull, { jobDetails, rendered });
   const lintKeys = new Set(lintFindings.map(documentFindingDedupeKey));
 
   const llmFindings = submitted.findings
@@ -92,6 +97,22 @@ export function guardDocumentAnalysis(
     .map((finding) => ({ ...finding, source: "llm" as const }));
 
   return { ...submitted, findings: [...lintFindings, ...llmFindings] };
+}
+
+/**
+ * `audit_profile` guard: validate the submitted findings with the schema, drop
+ * any whose path does not resolve in the profile, turn a suggestion that adds
+ * a number or proper noun the profile lacks into a question-only finding
+ * (noted in `skipped`), and put this server's deterministic findings first.
+ * The logic lives in src/lib/profile/guardAudit.ts so the app's Apply button
+ * applies the same rule. Throws on a schema failure (caught by `applyGuard`).
+ */
+export function guardProfileAudit(
+  profile: ResumeJSON,
+  submitted: unknown,
+  today = new Date()
+) {
+  return mergeProfileAudit(profile, ProfileAuditSchema.parse(submitted), today);
 }
 
 // ── align_resume_terms guard ────────────────────────────────────────────
