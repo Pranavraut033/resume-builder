@@ -13,7 +13,7 @@ interface CustomizationDrawerProps {
 
 /**
  * CustomizationDrawer — side panel that slides in from the left by
- * transitioning width, mirroring ChatOverlay. No backdrop, no absolute
+ * transitioning width. No backdrop, no absolute
  * positioning — the document canvas shrinks to make room.
  */
 export function CustomizationDrawer({
@@ -53,10 +53,7 @@ export function CustomizationDrawer({
         </div>
 
         {/* Export footer */}
-        <div className="border-agent-outline-variant flex flex-col gap-2 border-t px-4 py-3">
-          <h3 className="text-agent-on-surface text-sm font-semibold">
-            Finalize &amp; Export
-          </h3>
+        <div className="border-agent-outline-variant border-t px-4 py-3">
           <DownloadButton />
         </div>
       </div>

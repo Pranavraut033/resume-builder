@@ -1,13 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
 import { getJobById } from "@/actions/job";
 import { getAllProfiles } from "@/actions/profile";
 import { fetchJobDescriptionFromUrl } from "@/actions/urlFetcher";
+import FirstRunChoices from "@/components/home/FirstRunChoices";
 import { ModelSelector } from "@/components/ModelSelector";
 import { BackButton, Button } from "@/components/ui";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -20,6 +20,7 @@ import {
   DEFAULT_COVER_LETTER_STYLE,
 } from "@/lib/llm/prompts/coverLetterStyles";
 import { createLogger } from "@/lib/logger";
+import { SAMPLE_PROFILE_LABEL } from "@/lib/sample/fixtures";
 import { useModelStore } from "@/store/modelStore";
 
 const logger = createLogger("NewJobPage");
@@ -157,26 +158,13 @@ function NewJobPageInner() {
   };
 
   // ── No-profile guard ──────────────────────────────────────────────────────
-  if (!isLoading && !profile && profiles.length === 0) {
+  // The sample profile must never be picked silently for a real job.
+  const isSampleProfile = profile?.label === SAMPLE_PROFILE_LABEL;
+  if (isSampleProfile || (!isLoading && !profile && profiles.length === 0)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-(--color-agent-bg)">
-        <div className="border-agent-outline-variant max-w-md rounded-2xl border bg-(--color-agent-surface-lowest) p-10 text-center shadow-(--shadow-agent-modal)">
-          <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 text-2xl">
-            ⚠️
-          </div>
-          <h2 className="mb-2 text-xl font-bold text-(--color-agent-on-surface)">
-            Base Profile Required
-          </h2>
-          <p className="text-agent-on-surface-variant mb-6 text-sm">
-            Create your base profile first so we can tailor your resume to every
-            job.
-          </p>
-          <Link
-            href="/profile"
-            className="bg-agent-primary rounded-xl` inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white transition hover:opacity-90"
-          >
-            Create Base Profile →
-          </Link>
+      <div className="bg-agent-bg flex min-h-screen items-center justify-center">
+        <div className="border-agent-outline-variant bg-agent-surface-lowest shadow-agent-modal max-w-lg rounded-2xl border p-10 text-center">
+          <FirstRunChoices />
         </div>
       </div>
     );

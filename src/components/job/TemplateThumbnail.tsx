@@ -186,7 +186,7 @@ export function TemplateThumbnail({
   return (
     <div
       className={cn(
-        "border-agent-outline-variant bg-agent-surface-lowest flex aspect-[3/4] w-full flex-col overflow-hidden rounded-md border p-1.5",
+        "border-agent-outline-variant bg-agent-surface-lowest flex aspect-[3/4] w-full flex-col overflow-hidden rounded-sm border p-1",
         className
       )}
     >

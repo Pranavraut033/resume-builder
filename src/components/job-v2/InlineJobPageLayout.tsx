@@ -11,62 +11,34 @@ import {
 } from "react";
 
 import { updateJobStatus, JobRecord } from "@/actions/job";
-import {
-  ChatContextProvider,
-  useChatContext,
-} from "@/components/chat/ChatContext";
 import CompanyAvatar from "@/components/CompanyAvatar";
 import PeekContent from "@/components/home/PeekContent";
+import SampleBanner from "@/components/home/SampleBanner";
 import { StatusSelector } from "@/components/home/StatusControls";
-import { ModelSelector } from "@/components/ModelSelector";
 import { Icon, BackButton, Modal, SaveButton } from "@/components/ui";
-import { useToast } from "@/components/ui/ToastProvider";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   EditorContentType,
   useJobPageContext,
 } from "@/contexts/JobPageContext";
 import { useHideOnScroll } from "@/hooks/useHideOnScroll";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import cn from "@/lib/cn";
-import {
-  applyChangesToResume,
-  applyChangesToText,
-} from "@/lib/humanizer/applyChanges";
 import { HistoryChangeListener } from "@/lib/llm/ResumeHistory";
-import { htmlToText, resumeToProseText } from "@/lib/resumeToText";
-import { HumanizerJSON } from "@/types/humanizer";
 import { JobStatus } from "@/types/job";
 
-import { ChatOverlay } from "./ChatOverlay";
 import { CustomizationDrawer } from "./CustomizationDrawer";
-import { DeepAnalysisDrawer } from "./DeepAnalysisDrawer";
 import { DocumentCanvas } from "./DocumentCanvas";
-import { FitCheckDrawer } from "./FitCheckDrawer";
 import { FloatingActionBar, DrawerName } from "./FloatingActionBar";
 import { HistoryDrawer } from "./HistoryDrawer";
-import { HumanizerDrawer } from "./HumanizerDrawer";
 import { SectionOutlinePanel } from "./resume/SectionOutlinePanel";
+import { ReviewDrawer } from "./ReviewDrawer";
 
 /**
- * ConnectedFitCheckDrawer — FitCheckDrawer stays decoupled from chat (plain
- * props + `externalResult`); this is the one place that bridges chat's
- * stashed `fitCheck` into that prop. It has to be its own component (not
- * inlined in InlineJobPageLayout) because it needs to be a descendant of
- * ChatContextProvider to call useChatContext.
- */
-function ConnectedFitCheckDrawer(
-  props: Omit<React.ComponentProps<typeof FitCheckDrawer>, "externalResult">
-) {
-  const chatContext = useChatContext(true);
-  return (
-    <FitCheckDrawer {...props} externalResult={chatContext?.fitCheck ?? null} />
-  );
-}
-
-/**
- * InlineJobPageLayout — the V2 single-surface WYSIWYG editor.
+ * InlineJobPageLayout — the V2 single-surface inline editor.
  *
- * One centered document card is the entire editing surface. Chat, Template,
- * and Customize are exposed as floating-action-bar overlays rather than
+ * One centered document card is the entire editing surface. Template and
+ * Customize are exposed as floating-action-bar overlays rather than
  * permanent columns/drawers.
  */
 export function InlineJobPageLayout() {
@@ -74,7 +46,6 @@ export function InlineJobPageLayout() {
     contentType,
     coverLetter,
     customization,
-    fitCheck,
     historyRef,
     isDirtyCoverLetter,
     isDirtyResume,
@@ -84,53 +55,33 @@ export function InlineJobPageLayout() {
     resume,
     saveStatus,
     saveToDb,
-    setChatSnapPosition,
     setContentType,
     undoResume,
-    updateResumeState,
-    updateCoverLetterState,
   } = useJobPageContext();
 
-  const { pushToast } = useToast();
+  // Customization autosaves, so only the document text counts as unsaved.
+  const unsavedGuard = useUnsavedGuard(
+    isDirtyResume || isDirtyCoverLetter,
+    "Your edits to this document haven't been saved."
+  );
 
-  // Single source of truth for the seven mutually-exclusive canvas-overlay
-  // drawers — opening one always closes whichever other was open. Chat and
-  // the details modal are independent overlays, not part of this union (see
+  // Single source of truth for the mutually-exclusive canvas-overlay
+  // drawers — opening one always closes whichever other was open. The
+  // details modal is an independent overlay, not part of this union (see
   // FloatingActionBar's DrawerName).
   const [activeDrawer, setActiveDrawer] = useState<DrawerName>(null);
-  const [isChatOpen, setIsChatOpen] = useState(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [isPendingStatus, startStatusTransition] = useTransition();
 
   const isCustomizationOpen = activeDrawer === "customization";
-  const isDeepAnalysisOpen = activeDrawer === "deepAnalysis";
+  const isReviewOpen = activeDrawer === "review";
   const isOutlineOpen = activeDrawer === "outline";
   const isHistoryOpen = activeDrawer === "history";
-  const isHumanizerOpen = activeDrawer === "humanizer";
-  const isFitCheckOpen = activeDrawer === "fitCheck";
 
-  // Toggles `name` on/off; opening any drawer also closes chat, matching the
-  // old per-toggle "close the others" hand-written blocks.
+  // Toggles `name` on/off.
   const toggleDrawer = useCallback((name: Exclude<DrawerName, null>) => {
     setActiveDrawer((current) => (current === name ? null : name));
-    setIsChatOpen(false);
   }, []);
-
-  const handleHumanizeAccept = (selected: HumanizerJSON["changes"]) => {
-    if (contentType === "coverLetter") {
-      const next = applyChangesToText(coverLetter, selected);
-      updateCoverLetterState(next);
-      refetch(undefined, "coverLetter");
-      saveToDb("coverLetter", next, customization);
-      pushToast({ title: "Cover letter updated", variant: "success" });
-    } else {
-      const next = applyChangesToResume(resume, selected);
-      updateResumeState(next, "Humanized");
-      saveToDb("resume", next, customization);
-      pushToast({ title: "Resume updated", variant: "success" });
-    }
-    setActiveDrawer(null);
-  };
 
   const canvasColumnRef = useRef<HTMLDivElement>(null);
   const isActionBarHidden = useHideOnScroll(canvasColumnRef, contentType);
@@ -268,9 +219,16 @@ export function InlineJobPageLayout() {
   }, [redoResume, undoResume]);
 
   return (
-    <ChatContextProvider
-      onOpenFitCheckDrawer={() => setActiveDrawer("fitCheck")}
-    >
+    <>
+      <ConfirmDialog
+        isOpen={unsavedGuard.isPending}
+        title="Leave without saving?"
+        message={unsavedGuard.message}
+        confirmLabel="Leave"
+        cancelLabel="Stay"
+        onConfirm={unsavedGuard.confirmLeave}
+        onCancel={unsavedGuard.cancelLeave}
+      />
       {/* ponytail: masks the forced-reflow layout correction above — see the
           isMaskingLayoutShift effect. Opaque, no spinner (the correction is
           a single frame, too fast for one to read); fades out instead of
@@ -330,10 +288,8 @@ export function InlineJobPageLayout() {
               </p>
             </div>
 
-            {/* V2 badge */}
-            <span className="text-agent-primary bg-agent-primary/10 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide">
-              WYSIWYG
-            </span>
+            {/* In the bar: the floating action bar covers anything below it. */}
+            <SampleBanner jobId={job?.id} compact />
 
             <StatusSelector
               value={job?.status as JobStatus}
@@ -377,10 +333,6 @@ export function InlineJobPageLayout() {
               )}
             </div>
 
-            <div className="hidden shrink-0 md:block">
-              <ModelSelector variant="compact" />
-            </div>
-
             <div className="shrink-0">
               <SaveButton
                 onClick={onSave}
@@ -412,7 +364,7 @@ export function InlineJobPageLayout() {
                 />
               </Modal>
 
-              {/* ── Body: customization panel + canvas column + chat side panel ── */}
+              {/* ── Body: customization panel + canvas column ── */}
               <div className="bg-agent-surface-low flex min-h-0 flex-1 overflow-hidden">
                 {/* Customization side panel — pushes canvas right instead of overlaying */}
                 <CustomizationDrawer
@@ -440,46 +392,18 @@ export function InlineJobPageLayout() {
                       }
                       toggleDrawer(name);
                     }}
-                    isChatOpen={isChatOpen}
-                    onToggleChat={() => {
-                      const next = !isChatOpen;
-                      setIsChatOpen(next);
-                      setChatSnapPosition(next ? "right" : "undocked");
-                      setActiveDrawer(null);
-                    }}
                   />
 
-                  {/* Humanize drawer — slides over the canvas, resume or cover letter */}
-                  <HumanizerDrawer
-                    open={isHumanizerOpen}
-                    onClose={() => setActiveDrawer(null)}
-                    text={
-                      contentType === "coverLetter"
-                        ? htmlToText(coverLetter)
-                        : resumeToProseText(resume)
-                    }
-                    onAccept={handleHumanizeAccept}
-                  />
-
-                  {/* Fit Check drawer — slides over the canvas, resume only.
-                      No apply path: gap_type carries no text-level fix any
-                      more (that moved to Deep Analysis's findings) — see
-                      FitCheckDrawer's doc comment. */}
+                  {/* Review drawer — slides over the canvas, resume only.
+                      "Should I apply" has no apply path; "Fix before
+                      sending" does — see ReviewDrawer's doc comment. */}
                   {contentType === "resume" && (
-                    <ConnectedFitCheckDrawer
-                      open={isFitCheckOpen}
+                    <ReviewDrawer
+                      open={isReviewOpen}
                       onClose={() => setActiveDrawer(null)}
-                      resume={resume}
-                      jobDetails={job?.details}
-                      initialResult={fitCheck}
+                      onChangeReader={() => setIsDetailsOpen(true)}
                     />
                   )}
-
-                  {/* Deep Analysis drawer — slides over the canvas */}
-                  <DeepAnalysisDrawer
-                    open={isDeepAnalysisOpen}
-                    onClose={() => setActiveDrawer(null)}
-                  />
 
                   {/* Sections outline drawer — slides over the canvas */}
                   {contentType === "resume" && (
@@ -497,20 +421,11 @@ export function InlineJobPageLayout() {
                     />
                   )}
                 </div>
-
-                {/* Chat side panel — pushes canvas left instead of overlaying */}
-                <ChatOverlay
-                  open={isChatOpen}
-                  onClose={() => {
-                    setIsChatOpen(false);
-                    setChatSnapPosition("undocked");
-                  }}
-                />
               </div>
             </div>
           </div>
         </div>
       </div>
-    </ChatContextProvider>
+    </>
   );
 }

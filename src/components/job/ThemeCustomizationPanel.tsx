@@ -1,17 +1,18 @@
 import { useMemo, useState } from "react";
 
+import { setDefaultCustomization } from "@/actions/job";
 import {
   resolveTemplateConfig,
   TEMPLATE_CONFIG,
 } from "@/components/job-v2/engine/templates";
 import {
   Button,
-  Card,
   SegmentedControl,
   Select,
   SettingsRow,
   Toggle,
 } from "@/components/ui";
+import { useToast } from "@/components/ui/ToastProvider";
 import { useJobPageContext } from "@/contexts/JobPageContext";
 import BackgroundSvg from "@/lib/backgrounds/BackgroundSvg";
 import { AVAILABLE_BACKGROUNDS, BackgroundId } from "@/lib/backgrounds/types";
@@ -21,7 +22,6 @@ import { debounce } from "@/lib/debounce";
 import {
   DOCUMENT_SIZE_CONFIG,
   DOCUMENT_SIZES,
-  DocumentSize,
   documentSizeOf,
 } from "@/lib/documentSize";
 import { legacyToTheme } from "@/lib/theme/legacyToTheme";
@@ -80,7 +80,7 @@ const PAGE_FORMAT_OPTIONS: { value: PageFormat; label: string }[] = [
 
 // Stacks a SettingsRow's control under its label (the drawer is too narrow
 // for side-by-side) and stretches a SegmentedControl across the row.
-const STACKED_ROW = "flex-col items-stretch gap-2";
+const STACKED_ROW = "flex-col items-stretch gap-1.5";
 const SEGMENTS =
   "w-full flex-wrap capitalize [&>button]:flex-1 [&>button]:justify-center [&>button]:px-2 [&>button]:text-xs";
 
@@ -147,7 +147,28 @@ function ColorInput({
   );
 }
 
+const SECTION_TITLE =
+  "text-agent-on-surface-variant text-xs font-semibold tracking-wide uppercase";
+
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-3 px-4 py-3">
+      <h3 className={SECTION_TITLE}>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+type PanelTab = "template" | "style";
+
 const ThemeCustomizationPanel: React.FC = () => {
+  const [tab, setTab] = useState<PanelTab>("template");
   const {
     resume,
     contentType,
@@ -155,6 +176,23 @@ const ThemeCustomizationPanel: React.FC = () => {
     updateCustomizationState: updateCustomization,
   } = useJobPageContext();
   const isResume = contentType === "resume";
+  const { pushToast } = useToast();
+
+  const setAsDefault = async () => {
+    try {
+      await setDefaultCustomization(customization);
+      pushToast({
+        title: "New jobs will start with this look",
+        variant: "success",
+      });
+    } catch (err) {
+      pushToast({
+        title: "Couldn't set the default look",
+        description: err instanceof Error ? err.message : undefined,
+        variant: "error",
+      });
+    }
+  };
 
   const colorsTuple = customization.colors.split(",") as ThemeColors;
   const pageBackgroundColor = colorsTuple[4] || "#ffffff";
@@ -277,424 +315,461 @@ const ThemeCustomizationPanel: React.FC = () => {
   )!.name;
 
   return (
-    <div className="relative flex flex-col gap-4 p-4">
-      {/* Template selection */}
-      <TemplateSelector
-        selectedTemplate={templateId}
-        onSelectTemplate={(template: Template) =>
-          updateCustomization({
-            template: template.id,
-            fontFamily: template.fontFamily,
-            ...(template.colors && { colors: template.colors.join(",") }),
-            // Always explicit, never inherited: a template with no default
-            // background resets to "none" rather than keeping whatever the
-            // previously selected template left behind.
-            background: template.background ?? "none",
-          })
-        }
-      />
-      {/* Cover-letter template — independent of the resume template above.
+    <div className="divide-agent-outline-variant relative flex flex-col divide-y">
+      <div className="bg-agent-surface-lowest sticky top-0 z-20 px-4 py-2">
+        <SegmentedControl<PanelTab>
+          ariaLabel="Customize section"
+          className={SEGMENTS}
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "template", label: "Template" },
+            { value: "style", label: "Layout & style" },
+          ]}
+        />
+      </div>
+      {tab === "template" && (
+        <>
+          <Section title="Template">
+            <TemplateSelector
+              selectedTemplate={templateId}
+              onSelectTemplate={(template: Template) =>
+                updateCustomization({
+                  template: template.id,
+                  fontFamily: template.fontFamily,
+                  ...(template.colors && { colors: template.colors.join(",") }),
+                  // Always explicit, never inherited: a template with no default
+                  // background resets to "none" rather than keeping whatever the
+                  // previously selected template left behind.
+                  background: template.background ?? "none",
+                })
+              }
+            />
+          </Section>
+          {/* Cover-letter template — independent of the resume template above.
           Only shown while customizing the cover letter; null (unset) picks
           the resume template's category default (resolveCoverLetterTemplate). */}
-      {!isResume && (
-        <Card padding="sm">
-          <h3 className="text-agent-on-surface mb-1 text-sm font-semibold">
-            Cover Letter Template
-          </h3>
-          <p className="text-agent-on-surface-variant mb-3 text-xs">
-            Pick a letterhead, or match the resume template&rsquo;s style.
-          </p>
-          <div className="flex flex-col gap-1.5">
-            {[
-              { id: null, name: `Match resume (${matchResumeCoverLetter})` },
-              ...AVAILABLE_COVER_LETTER_TEMPLATES,
-            ].map((t) => {
-              const isSelected =
-                (customization.coverLetterTemplate == null
-                  ? null
-                  : resolveCoverLetterTemplate(customization)) === t.id;
+          {!isResume && (
+            <Section title="Letterhead">
+              <div className="grid grid-cols-2 gap-1.5">
+                {[
+                  {
+                    id: null,
+                    name: `Match resume (${matchResumeCoverLetter})`,
+                  },
+                  ...AVAILABLE_COVER_LETTER_TEMPLATES,
+                ].map((t) => {
+                  const isSelected =
+                    (customization.coverLetterTemplate == null
+                      ? null
+                      : resolveCoverLetterTemplate(customization)) === t.id;
 
-              return (
-                <button
-                  key={t.id ?? "same-as-resume"}
-                  aria-pressed={isSelected}
-                  onClick={() =>
-                    updateCustomization({ coverLetterTemplate: t.id })
-                  }
-                  className={cn(
-                    "rounded-md px-2 py-1.5 text-left text-xs font-medium transition-all",
-                    isSelected
-                      ? "bg-agent-primary-container text-agent-on-primary-container"
-                      : "bg-agent-surface-container text-agent-on-surface-variant"
-                  )}
-                >
-                  {t.name}
-                </button>
-              );
-            })}
-          </div>
-        </Card>
+                  return (
+                    <button
+                      key={t.id ?? "same-as-resume"}
+                      aria-pressed={isSelected}
+                      onClick={() =>
+                        updateCustomization({ coverLetterTemplate: t.id })
+                      }
+                      className={cn(
+                        "rounded-md px-2 py-1.5 text-left text-xs font-medium transition-all",
+                        isSelected
+                          ? "bg-agent-primary-container text-agent-on-primary-container"
+                          : "bg-agent-surface-container text-agent-on-surface-variant"
+                      )}
+                    >
+                      {t.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </Section>
+          )}
+        </>
       )}
 
-      {/* Layout */}
-      <Card padding="sm" className="space-y-4">
-        <h3 className="text-agent-on-surface text-sm font-semibold">Layout</h3>
-
-        <SettingsRow
-          className={STACKED_ROW}
-          label="Size"
-          description={
-            documentSize === null
-              ? "Custom (set via Advanced below)"
-              : "Sets font size, margins, line spacing, and spacing together"
-          }
-          control={
-            <SegmentedControl<DocumentSize>
-              ariaLabel="Size"
-              className={SEGMENTS}
-              // null (a hand-mixed Custom triple) matches no option, so none
-              // is highlighted.
-              value={documentSize as DocumentSize}
-              onChange={(size) => {
-                const preset = DOCUMENT_SIZE_CONFIG[size];
-                updateCustomization({
-                  fontSize: preset.fontSize,
-                  marginSize: preset.marginSize,
-                  lineHeight: preset.lineHeight,
-                });
-              }}
-              options={DOCUMENT_SIZES.map((size) => ({
-                value: size,
-                label: size,
-              }))}
+      {tab === "style" && (
+        <>
+          <Section title="Layout">
+            <SettingsRow
+              className={STACKED_ROW}
+              label={`Size · ${documentSize ?? "custom"}`}
+              control={
+                <input
+                  // ponytail: native range over the size presets; a hand-mixed
+                  // Custom triple (null) parks the thumb in the middle.
+                  type="range"
+                  aria-label="Size"
+                  min={0}
+                  max={DOCUMENT_SIZES.length - 1}
+                  step={1}
+                  value={
+                    documentSize === null
+                      ? Math.floor(DOCUMENT_SIZES.length / 2)
+                      : DOCUMENT_SIZES.indexOf(documentSize)
+                  }
+                  onChange={(e) => {
+                    const preset =
+                      DOCUMENT_SIZE_CONFIG[
+                        DOCUMENT_SIZES[Number(e.target.value)]
+                      ];
+                    updateCustomization({
+                      fontSize: preset.fontSize,
+                      marginSize: preset.marginSize,
+                      lineHeight: preset.lineHeight,
+                    });
+                  }}
+                  className="accent-agent-primary w-full"
+                />
+              }
             />
-          }
-        />
 
-        {isResume && (
-          <SettingsRow
-            label="Fit to one page"
-            control={
-              <Toggle
+            {isResume && (
+              <SettingsRow
                 label="Fit to one page"
-                checked={Boolean(customization.fitToPage)}
-                onChange={(fitToPage) => updateCustomization({ fitToPage })}
+                control={
+                  <Toggle
+                    label="Fit to one page"
+                    checked={Boolean(customization.fitToPage)}
+                    onChange={(fitToPage) => updateCustomization({ fitToPage })}
+                  />
+                }
               />
-            }
-          />
-        )}
+            )}
 
-        <SettingsRow
-          className={STACKED_ROW}
-          label="Page size"
-          control={
-            <SegmentedControl<PageFormat>
-              ariaLabel="Page size"
-              className={SEGMENTS}
-              value={customization.pageFormat === "letter" ? "letter" : "a4"}
-              onChange={(pageFormat) => updateCustomization({ pageFormat })}
-              options={PAGE_FORMAT_OPTIONS}
-            />
-          }
-        />
-
-        <details className="group">
-          <summary className="text-agent-on-surface-variant mb-2 cursor-pointer text-xs font-medium select-none">
-            Advanced (override Size individually)
-          </summary>
-          <div className="space-y-3 pt-1">
             <SettingsRow
               className={STACKED_ROW}
-              label="Margins"
+              label="Page size"
               control={
-                <SegmentedControl<MarginSize>
-                  ariaLabel="Margins"
+                <SegmentedControl<PageFormat>
+                  ariaLabel="Page size"
                   className={SEGMENTS}
-                  value={customization.marginSize as MarginSize}
-                  onChange={(marginSize) => updateCustomization({ marginSize })}
-                  options={VALID_MARGIN_SIZES.map((m) => ({
-                    value: m,
-                    label: m,
-                  }))}
+                  value={
+                    customization.pageFormat === "letter" ? "letter" : "a4"
+                  }
+                  onChange={(pageFormat) => updateCustomization({ pageFormat })}
+                  options={PAGE_FORMAT_OPTIONS}
                 />
               }
             />
+          </Section>
+
+          {/* Colors */}
+          <Section title="Color and font">
+            {/* Primary color */}
             <SettingsRow
               className={STACKED_ROW}
-              label="Font size"
+              label="Primary color"
               control={
-                <SegmentedControl<FontSize>
-                  ariaLabel="Font size"
-                  className={SEGMENTS}
-                  value={customization.fontSize as FontSize}
-                  onChange={(fontSize) => updateCustomization({ fontSize })}
-                  options={VALID_FONT_SIZES.map((size) => ({
-                    value: size,
-                    label: size,
-                  }))}
-                />
-              }
-            />
-            <SettingsRow
-              className={STACKED_ROW}
-              label="Line spacing"
-              description="Space between lines of text"
-              control={
-                <SegmentedControl<Leading>
-                  ariaLabel="Line spacing"
-                  className={SEGMENTS}
-                  value={customization.lineHeight as Leading}
-                  onChange={(lineHeight) => updateCustomization({ lineHeight })}
-                  options={VALID_LETTER_SPACINGS.map((spacing) => ({
-                    value: spacing,
-                    label: LINE_SPACING_LABEL[spacing],
-                  }))}
-                />
-              }
-            />
-          </div>
-        </details>
-
-        <SettingsRow
-          className={STACKED_ROW}
-          label="Date format"
-          control={
-            // Select, not segments: five date examples wrap mid-label in
-            // the drawer's width.
-            <Select
-              value={dateFormatLabel(dateFormat)}
-              onChange={(label) => {
-                const format = VALID_DATE_FORMATS.find(
-                  (f) => dateFormatLabel(f) === label
-                );
-                if (format) updateCustomization({ dateFormat: format });
-              }}
-              options={VALID_DATE_FORMATS.map(dateFormatLabel)}
-            />
-          }
-        />
-      </Card>
-
-      {/* Colors & background */}
-      <Card padding="sm" className="space-y-4">
-        <h3 className="text-agent-on-surface text-sm font-semibold">
-          Colors &amp; Background
-        </h3>
-
-        {/* Primary color */}
-        <SettingsRow
-          className={STACKED_ROW}
-          label="Primary color"
-          control={
-            <div className="flex flex-wrap items-center gap-2">
-              {COLOR_PRESETS.map((preset) => {
-                const isActive =
-                  colorsTuple[0]?.toLowerCase() ===
-                  preset.colors[0].toLowerCase();
-                return (
-                  <button
-                    key={preset.name}
-                    title={preset.name}
-                    aria-label={`${preset.name} color`}
-                    aria-pressed={isActive}
-                    onClick={() =>
-                      updateCustomization({ colors: preset.colors.join(",") })
-                    }
+                <div className="flex flex-wrap items-center gap-2">
+                  {COLOR_PRESETS.map((preset) => {
+                    const isActive =
+                      colorsTuple[0]?.toLowerCase() ===
+                      preset.colors[0].toLowerCase();
+                    return (
+                      <button
+                        key={preset.name}
+                        title={preset.name}
+                        aria-label={`${preset.name} color`}
+                        aria-pressed={isActive}
+                        onClick={() =>
+                          updateCustomization({
+                            colors: preset.colors.join(","),
+                          })
+                        }
+                        className={cn(
+                          "h-7 w-7 overflow-hidden rounded-full border-2 p-0 transition-transform hover:scale-110",
+                          isActive
+                            ? "border-agent-on-surface"
+                            : "border-transparent"
+                        )}
+                      >
+                        <svg
+                          viewBox="0 0 1 1"
+                          className="h-full w-full"
+                          aria-hidden
+                        >
+                          <rect width="1" height="1" fill={preset.hex} />
+                        </svg>
+                      </button>
+                    );
+                  })}
+                  {/* Custom color: native picker drives primaryColor, secondary/accent derived */}
+                  <span
                     className={cn(
-                      "h-7 w-7 overflow-hidden rounded-full border-2 p-0 transition-transform hover:scale-110",
-                      isActive
-                        ? "border-agent-on-surface"
-                        : "border-transparent"
+                      "bg-color-wheel relative inline-block h-7 w-7 shrink-0 overflow-hidden rounded-full border-2 transition-transform hover:scale-110",
+                      primaryMatchesPreset
+                        ? "border-transparent"
+                        : "border-agent-on-surface"
                     )}
                   >
-                    <svg
-                      viewBox="0 0 1 1"
-                      className="h-full w-full"
-                      aria-hidden
-                    >
-                      <rect width="1" height="1" fill={preset.hex} />
-                    </svg>
-                  </button>
-                );
-              })}
-              {/* Custom color: native picker drives primaryColor, secondary/accent derived */}
-              <span
-                className={cn(
-                  "bg-color-wheel relative inline-block h-7 w-7 overflow-hidden rounded-full border-2 transition-transform hover:scale-110",
-                  primaryMatchesPreset
-                    ? "border-transparent"
-                    : "border-agent-on-surface"
-                )}
-              >
-                <ColorInput
-                  label="Custom primary color"
-                  value={colorsTuple[0]}
-                  onCommit={(hex) =>
-                    updateCustomization({
-                      colors: buildCustomColors(hex).join(","),
-                    })
-                  }
-                  className="absolute inset-0 h-full w-full border-0 opacity-0"
-                />
-              </span>
-            </div>
-          }
-        />
+                    <ColorInput
+                      label="Custom primary color"
+                      value={colorsTuple[0]}
+                      onCommit={(hex) =>
+                        updateCustomization({
+                          colors: buildCustomColors(hex).join(","),
+                        })
+                      }
+                      className="absolute inset-0 h-full w-full border-0 opacity-0"
+                    />
+                  </span>
+                </div>
+              }
+            />
 
-        {/* Accent color — only for templates whose header visibly blends or
+            {/* Accent color — only for templates whose header visibly blends or
             blocks a second color (gradient/split), e.g. creative-modern,
             two-tone. Elsewhere accentColor is just a derived shade, so a
             second picker would be noise. Overwrites only accentColor (tuple
             index 2), preserving the rest. */}
-        {supportsAccentColor && (
-          <SettingsRow
-            label="Accent color"
-            control={
-              <ColorInput
+            {supportsAccentColor && (
+              <SettingsRow
                 label="Accent color"
-                value={colorsTuple[2]}
-                onCommit={(hex) => {
-                  const next = customization.colors.split(",") as ThemeColors;
-                  next[2] = hex;
-                  updateCustomization({ colors: next.join(",") });
-                }}
+                control={
+                  <ColorInput
+                    label="Accent color"
+                    value={colorsTuple[2]}
+                    onCommit={(hex) => {
+                      const next = customization.colors.split(
+                        ","
+                      ) as ThemeColors;
+                      next[2] = hex;
+                      updateCustomization({ colors: next.join(",") });
+                    }}
+                  />
+                }
               />
-            }
-          />
-        )}
+            )}
 
-        {/* Background */}
-        <SettingsRow
-          className={STACKED_ROW}
-          label="Background"
-          control={
-            <div className="flex flex-wrap gap-2">
-              {AVAILABLE_BACKGROUNDS.map((bg) => {
-                const isActive =
-                  (customization.background as BackgroundId | undefined) ===
-                  bg.id;
-                return (
-                  <button
-                    key={bg.id}
-                    title={bg.name}
-                    aria-label={`${bg.name} background`}
-                    aria-pressed={isActive}
-                    onClick={() => updateCustomization({ background: bg.id })}
-                    className={cn(
-                      "relative aspect-3/4 h-20 overflow-hidden rounded-md border-2 transition-transform hover:scale-105",
-                      isActive
-                        ? "border-agent-primary"
-                        : "border-agent-outline-variant"
-                    )}
-                  >
-                    <svg className="absolute inset-0 h-full w-full" aria-hidden>
-                      <rect
-                        width="100%"
-                        height="100%"
-                        fill={pageBackgroundColor}
-                      />
-                    </svg>
-                    <BackgroundSvg
-                      background={bg.id}
-                      colors={colorsTuple}
-                      width={SWATCH_WIDTH}
-                      height={SWATCH_HEIGHT}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-          }
-        />
-      </Card>
-
-      {/* Typography */}
-      <Card padding="sm" className="space-y-4">
-        <h3 className="text-agent-on-surface text-sm font-semibold">
-          Typography
-        </h3>
-
-        <SettingsRow
-          className={STACKED_ROW}
-          label="Font"
-          control={
-            <FontSelector
-              value={customization.fontFamily ?? "Inter"}
-              onChange={(font: string) =>
-                updateCustomization({ fontFamily: font })
-              }
-            />
-          }
-        />
-
-        {/* Global heading style/color override — applies to every section's
-            `perSection` entry at once (see setGlobalOverride above).
-            Resume-only: it fans out over resume section ids, which a cover
-            letter (one freeform body) doesn't have. */}
-        {isResume && (
-          <>
+            {/* Background */}
             <SettingsRow
               className={STACKED_ROW}
-              label="Heading style"
+              label="Background"
               control={
-                <Select
-                  value={
-                    HEADING_STYLE_OPTIONS.find(
-                      (o) => o.value === globalHeadingStyle
-                    )?.label ?? DEFAULT_HEADING_LABEL
-                  }
-                  onChange={(label) =>
-                    setGlobalOverride({
-                      headingStyle: HEADING_STYLE_OPTIONS.find(
-                        (o) => o.label === label
-                      )?.value,
-                    })
-                  }
-                  options={[
-                    DEFAULT_HEADING_LABEL,
-                    ...HEADING_STYLE_OPTIONS.map((o) => o.label),
-                  ]}
-                />
-              }
-            />
-            <SettingsRow
-              label="Heading color"
-              control={
-                <div className="flex items-center gap-2">
-                  {globalHeadingColor !== undefined && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setGlobalOverride({ color: undefined })}
-                    >
-                      Default
-                    </Button>
-                  )}
-                  <ColorInput
-                    label="Heading color"
-                    value={globalHeadingColor ?? colorsTuple[0]}
-                    onCommit={(color) => setGlobalOverride({ color })}
-                  />
+                <div className="grid grid-cols-6 gap-1.5">
+                  {AVAILABLE_BACKGROUNDS.map((bg) => {
+                    const isActive =
+                      (customization.background as BackgroundId | undefined) ===
+                      bg.id;
+                    return (
+                      <button
+                        key={bg.id}
+                        title={bg.name}
+                        aria-label={`${bg.name} background`}
+                        aria-pressed={isActive}
+                        onClick={() =>
+                          updateCustomization({ background: bg.id })
+                        }
+                        className={cn(
+                          "relative aspect-3/4 w-full overflow-hidden rounded-sm border-2 transition-transform hover:scale-105",
+                          isActive
+                            ? "border-agent-primary"
+                            : "border-agent-outline-variant"
+                        )}
+                      >
+                        <svg
+                          className="absolute inset-0 h-full w-full"
+                          aria-hidden
+                        >
+                          <rect
+                            width="100%"
+                            height="100%"
+                            fill={pageBackgroundColor}
+                          />
+                        </svg>
+                        <BackgroundSvg
+                          background={bg.id}
+                          colors={colorsTuple}
+                          width={SWATCH_WIDTH}
+                          height={SWATCH_HEIGHT}
+                        />
+                      </button>
+                    );
+                  })}
                 </div>
               }
             />
-          </>
-        )}
-      </Card>
+
+            <SettingsRow
+              className={STACKED_ROW}
+              label="Font"
+              control={
+                <FontSelector
+                  value={customization.fontFamily ?? "Inter"}
+                  onChange={(font: string) =>
+                    updateCustomization({ fontFamily: font })
+                  }
+                />
+              }
+            />
+          </Section>
+
+          {/* Everything else, collapsed by default. */}
+          <details className="group px-4 py-3">
+            <summary
+              className={cn(SECTION_TITLE, "cursor-pointer select-none")}
+            >
+              Advanced
+            </summary>
+            <div className="mt-3 flex flex-col gap-3">
+              <SettingsRow
+                className={STACKED_ROW}
+                label="Margins"
+                control={
+                  <SegmentedControl<MarginSize>
+                    ariaLabel="Margins"
+                    className={SEGMENTS}
+                    value={customization.marginSize as MarginSize}
+                    onChange={(marginSize) =>
+                      updateCustomization({ marginSize })
+                    }
+                    options={VALID_MARGIN_SIZES.map((m) => ({
+                      value: m,
+                      label: m,
+                    }))}
+                  />
+                }
+              />
+              <SettingsRow
+                className={STACKED_ROW}
+                label="Font size"
+                control={
+                  <SegmentedControl<FontSize>
+                    ariaLabel="Font size"
+                    className={SEGMENTS}
+                    value={customization.fontSize as FontSize}
+                    onChange={(fontSize) => updateCustomization({ fontSize })}
+                    options={VALID_FONT_SIZES.map((size) => ({
+                      value: size,
+                      label: size,
+                    }))}
+                  />
+                }
+              />
+              <SettingsRow
+                className={STACKED_ROW}
+                label="Line spacing"
+                description="Space between lines of text"
+                control={
+                  <SegmentedControl<Leading>
+                    ariaLabel="Line spacing"
+                    className={SEGMENTS}
+                    value={customization.lineHeight as Leading}
+                    onChange={(lineHeight) =>
+                      updateCustomization({ lineHeight })
+                    }
+                    options={VALID_LETTER_SPACINGS.map((spacing) => ({
+                      value: spacing,
+                      label: LINE_SPACING_LABEL[spacing],
+                    }))}
+                  />
+                }
+              />
+
+              <SettingsRow
+                className={STACKED_ROW}
+                label="Date format"
+                control={
+                  // Select, not segments: five date examples wrap mid-label in
+                  // the drawer's width.
+                  <Select
+                    value={dateFormatLabel(dateFormat)}
+                    onChange={(label) => {
+                      const format = VALID_DATE_FORMATS.find(
+                        (f) => dateFormatLabel(f) === label
+                      );
+                      if (format) updateCustomization({ dateFormat: format });
+                    }}
+                    options={VALID_DATE_FORMATS.map(dateFormatLabel)}
+                  />
+                }
+              />
+
+              {/* Global heading style/color override — applies to every section's
+            `perSection` entry at once (see setGlobalOverride above).
+            Resume-only: it fans out over resume section ids, which a cover
+            letter (one freeform body) doesn't have. */}
+              {isResume && (
+                <>
+                  <SettingsRow
+                    className={STACKED_ROW}
+                    label="Heading style"
+                    control={
+                      <Select
+                        value={
+                          HEADING_STYLE_OPTIONS.find(
+                            (o) => o.value === globalHeadingStyle
+                          )?.label ?? DEFAULT_HEADING_LABEL
+                        }
+                        onChange={(label) =>
+                          setGlobalOverride({
+                            headingStyle: HEADING_STYLE_OPTIONS.find(
+                              (o) => o.label === label
+                            )?.value,
+                          })
+                        }
+                        options={[
+                          DEFAULT_HEADING_LABEL,
+                          ...HEADING_STYLE_OPTIONS.map((o) => o.label),
+                        ]}
+                      />
+                    }
+                  />
+                  <SettingsRow
+                    label="Heading color"
+                    control={
+                      <div className="flex items-center gap-2">
+                        {globalHeadingColor !== undefined && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              setGlobalOverride({ color: undefined })
+                            }
+                          >
+                            Default
+                          </Button>
+                        )}
+                        <ColorInput
+                          label="Heading color"
+                          value={globalHeadingColor ?? colorsTuple[0]}
+                          onCommit={(color) => setGlobalOverride({ color })}
+                        />
+                      </div>
+                    }
+                  />
+                </>
+              )}
+            </div>
+          </details>
+        </>
+      )}
 
       {/* Floating — pinned to the bottom of the scrollable drawer regardless
           of scroll position, since a plain inline button here is easy to
           miss without scrolling all the way down. */}
-      {hasDivergedFromTemplateDefaults && (
-        <div className="bg-agent-surface-lowest border-agent-outline-variant sticky bottom-0 z-10 -mx-4 -mb-4 border-t px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] backdrop-blur-sm">
-          <button
+      {/* Pinned so both actions stay in view on either tab. */}
+      <div className="bg-agent-surface-lowest border-agent-outline-variant sticky bottom-0 z-10 mt-auto flex gap-2 border-t px-4 py-3">
+        <Button
+          variant="secondary"
+          size="sm"
+          className="flex-1"
+          onClick={setAsDefault}
+        >
+          Use for new jobs
+        </Button>
+        {hasDivergedFromTemplateDefaults && (
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={resetToTemplateDefaults}
-            className="bg-agent-surface-container text-agent-on-surface w-full rounded-lg py-2 text-xs font-medium transition-colors"
+            title="Reset to template defaults"
           >
-            Reset to template defaults
-          </button>
-        </div>
-      )}
+            Reset
+          </Button>
+        )}
+      </div>
     </div>
   );
 };

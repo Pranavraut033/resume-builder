@@ -9,11 +9,9 @@ import cn from "@/lib/cn";
 
 import { GenerateCoverLetterModal } from "./GenerateCoverLetterModal";
 
-/** The six mutually-exclusive canvas-overlay drawers. `null` means none open. */
+/** The mutually-exclusive canvas-overlay drawers. `null` means none open. */
 export type DrawerName =
-  | "deepAnalysis"
-  | "humanizer"
-  | "fitCheck"
+  | "review"
   | "history"
   | "outline"
   | "customization"
@@ -38,26 +36,23 @@ interface FloatingActionBarProps {
     redoLabel: string | null;
     undoLabel: string | null;
   };
-  /** Which of the seven canvas drawers is currently open, if any. */
+  /** Which of the canvas drawers is currently open, if any. */
   activeDrawer: DrawerName;
   /** Opens `name`, or closes everything when passed `null` (e.g. from the
    * overflow menu's own outside-click). Toggling an already-open drawer is
    * the caller's job — every inline/overflow button here always calls this
    * with the drawer it represents. */
   onOpenDrawer: (name: DrawerName) => void;
-  isChatOpen: boolean;
-  onToggleChat: () => void;
 }
 
 /**
- * FloatingActionBar — position: fixed pill centered below the header, over
+ * FloatingActionBar — position: absolute pill centered over the canvas column (not the drawer), over
  * the V2 WYSIWYG canvas. Hides on scroll down and reappears on scroll up
  * (see `hidden` prop, driven by useHideOnScroll in the parent).
  *
  * Inline: Export PDF | Undo | Redo (resume-only) | Customize ▾ |
- * Fit Check | Deep Analysis (both resume-only, Fit Check first — it's the
- * primary "should I apply" read, Deep Analysis is the secondary
- * line-editing pass) | Generate (cover-letter-only) | Humanize | Chat.
+ * Review (resume-only; fit and document findings on one screen) |
+ * Generate (cover-letter-only).
  *
  * Overflow `⋯` menu (lower-frequency actions): Sections | History |
  * Download JSON.
@@ -67,12 +62,9 @@ export function FloatingActionBar({
   historyState,
   activeDrawer,
   onOpenDrawer,
-  isChatOpen,
-  onToggleChat,
 }: FloatingActionBarProps) {
   const {
     contentType,
-    coverLetter,
     isExportingPdf,
     onJSONExport,
     onPDFExport,
@@ -109,7 +101,7 @@ export function FloatingActionBar({
   return (
     <div
       className={cn(
-        "pointer-events-none fixed top-20 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1.5 transition-all duration-300",
+        "pointer-events-none absolute top-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1.5 transition-all duration-300",
         hidden && "-translate-y-20 opacity-0"
       )}
     >
@@ -186,42 +178,22 @@ export function FloatingActionBar({
 
         {isResume && (
           <>
-            {/* Fit Check — left of Deep Analysis: it's the primary "should
-                I apply" read, Deep Analysis is the secondary line-editing
-                pass. */}
+            {/* Review — one screen: "should I apply" (fit) and "fix before
+                sending" (document findings). */}
             <button
               onClick={() =>
-                onOpenDrawer(activeDrawer === "fitCheck" ? null : "fitCheck")
+                onOpenDrawer(activeDrawer === "review" ? null : "review")
               }
               className={cn(
                 "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all",
-                activeDrawer === "fitCheck"
+                activeDrawer === "review"
                   ? "bg-agent-primary text-agent-on-primary"
                   : "text-agent-on-surface-variant hover:bg-agent-surface-container hover:text-agent-on-surface"
               )}
-              title="Fit Check"
+              title="Review"
             >
               <Icon name="target" className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Fit</span>
-            </button>
-
-            {/* Deep Analysis */}
-            <button
-              onClick={() =>
-                onOpenDrawer(
-                  activeDrawer === "deepAnalysis" ? null : "deepAnalysis"
-                )
-              }
-              className={cn(
-                "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all",
-                activeDrawer === "deepAnalysis"
-                  ? "bg-agent-primary text-agent-on-primary"
-                  : "text-agent-on-surface-variant hover:bg-agent-surface-container hover:text-agent-on-surface"
-              )}
-              title="Deep Analysis"
-            >
-              <Icon name="barChart" className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Analysis</span>
+              <span className="hidden md:inline">Review</span>
             </button>
           </>
         )}
@@ -243,39 +215,6 @@ export function FloatingActionBar({
             />
           </>
         )}
-
-        {/* Humanize */}
-        <button
-          onClick={() =>
-            onOpenDrawer(activeDrawer === "humanizer" ? null : "humanizer")
-          }
-          disabled={!isResume && !coverLetter.trim()}
-          className={cn(
-            "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all disabled:cursor-not-allowed disabled:opacity-30",
-            activeDrawer === "humanizer"
-              ? "bg-agent-primary text-agent-on-primary"
-              : "text-agent-on-surface-variant hover:bg-agent-surface-container hover:text-agent-on-surface"
-          )}
-          title="Humanize"
-        >
-          <Icon name="wand" className="h-3.5 w-3.5" />
-          <span className="hidden md:inline">Humanize</span>
-        </button>
-
-        {/* Chat */}
-        <button
-          onClick={onToggleChat}
-          className={cn(
-            "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all",
-            isChatOpen
-              ? "bg-agent-primary text-agent-on-primary"
-              : "text-agent-on-surface-variant hover:bg-agent-surface-container hover:text-agent-on-surface"
-          )}
-          title="Toggle AI chat"
-        >
-          <Icon name="messageSquare" className="h-3.5 w-3.5" />
-          <span className="hidden md:inline">Chat</span>
-        </button>
 
         {isResume && (
           <>

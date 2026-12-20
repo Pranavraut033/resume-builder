@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 // Component's render function more than once for the same navigation (e.g.
 // the initial document render plus a separate RSC flight render). Without
 // memoizing, each invocation re-reads the live DB; if a client-side autosave
-// (e.g. humanize) writes in between, the two reads diverge and SSR/hydration
+// (e.g. an inline edit) writes in between, the two reads diverge and SSR/hydration
 // disagree on the resume text — a hydration mismatch, not a rendering bug.
 const loadJobPageData = cache(async (jobIdNum: number) => {
   // Load job first to get its profileId, then load the associated profile

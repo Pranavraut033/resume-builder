@@ -14,11 +14,8 @@ import {
 import { DocumentAnalysisJSON } from "@/types/documentAnalysis";
 import { FitCheckJSON, FitLevel } from "@/types/fitCheck";
 import { JobStatus, JOB_STATUSES } from "@/types/job";
-import {
-  ResumeJSON,
-  normalizeEducation,
-  normalizeSkills,
-} from "@/types/resume";
+import { ReaderPersona } from "@/types/readerPersona";
+import { ResumeJSON } from "@/types/resume";
 
 /**
  * Create a new job with parsed details, resume, and cover letter
@@ -103,6 +100,27 @@ export async function updateJobStatus(id: number, status: JobStatus) {
 }
 
 /**
+ * Update a job's free-text notes (empty clears them).
+ */
+export async function updateJobNotes(id: number, notes: string | null) {
+  const result = await dbJob.updateJobNotes(id, notes);
+  revalidatePath(`/job/${id}`);
+  return result;
+}
+
+/**
+ * Correct who reads the application (null clears the guess).
+ */
+export async function updateJobReaderPersona(
+  id: number,
+  persona: ReaderPersona | null
+) {
+  const result = await dbJob.updateJobReaderPersona(id, persona);
+  revalidatePath(`/job/${id}`);
+  return result;
+}
+
+/**
  * Toggle a job's dashboard visibility. This is a view preference, not a
  * status change — hidden jobs still count toward the stat cards on `/`.
  */
@@ -155,8 +173,6 @@ export async function getResumeByJobId(
     : dbJob.getResumeByJobId(jobId, false);
 }
 
-const MAX_RESUME_SNAPSHOTS = 20;
-
 /**
  * Update resume for a job. Snapshots the prior content first so it can be restored later.
  */
@@ -177,47 +193,11 @@ export async function updateResume(
   return result;
 }
 
-async function snapshotResume(
-  resumeId: number,
-  contentJson: string,
-  label: string
-) {
-  await prisma.resumeSnapshot.create({
-    data: { resumeId, contentJson, label },
-  });
-
-  const stale = await prisma.resumeSnapshot.findMany({
-    where: { resumeId },
-    orderBy: { createdAt: "desc" },
-    skip: MAX_RESUME_SNAPSHOTS,
-    select: { id: true },
-  });
-  if (stale.length > 0) {
-    await prisma.resumeSnapshot.deleteMany({
-      where: { id: { in: stale.map((s) => s.id) } },
-    });
-  }
-}
-
 /**
  * List saved version snapshots for a job's resume, newest first.
  */
 export async function getResumeSnapshots(jobId: number) {
-  const job = await prisma.job.findUniqueOrThrow({
-    where: { id: jobId },
-    select: {
-      resume: {
-        select: {
-          snapshots: {
-            orderBy: { createdAt: "desc" },
-            select: { id: true, label: true, createdAt: true },
-          },
-        },
-      },
-    },
-  });
-
-  return job.resume?.snapshots ?? [];
+  return dbJob.getResumeSnapshots(jobId);
 }
 
 /**
@@ -227,36 +207,9 @@ export async function restoreResumeSnapshot(
   jobId: number,
   snapshotId: number
 ): Promise<ResumeJSON> {
-  const job = await prisma.job.findUniqueOrThrow({
-    where: { id: jobId },
-    select: { resume: { select: { id: true, contentJson: true } } },
-  });
-
-  if (!job.resume) {
-    throw new Error(`Resume not found for job ${jobId}`);
-  }
-
-  const snapshot = await prisma.resumeSnapshot.findUniqueOrThrow({
-    where: { id: snapshotId },
-  });
-
-  if (snapshot.resumeId !== job.resume.id) {
-    throw new Error(`Snapshot ${snapshotId} does not belong to job ${jobId}`);
-  }
-
-  await snapshotResume(job.resume.id, job.resume.contentJson, "Before restore");
-  await prisma.resume.update({
-    where: { id: job.resume.id },
-    data: { contentJson: snapshot.contentJson, updatedAt: new Date() },
-  });
-
+  const restored = await dbJob.restoreResumeSnapshot(jobId, snapshotId);
   revalidatePath(`/job/${jobId}/resume`);
-  const restored = JSON.parse(snapshot.contentJson) as ResumeJSON;
-  return {
-    ...restored,
-    skills: normalizeSkills(restored.skills),
-    education: normalizeEducation(restored.education),
-  };
+  return restored;
 }
 
 export async function saveAtsAnalysis(
@@ -388,8 +341,17 @@ export async function updateCoverLetter(
   return result;
 }
 
+export async function getDefaultCustomization() {
+  return dbJob.getDefaultCustomization();
+}
+
+export async function setDefaultCustomization(values: SanitizedCustomization) {
+  return dbJob.setDefaultCustomization(values);
+}
+
 export async function updateOrCreateCustomization({
   id,
+  isDefault: _isDefault, // never writable here: only setDefaultCustomization owns it
   ...rest
 }: SanitizedCustomization): Promise<Customization> {
   validateCustomization(rest);

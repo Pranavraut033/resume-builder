@@ -103,7 +103,7 @@ type PartiallyOptional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
 
 export type SanitizedCustomization = PartiallyOptional<
   Customization,
-  "id" | "createdAt" | "updatedAt"
+  "id" | "createdAt" | "updatedAt" | "isDefault"
 >;
 
 export const DEFAULT_CUSTOMIZATION: SanitizedCustomization = {

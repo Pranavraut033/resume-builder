@@ -19,6 +19,7 @@ import { JobData } from "@/actions/job";
 import {
   updateCoverLetter as updateCoverLetterAction,
   updateResume as updateResumeAction,
+  updateOrCreateCustomization as updateCustomizationAction,
   saveAtsAnalysis as saveAtsAnalysisAction,
   saveFitCheck as saveFitCheckAction,
 } from "@/actions/job";
@@ -48,8 +49,12 @@ import { DocumentAnalysisJSON } from "@/types/documentAnalysis";
 import { FitCheckJSON } from "@/types/fitCheck";
 import { ResumeJSON } from "@/types/resume";
 
+import {
+  ResumeEditorContext,
+  ResumeEditorContextType,
+} from "./ResumeEditorContext";
+
 export type EditorContentType = "resume" | "coverLetter";
-export type ChatSnapPosition = "left" | "right" | "undocked";
 type SanitizedFields = "id" | "createdAt" | "updatedAt";
 
 export type Sanitize<T> = Omit<T, SanitizedFields>;
@@ -100,10 +105,9 @@ export interface JobPageContextType {
   onCopyText: () => void;
   saveToDb: (...args: SaveToDbArgs) => void;
   saveStatus: "idle" | "saving" | "saved" | "error";
+  customizationSaveState: "saved" | "saving" | "error";
   isDirtyCoverLetter: boolean;
   isDirtyResume: boolean;
-  chatSnapPosition: ChatSnapPosition;
-  setChatSnapPosition: (position: ChatSnapPosition) => void;
   setContentType: (type: EditorContentType) => void;
 }
 
@@ -132,6 +136,11 @@ export function JobPageProvider({
     queryContentType === "coverLetter" ? "coverLetter" : "resume"
   );
 
+  // Latest (possibly autosaved-but-not-yet-refetched) look per document.
+  const looksRef = useRef<
+    Partial<Record<EditorContentType, SanitizedCustomization>>
+  >({});
+
   const handleSetContentType = useCallback(
     (type: EditorContentType) => {
       setContentType(type);
@@ -139,8 +148,10 @@ export function JobPageProvider({
       // Re-seed on every switch, or the panel keeps showing (and saving)
       // whichever document's customization happened to be loaded last.
       setCustomization(
-        (type === "coverLetter" ? data?.coverLetter : data?.resume)
-          ?.customizations ?? DEFAULT_CUSTOMIZATION
+        looksRef.current[type] ??
+          (type === "coverLetter" ? data?.coverLetter : data?.resume)
+            ?.customizations ??
+          DEFAULT_CUSTOMIZATION
       );
       const newUrl =
         type === "coverLetter"
@@ -158,8 +169,6 @@ export function JobPageProvider({
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState<string | undefined>();
   const [previewFilename, setPreviewFilename] = useState("");
-  const [chatSnapPosition, setChatSnapPosition] =
-    useState<ChatSnapPosition>("undocked");
 
   const resumeInitial = data?.resume?.contentJson ?? data!.profile;
 
@@ -195,6 +204,77 @@ export function JobPageProvider({
   );
 
   const { pushToast } = useToast();
+
+  // Autosave the look: customization row only (never updateResume, which
+  // snapshots version history), 600 ms after the last edit, and only for rows
+  // that already have an id (no id would create an orphan row).
+  const savedLooksRef = useRef<
+    Partial<Record<EditorContentType, SanitizedCustomization>>
+  >({});
+  const pendingLookRef = useRef<{
+    type: EditorContentType;
+    values: SanitizedCustomization;
+  } | null>(null);
+  const lookTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const lookInFlightRef = useRef(0);
+  const lookErrorToastedRef = useRef(false);
+  const [customizationSaveState, setCustomizationSaveState] = useState<
+    "saved" | "saving" | "error"
+  >("saved");
+
+  const flushCustomization = useCallback(async () => {
+    clearTimeout(lookTimerRef.current);
+    const pending = pendingLookRef.current;
+    pendingLookRef.current = null;
+    if (!pending?.values.id) return;
+
+    const previous = savedLooksRef.current[pending.type];
+    savedLooksRef.current[pending.type] = pending.values;
+    lookInFlightRef.current++;
+    setCustomizationSaveState("saving");
+    try {
+      await updateCustomizationAction(pending.values);
+      lookErrorToastedRef.current = false;
+      if (--lookInFlightRef.current === 0) setCustomizationSaveState("saved");
+    } catch (err) {
+      lookInFlightRef.current--;
+      // Not saved: forget that we called it saved and keep it queued, so the
+      // next change, document switch or unmount tries again.
+      savedLooksRef.current[pending.type] = previous;
+      pendingLookRef.current ??= pending;
+      setCustomizationSaveState("error");
+      logger.error("JobPageContext", "Failed to save customization:", err);
+      if (!lookErrorToastedRef.current) {
+        lookErrorToastedRef.current = true;
+        pushToast({
+          title: "Couldn't save your look changes",
+          description: err instanceof Error ? err.message : undefined,
+          variant: "error",
+        });
+      }
+    }
+  }, [pushToast]);
+
+  useEffect(() => {
+    looksRef.current[contentType] = customization;
+    const saved = savedLooksRef.current[contentType];
+    if (!saved) {
+      savedLooksRef.current[contentType] = customization; // baseline
+      return;
+    }
+    if (!customization.id || areJsonValuesEqual(customization, saved)) return;
+    pendingLookRef.current = { type: contentType, values: customization };
+    clearTimeout(lookTimerRef.current);
+    lookTimerRef.current = setTimeout(flushCustomization, 600);
+  }, [customization, contentType, flushCustomization]);
+
+  // Flush a pending save when switching resume/cover letter and on unmount.
+  useEffect(
+    () => () => {
+      void flushCustomization();
+    },
+    [contentType, flushCustomization]
+  );
 
   const updateResumeState = useCallback(
     (updates: Partial<Sanitize<ResumeJSON>>, note?: string) => {
@@ -525,7 +605,8 @@ export function JobPageProvider({
   }, [data?.coverLetter?.contentText]);
 
   const isDirtyCoverLetter = useMemo(() => {
-    return data?.coverLetter?.contentText !== coverLetter;
+    // `?? ""`: a job with no cover letter yet must not read as permanently dirty.
+    return (data?.coverLetter?.contentText ?? "") !== coverLetter;
   }, [coverLetter, data?.coverLetter]);
 
   const isDirtyResume = useMemo(() => {
@@ -579,10 +660,10 @@ export function JobPageProvider({
 
   const value: JobPageContextType = {
     atsAnalysis,
-    chatSnapPosition,
     contentType,
     coverLetter,
     customization,
+    customizationSaveState,
     fitCheck,
     historyRef,
     isDirtyCoverLetter,
@@ -602,7 +683,6 @@ export function JobPageProvider({
     saveToDb,
     setAtsAnalysis,
     setFitCheck,
-    setChatSnapPosition,
     setContentType: handleSetContentType,
     updateCoverLetterState,
     updateCustomizationState,
@@ -611,9 +691,22 @@ export function JobPageProvider({
     redoResume,
   };
 
+  const editorValue: ResumeEditorContextType = {
+    contentType,
+    customization,
+    historyRef,
+    redoResume,
+    resume,
+    undoResume,
+    updateCustomizationState,
+    updateResumeState,
+  };
+
   return (
     <JobPageContext.Provider value={value}>
-      {children}
+      <ResumeEditorContext.Provider value={editorValue}>
+        {children}
+      </ResumeEditorContext.Provider>
       <PdfPreviewModal
         open={isPreviewOpen}
         onClose={() => setIsPreviewOpen(false)}
@@ -633,4 +726,9 @@ export function useJobPageContext() {
     throw new Error("useJobPageContext must be used within JobPageProvider");
   }
   return context;
+}
+
+/** Null outside a job page (e.g. the profile canvas). */
+export function useJobPageContextOptional() {
+  return useContext(JobPageContext);
 }
