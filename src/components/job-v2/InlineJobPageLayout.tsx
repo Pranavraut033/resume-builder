@@ -395,8 +395,8 @@ export function InlineJobPageLayout() {
                   />
 
                   {/* Review drawer — slides over the canvas, resume only.
-                      "Should I apply" has no apply path; "Fix before
-                      sending" does — see ReviewDrawer's doc comment. */}
+                      Read-only: first impression and mistakes, no apply
+                      path — see ReviewDrawer's doc comment. */}
                   {contentType === "resume" && (
                     <ReviewDrawer
                       open={isReviewOpen}

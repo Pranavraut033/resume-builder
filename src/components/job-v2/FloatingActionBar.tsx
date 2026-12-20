@@ -178,8 +178,8 @@ export function FloatingActionBar({
 
         {isResume && (
           <>
-            {/* Review — one screen: "should I apply" (fit) and "fix before
-                sending" (document findings). */}
+            {/* Review — one screen: the reader's first impression (fit) and
+                mistakes (document findings, read-only). */}
             <button
               onClick={() =>
                 onOpenDrawer(activeDrawer === "review" ? null : "review")

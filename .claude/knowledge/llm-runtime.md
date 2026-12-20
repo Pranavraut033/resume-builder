@@ -112,8 +112,10 @@ Don't undo these without measuring; each removed a real cost or bug.
   (`preferProjects`/`avoidProjects` order), `maxSkills`/`maxSkillGroups`, `omitHeaderFields`, `dropSections` and
   `lockSummary`, and reports every change (and any bullet over `maxBulletChars`, never cut) in `skipped`. Callers:
   `guardTailoredResume` (MCP), `domainOps.generateResume`, `verifiedResume.correctResume`; `runJobCreation` reads the
-  rules and passes them down. The tailoring prompt shows them as a "Rules set by the candidate" block (absent when no
-  rules, so snapshots are unchanged).
+  rules and passes them down. `getResumeRules` (`src/actions/profile.ts`) merges the stored rules over
+  `RESUME_RULE_DEFAULTS` (2 pages, 3 projects, 20 skills), so every real profile has rules; `parseResumeRules` alone
+  still returns `{}`. The tailoring prompt shows them as a "Rules set by the candidate" block (absent only for an
+  empty rules object, as in the snapshots).
 - **Reader persona** (`readerPersona`, `src/types/readerPersona.ts`): `parse_job` also returns who reads the
   application, from the posting text only (`ParsedJobSchema`, `templates/parsing.ts`; null when absent or malformed).
   `normalizedFieldsToString` turns it into `readerBlock` (empty for no persona or role "unknown", so those prompts are

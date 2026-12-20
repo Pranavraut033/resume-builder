@@ -45,7 +45,8 @@ The server exposes 25 tools: `search_jobs`, `list_flows`, `get_prompt`, `submit`
 **Resume rules.** Each profile can carry rules (`maxPages`, `maxProjects`,
 `maxBulletChars`, `maxSkillGroups`, `maxSkills`, `omitHeaderFields`,
 `dropSections`, `lockSummary`, `preferProjects`, `avoidProjects`).
-`get_resume_rules({ profileId? })` returns `{ rules }` (`{}` when none);
+`get_resume_rules({ profileId? })` returns `{ rules }`, the stored rules over the
+defaults (2 pages, 3 projects, 20 skills);
 `set_resume_rules({ profileId, rules })` replaces them, refuses invalid values
 and returns the stored rules. Read them before tailoring: `get_prompt` for
 `generate_tailored_resume` lists them, and `submit` enforces them in code

@@ -21,23 +21,20 @@ More screenshots and demo clips (Fit Check, cover letters, customization) are on
 - **Job tracking**: manage applications with status (Bookmarked, Draft, Applied, Interview, Offer, Rejected); hide finished/irrelevant jobs from the dashboard grid without deleting them, with quick fit-level and status filters
 - **Job parsing**: paste a job description or a link and get structured requirements; URLs on Ashby, Greenhouse, Lever, Personio and similar systems are read from the system itself
 - **Resume & cover letter tailoring**: your connected assistant writes content tailored to each job from your base profile
-- **Resume rules per profile**: max pages, max projects, keep my summary wording, hide phone/address/date of birth. Code enforces them on whatever the assistant writes
+- **Resume preferences per profile**: pages (2 by default), projects (3), skills (20), keep my summary as written, leave off phone/address/date of birth. Code enforces them on whatever the assistant writes
 - **Contact details stay home**: your assistant sees placeholders by default (the PDF has the real values), and Settings logs what it read
 - **Reader persona and Review**: pick a reader persona per job, then run one Review (the reader's first impression, and a list of mistakes to fix by hand) that reads the real rendered PDF
 - **Job search through your assistant**: needs the separate free [jobsearch](https://github.com/Pranavraut033/jobsearch) plugin
 - **Sample run**: try the app on a fictional sample with no AI and no setup
 - **Inline WYSIWYG editor**: edit the generated resume directly on the rendered document, with zoom controls and version history (`/job/[jobId]`)
 - **19 templates in 5 categories**: per-job color/font/layout customization, A4 or US Letter pages (A4 by default), plus a unified Document Size preset (compact→spacious) that scales font size, margins, line height, and spacing together; the on-screen preview and the exported PDF follow one shared size and spacing spec, so what you edit is what you download
-- **AI humanizer**: rewrite resume/cover letter content to read less like AI output, with reviewable before/after changes
-- **Deep Analysis**: deterministic lint checks plus an LLM pass catch grammar, consistency, keyword coverage, and unquantified-claim issues in a review drawer — each finding anchored to an editable line; lint-sourced fixes auto-apply
-- **Fit Check**: the reader's blunt 30-second first impression of your rendered resume for this job, as one paragraph plus a fit level; no invented "ATS score"
 - **EU/German CVs**: optional profile photo, nationality, date of birth, and hobbies section; DE/EU region prompt guidance; an Anschreiben cover letter style
 - **Documents view**: browse all generated resumes and cover letters across jobs (`/documents`)
 - **Notifications**: a bell in the sidebar shows background task progress and results (e.g. bookmark parsing, job creation — which now runs off the page and links back to the finished job), with history and a clear-all action
 - **PDF & TXT export**: generate application-ready documents, named `First_Last_Company_Resume.pdf`; **Preview PDF** shows the exact exported file before you download, and a hint suggests a smaller size or fit-to-one-page when the last page is nearly empty
 - **Optional built-in AI**: two providers, local Ollama or one custom OpenAI-compatible endpoint (base URL + key, e.g. OpenRouter, NVIDIA NIM, a local proxy). Only needed if you don't connect an assistant. See [docs/FREE_SETUP.md](./docs/FREE_SETUP.md) for running entirely without paid API access.
 - **No API key needed**: use the assistant plan you already have. Tested and supported: Claude Desktop, Claude Code and Codex (one-click connect or plugin); claude.ai in a browser works through a private tunnel link. Other MCP assistants may work but are untested (Settings → Connect your assistant)
-- **MCP server**: drive the same job-parsing/tailoring/fit-check/deep-analysis/humanizing flows, plus reading and editing your base profile with a diff preview before anything saves, from Claude Desktop or another MCP host on your own chat subscription — no API key configured in this app required. Install the Claude Code plugin with `/plugin marketplace add Pranavraut033/udaan-plugin` then `/plugin install udaan@udaan` — nothing to download; see [docs/MCP.md](./docs/MCP.md)
+- **MCP server**: drive the same job-parsing, tailoring and review flows, plus reading and editing your base profile with a diff preview before anything saves, from Claude Desktop or another MCP host on your own chat subscription — no API key configured in this app required. Install the Claude Code plugin with `/plugin marketplace add Pranavraut033/udaan-plugin` then `/plugin install udaan@udaan` — nothing to download; see [docs/MCP.md](./docs/MCP.md)
 - **Secure key storage**: API keys are AES-256-GCM encrypted on disk (desktop), keyed off a per-install master key held in the OS keychain, or `localStorage` (web) — never on the server
 - **Backup & restore**: export the entire local database to a JSON file and restore it later, from **Settings**
 - **Local-first**: all data in a local SQLite database; no mandatory cloud dependency
@@ -95,24 +92,27 @@ macOS builds are signed with an Apple Developer ID and notarized, so they need n
 **Hard rule: Server = database only, LLM calls = client only.**
 
 ```
-┌─────────────────────────────────────────┐
-│  Client (Browser / Tauri)               │
-│  ├─ UI Components                       │
-│  ├─ Client-side LLM (src/lib/llm)       │
-│  │   ├─ parseJobDescription()           │
-│  │   ├─ generateResume()                │
-│  │   └─ generateCoverLetter()           │
-│  └─ API keys (Tauri encrypted store)    │
-└────────────┬────────────────────────────┘
-             │ Server Actions (DB only)
-             ▼
-┌─────────────────────────────────────────┐
-│  Server (Next.js)                       │
-│  ├─ Server Actions (src/actions/)       │
-│  │   ├─ Profile CRUD                    │
-│  │   └─ Job / Resume / CoverLetter CRUD │
-│  └─ Prisma + SQLite                     │
-└─────────────────────────────────────────┘
+┌──────────────────────────────┐      ┌────────────────────────────────┐
+│ Your assistant (main path)   │      │ Client (Browser / Tauri)       │
+│ Claude Desktop / Code, Codex │      │ ├─ UI + inline editor          │
+│ writes on its own plan       │      │ └─ Built-in AI (optional):     │
+└──────────────┬───────────────┘      │    Ollama or one OpenAI-       │
+               │ MCP (stdio / HTTP)   │    compatible endpoint, keys   │
+               ▼                      │    in encrypted store          │
+┌──────────────────────────────┐      │    (src/lib/llm/domainOps.ts)  │
+│ MCP server (src/mcp/)        │      └───────────────┬────────────────┘
+│ prompts, guards, resume      │                      │ Server Actions
+│ rules, redaction, PDF render │                      │ (DB only)
+│ no LLM calls, no keys        │                      ▼
+└──────────────┬───────────────┘      ┌────────────────────────────────┐
+               │ own Prisma client    │ Next.js server (src/actions/)  │
+               │                      │ Prisma CRUD only               │
+               │                      └───────────────┬────────────────┘
+               │                                      │
+               ▼                                      ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│ Local SQLite file (WAL mode, both processes share it)               │
+└─────────────────────────────────────────────────────────────────────┘
 ```
 
 **Why client-side LLM?**
@@ -121,7 +121,7 @@ macOS builds are signed with an Apple Developer ID and notarized, so they need n
 - No backend to host, rate-limit, or pay for — the optional built-in AI uses your own endpoint key (or Ollama locally for free), and the main route needs no key in Udaan at all
 - Clean separation: the Next.js server only ever talks to SQLite
 
-The optional **MCP server** (`src/mcp/`) is the main way to drive the same flows: an external chat host (Claude Desktop, etc.) reasons on its own subscription while the server hands out this app's prompts and validates/persists results into the same local SQLite database — no LLM calls and no API keys touched inside the server itself. Off by default; see [docs/MCP.md](./docs/MCP.md).
+The **MCP server** (`src/mcp/`) is the main way to drive the same flows: an external chat host (Claude Desktop, etc.) reasons on its own subscription while the server hands out this app's prompts and validates/persists results into the same local SQLite database — no LLM calls and no API keys touched inside the server itself. Off by default; see [docs/MCP.md](./docs/MCP.md).
 
 ## Getting Started
 
@@ -169,9 +169,9 @@ npm run tauri build  # produces .dmg / .exe / .AppImage
    - **Claude Desktop or Codex** (ChatGPT plan): one click registers Udaan with the app; you then just chat with it.
    - **claude.ai in a browser** (any plan): get a private link and add it as a custom connector; it works while Udaan is open.
    - **Built-in AI (optional)**: an OpenAI-compatible endpoint (base URL + key) or local Ollama, further down the same page.
-3. Go to **Profile** (`/profile`) and fill in your base profile
+3. Go to **Profile** (`/profile`) and fill in your base profile: everything you have done. It is your pool; each job's resume takes what fits from it
 4. Create a job (`/job/new`): paste a job description or a link, then ask your connected assistant to tailor the resume and cover letter (or use the optional built-in AI). (Or save it as a bookmark first from `/bookmarks` — parsing happens in the background — then click **Start tracking** later to jump straight to tailoring.)
-5. Open the job (`/job/[jobId]`) and edit the result in the inline WYSIWYG editor — pick a template, tweak colors/fonts, or use the AI humanizer
+5. Open the job (`/job/[jobId]`) and edit the result in the inline WYSIWYG editor — pick a template and tweak colors/fonts
 6. Export as PDF or TXT from the job page; browse past versions across jobs on the **Documents** page (`/documents`)
 
 ## Project Structure
@@ -233,6 +233,8 @@ udaan/
 | `npm run db:push`                   | `prisma db push`                         |
 | `npm run db:studio`                 | Prisma Studio GUI                        |
 | `npm run tauri dev` / `tauri build` | Tauri desktop app dev/build              |
+| `npm run mcp`                       | Run the MCP server over stdio            |
+| `npm run build:mcp`                 | Bundle the MCP server into `dist-mcp/`   |
 
 Before committing: `npm run lint:fix && npm run format && npm run type-check`.
 
