@@ -10,7 +10,6 @@ use std::{
 
 use tauri::{Manager, WebviewUrl};
 
-mod browser;
 mod keychain;
 mod mcp_server;
 
@@ -311,12 +310,6 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
-        // Registers this build's URL scheme (tauri.conf.json / canary.conf.json
-        // `plugins.deep-link`) so the OAuth success page's "Open Udaan"
-        // button can launch the app. No handler on purpose: opening the URL
-        // just brings the app forward, and the running app already picks up
-        // the sign-in by polling — see src/lib/email/connectGmail.ts.
-        .plugin(tauri_plugin_deep_link::init())
         // Captures tauri-plugin-updater's own log::debug!/error! output (e.g.
         // "app installation needs admin privileges", install IO errors) which
         // was previously going nowhere — see the Finished-vs-installed trap
@@ -411,13 +404,6 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            browser::browser_create_webview,
-            browser::browser_go_back,
-            browser::browser_reload,
-            browser::browser_get_url,
-            browser::browser_extract_content,
-            browser::browser_set_bounds,
-            browser::browser_destroy_all,
             clear_quarantine,
             download_installer,
             keychain::get_or_create_master_key,
