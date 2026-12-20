@@ -8,6 +8,12 @@ import {
   normalizeSkills,
   ResumeJSON,
 } from "@/types/resume";
+import {
+  parseResumeRules,
+  RESUME_RULE_DEFAULTS,
+  ResumeRules,
+  ResumeRulesSchema,
+} from "@/types/resumeRules";
 
 export type ProfileSummary = {
   id: number;
@@ -106,6 +112,53 @@ export async function updateProfile(
   if (label !== undefined) data.label = label.trim() || "Profile";
   await prisma.profile.update({ where: { id }, data });
   return { success: true };
+}
+
+/**
+ * Resume rules of a profile (the first profile when id is null), on top of
+ * RESUME_RULE_DEFAULTS. Just the defaults when none are stored or the stored
+ * JSON is invalid.
+ */
+export async function getResumeRules(
+  id: number | null | undefined
+): Promise<ResumeRules> {
+  const profile = id
+    ? await prisma.profile.findUnique({
+        where: { id },
+        select: { rulesJson: true },
+      })
+    : await prisma.profile.findFirst({
+        orderBy: { createdAt: "asc" },
+        select: { rulesJson: true },
+      });
+  return {
+    ...RESUME_RULE_DEFAULTS,
+    ...parseResumeRules(profile?.rulesJson ?? null),
+  };
+}
+
+/**
+ * Validate and store a profile's resume rules. Returns the stored rules, or
+ * an error when they are invalid or the profile does not exist.
+ */
+export async function setResumeRules(
+  id: number,
+  rules: unknown
+): Promise<{ rules: ResumeRules } | { error: string }> {
+  const parsed = ResumeRulesSchema.safeParse(rules);
+  if (!parsed.success) {
+    const { path, message } = parsed.error.issues[0];
+    return { error: `Invalid rules at ${path.join(".") || "/"}: ${message}` };
+  }
+  try {
+    await prisma.profile.update({
+      where: { id },
+      data: { rulesJson: JSON.stringify(parsed.data) },
+    });
+  } catch {
+    return { error: `No profile found with id ${id}.` };
+  }
+  return { rules: parsed.data };
 }
 
 /**

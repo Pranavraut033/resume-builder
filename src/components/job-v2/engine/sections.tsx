@@ -1492,7 +1492,13 @@ const skills: DomSectionBuilder = ({
               fieldType="textarea"
               placeholder="Languages: *TypeScript, JavaScript | Frameworks: React…"
               renderDisplay={(v) =>
-                skillsGroupDisplay(v, blockIndex, theme, config, column)
+                // Empty skills render nothing clickable; the profile canvas
+                // shows an "Add skills" prompt instead (see emptyPlaceholders).
+                !v && edit.emptyPlaceholders ? (
+                  <span className="italic">+ Add skills</span>
+                ) : (
+                  skillsGroupDisplay(v, blockIndex, theme, config, column)
+                )
               }
             />
           ) : (

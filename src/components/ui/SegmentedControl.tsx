@@ -59,7 +59,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(opt.value)}
             aria-pressed={isActive}
             className={cn(
-              "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all",
+              "flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all",
               isActive
                 ? "bg-agent-surface-lowest text-agent-on-surface shadow-(--shadow-agent-card)"
                 : "text-agent-on-surface-variant hover:text-agent-on-surface bg-transparent"

@@ -2,7 +2,8 @@
 
 import React from "react";
 
-import { useJobPageContext } from "@/contexts/JobPageContext";
+import { useJobPageContextOptional } from "@/contexts/JobPageContext";
+import { useResumeEditor } from "@/contexts/ResumeEditorContext";
 import {
   DOCUMENT_SIZE_CONFIG,
   DOCUMENT_SIZES,
@@ -18,7 +19,10 @@ const PageFillHint: React.FC<{ pageNumber: number; fill: number }> = ({
   pageNumber,
   fill,
 }) => {
-  const { customization, updateCustomizationState } = useJobPageContext();
+  const { customization, updateCustomizationState } = useResumeEditor();
+  // The look is only editable on a job page; elsewhere the buttons would be dead.
+  const jobPage = useJobPageContextOptional();
+  if (!jobPage) return null;
   const current = DOCUMENT_SIZES.indexOf(effectiveDocumentSize(customization));
   const smaller = current > 0 ? DOCUMENT_SIZES[current - 1] : null;
 

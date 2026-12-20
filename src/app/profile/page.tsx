@@ -1,159 +1,180 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
+import { getDefaultCustomization } from "@/actions/job";
 import {
-  updateProfile,
   deleteProfile,
   getAllProfiles,
+  ProfileSummary,
+  updateProfile,
 } from "@/actions/profile";
-import { ContactInfoSection } from "@/components/profile/ContactInfoSection";
+import { CreateProfileModal } from "@/components/CreateProfileModal";
+import { DocumentCanvas } from "@/components/job-v2/DocumentCanvas";
+import { BaseProfileIntro } from "@/components/profile/BaseProfileIntro";
+import { DefaultTemplatePanel } from "@/components/profile/DefaultTemplatePanel";
 import { ImportJsonModal } from "@/components/profile/ImportJsonModal";
 import { ImportResumeModal } from "@/components/profile/ImportResumeModal";
-import { ListSection } from "@/components/profile/ListSection";
-import { SECTION_CONFIGS } from "@/components/profile/sectionConfigs";
-import { SkillsSection } from "@/components/profile/SkillsSection";
-import { SummarySection } from "@/components/profile/SummarySection";
+import { ProfileAuditPanel } from "@/components/profile/ProfileAuditPanel";
+import { ProfileSwitcher } from "@/components/profile/ProfileSwitcher";
+import { ResumeRulesPanel } from "@/components/profile/ResumeRulesPanel";
+import { UndoRedoButtons } from "@/components/profile/UndoRedoButtons";
 import { UnsavedChangesGuard } from "@/components/profile/UnsavedChangesGuard";
 import { ProfileActionButtons } from "@/components/ProfileActionButtons";
-import {
-  AccordionSection,
-  FallbackState,
-  PageHeader,
-  SurfacePanel,
-} from "@/components/ui";
+import { FallbackState } from "@/components/ui";
 import { Button } from "@/components/ui/Button";
-import { FormField } from "@/components/ui/FormField";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/ToastProvider";
+import { ProfileCanvasProvider } from "@/contexts/ProfileCanvasProvider";
 import { useProfileQuery } from "@/hooks/useProfileQuery";
 import { useProfileSelection } from "@/hooks/useProfileSelection";
-import { areJsonValuesEqual } from "@/lib";
 import { downloadFile } from "@/lib/download";
 import { createLogger } from "@/lib/logger";
 import { generateResumeTXT } from "@/lib/txtExport";
+import {
+  DEFAULT_CUSTOMIZATION,
+  SanitizedCustomization,
+} from "@/types/customization";
 import { ResumeJSON } from "@/types/resume";
 
 const logger = createLogger("ProfilePage");
 
-export default function ProfilePage() {
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [showImportModal, setShowImportModal] = useState(false);
-  const [showImportJsonModal, setShowImportJsonModal] = useState(false);
-  const [openSectionId, setOpenSectionId] = useState("contact");
+const AUTOSAVE_MS = 800;
+
+type SaveState = "saved" | "pending" | "saving" | "error";
+
+interface ProfileEditorProps {
+  profileId: number;
+  initial: ResumeJSON;
+  look: SanitizedCustomization;
+  profiles: ProfileSummary[];
+  onSelect: (id: number) => void;
+  onNewProfile: () => void;
+}
+
+/**
+ * One profile on the document canvas, autosaved. Mounted per profile id, so
+ * unmount (profile switch, navigation) is the "flush before switching" point
+ * and a pending save always goes to the id it was made for.
+ */
+function ProfileEditor({
+  profileId,
+  initial,
+  look,
+  profiles,
+  onSelect,
+  onNewProfile,
+}: ProfileEditorProps) {
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
 
-  const { selectedProfileId, setSelectedProfileId, clearProfileSelection } =
-    useProfileSelection();
-
-  const { data: profiles = [] } = useQuery({
-    queryKey: ["profiles"],
-    queryFn: getAllProfiles,
-  });
-
-  // Auto-select first profile when none is selected
+  // `n` remounts the provider (fresh history) when an import replaces the resume.
+  const [seed, setSeed] = useState({ resume: initial, n: 0 });
+  const latest = useRef(initial);
+  const pending = useRef<ResumeJSON | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const saving = useRef(false);
+  const toasted = useRef(false);
+  const [saveState, setSaveState] = useState<SaveState>("saved");
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    if (selectedProfileId === null && profiles.length > 0) {
-      setSelectedProfileId(profiles[0].id);
-    }
-  }, [profiles, selectedProfileId, setSelectedProfileId]);
+    setHeaderSlot(document.getElementById("page-header-slot"));
+  }, []);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [showImportJsonModal, setShowImportJsonModal] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
-  const { data, refetch, isLoading } = useProfileQuery(selectedProfileId);
-
-  const emptyProfile: ResumeJSON = {
-    header: {
-      name: "",
-      email: "",
-      phone: null,
-      headline: "",
-      location: null,
-      linkedin: null,
-      github: null,
-      website: null,
-      workAuthorization: null,
-      nationality: null,
-      dateOfBirth: null,
-      photoDataUrl: null,
-    },
-    summary: "",
-    experience: [],
-    projects: [],
-    skills: [],
-    education: [],
-    certifications: [],
-    publications: [],
-    languages: [],
-    volunteer: [],
-    awards: [],
-    hobbies: [],
-    sectionLayout: null,
-  };
-
-  const [profile, setProfile] = useState<ResumeJSON>(data ?? emptyProfile);
-
-  // Sync local state when profile data changes (profile switch or initial load)
-  useEffect(() => {
-    if (data) setProfile(data);
-  }, [data]);
-
-  const baseline = data ?? emptyProfile;
-
-  // Hobbies are edited as one comma-separated string. The raw draft is kept so
-  // a just-typed "," survives; it's dropped as soon as it no longer parses to
-  // the profile's list (reset, import, profile switch).
-  const [hobbiesDraft, setHobbiesDraft] = useState("");
-  const parseHobbies = (text: string) =>
-    text
-      .split(",")
-      .map((h) => h.trim())
-      .filter(Boolean);
-  const hobbiesText = areJsonValuesEqual(
-    parseHobbies(hobbiesDraft),
-    profile.hobbies ?? []
-  )
-    ? hobbiesDraft
-    : (profile.hobbies ?? []).join(", ");
-  const isDirty = !areJsonValuesEqual(baseline, profile);
-  const saveStatus = saving ? "saving" : saveError ? "error" : "idle";
-
-  const handleSave = async () => {
-    setSaving(true);
-    setSaveError(false);
+  const flush = useCallback(async () => {
+    clearTimeout(timer.current);
+    // A save in flight re-runs flush for whatever is pending when it ends.
+    if (saving.current) return;
+    const next = pending.current;
+    if (!next) return;
+    pending.current = null;
+    saving.current = true;
+    setSaveState("saving");
+    let ok = false;
     try {
-      if (selectedProfileId) {
-        await updateProfile(selectedProfileId, profile);
-      }
-      await refetch();
-      queryClient.invalidateQueries({
-        queryKey: ["profile", selectedProfileId ?? "default"],
-      });
-      queryClient.invalidateQueries({ queryKey: ["profiles"] });
-
-      pushToast({
-        title: "Profile saved",
-        variant: "success",
-      });
+      await updateProfile(profileId, next);
+      ok = true;
+      toasted.current = false;
+      setSaveState(pending.current ? "pending" : "saved");
+      void queryClient.invalidateQueries({ queryKey: ["profiles"] });
     } catch (error) {
       logger.error("Error saving profile", { error });
-      setSaveError(true);
+      pending.current ??= next; // keep it so Retry / the next edit saves it
+      setSaveState("error");
+      if (!toasted.current) {
+        toasted.current = true;
+        pushToast({
+          title: "Couldn't save your profile",
+          description: error instanceof Error ? error.message : undefined,
+          variant: "error",
+        });
+      }
+    } finally {
+      saving.current = false;
+    }
+    if (ok && pending.current) void flush();
+  }, [profileId, queryClient, pushToast]);
+
+  // Flush on unmount (profile switch, leaving the page).
+  useEffect(
+    () => () => {
+      void flush();
+    },
+    [flush]
+  );
+
+  const handleChange = useCallback(
+    (next: ResumeJSON) => {
+      latest.current = next;
+      pending.current = next;
+      setSaveState("pending");
+      // Keep the cache current so coming back to this profile seeds fresh data.
+      queryClient.setQueryData(
+        ["profile", profileId],
+        (old: (ResumeJSON & { label: string }) | null | undefined) =>
+          old ? { ...next, label: old.label } : old
+      );
+      clearTimeout(timer.current);
+      timer.current = setTimeout(flush, AUTOSAVE_MS);
+    },
+    [flush, profileId, queryClient]
+  );
+
+  const handleImport = (imported: ResumeJSON) => {
+    setSeed((s) => ({ resume: imported, n: s.n + 1 }));
+    handleChange(imported);
+  };
+
+  const exportAs = (ext: "json" | "txt") => {
+    try {
+      downloadFile(
+        `profile-${new Date().toISOString().split("T")[0]}.${ext}`,
+        ext === "json"
+          ? JSON.stringify(latest.current, null, 2)
+          : generateResumeTXT(latest.current),
+        "text/plain"
+      );
+    } catch (error) {
+      logger.error("Error exporting profile", { error });
       pushToast({
-        title: "Save failed",
-        description: "Error saving profile.",
+        title: "Export failed",
+        description: "Error exporting profile.",
         variant: "error",
       });
-    } finally {
-      setSaving(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!selectedProfileId) return;
+    setConfirmDelete(false);
     setDeleting(true);
     try {
-      const result = await deleteProfile(selectedProfileId);
+      const result = await deleteProfile(profileId);
       if (!result.success) {
         pushToast({
           title: result.error ?? "Cannot delete profile",
@@ -161,9 +182,13 @@ export default function ProfilePage() {
         });
         return;
       }
-      clearProfileSelection();
-      queryClient.invalidateQueries({ queryKey: ["profiles"] });
-      queryClient.invalidateQueries({ queryKey: ["profile"] });
+      // Nothing left to save: drop it so the unmount flush skips a gone row.
+      clearTimeout(timer.current);
+      pending.current = null;
+      const other = profiles.find((p) => p.id !== profileId);
+      if (other) onSelect(other.id);
+      void queryClient.invalidateQueries({ queryKey: ["profiles"] });
+      void queryClient.invalidateQueries({ queryKey: ["profile"] });
       pushToast({ title: "Profile deleted", variant: "success" });
     } catch (error) {
       logger.error("Error deleting profile", { error });
@@ -173,219 +198,91 @@ export default function ProfilePage() {
     }
   };
 
-  const handleReset = () => {
-    setProfile(data ?? emptyProfile);
-  };
-
-  const handleImport = (imported: ResumeJSON) => {
-    setProfile(imported);
-  };
-
-  const handleExportJSON = () => {
-    try {
-      const jsonString = JSON.stringify(profile, null, 2);
-      downloadFile(
-        `profile-${new Date().toISOString().split("T")[0]}.json`,
-        jsonString,
-        "text/plain"
-      );
-    } catch (error) {
-      logger.error("Error exporting profile", { error });
-      pushToast({
-        title: "Export failed",
-        description: "Error exporting profile.",
-        variant: "error",
-      });
-    }
-  };
-
-  const handleExportTXT = () => {
-    try {
-      const txtString = generateResumeTXT(profile);
-      downloadFile(
-        `profile-${new Date().toISOString().split("T")[0]}.txt`,
-        txtString,
-        "text/plain"
-      );
-    } catch (error) {
-      logger.error("Error exporting profile", { error });
-      pushToast({
-        title: "Export failed",
-        description: "Error exporting profile.",
-        variant: "error",
-      });
-    }
-  };
-
-  if (isLoading && !data) {
-    return (
-      <FallbackState
-        title="Loading profile..."
-        description="Please wait while we load your profile data."
-      ></FallbackState>
-    );
-  }
-
-  return (
-    <div className="text-agent-on-surface space-y-6 pb-12">
-      <PageHeader
-        title="Base Profile"
-        actions={
-          <ProfileActionButtons
-            onImportResume={() => setShowImportModal(true)}
-            onImportJSON={() => setShowImportJsonModal(true)}
-            onExportJSON={handleExportJSON}
-            onExportTXT={handleExportTXT}
-            onSave={handleSave}
-            saveStatus={saveStatus}
-            isDirty={isDirty}
-          />
-        }
+  const toolbar = (
+    <div className="flex w-full min-w-0 items-center gap-3">
+      <ProfileSwitcher
+        profiles={profiles}
+        value={profileId}
+        onChange={onSelect}
+        onNewProfile={onNewProfile}
       />
+      <DefaultTemplatePanel look={look} />
 
-      {/* Profile info bar - read-only */}
-      <SurfacePanel>
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-agent-on-surface-variant text-xs tracking-wide uppercase">
-              Current Profile
-            </p>
-            <p className="text-agent-on-surface text-lg font-medium">
-              {data?.label || "Unnamed Profile"}
-            </p>
-          </div>
-          <Button
-            variant="secondary"
-            onClick={handleDelete}
-            disabled={deleting || profiles.length <= 1}
-          >
-            {deleting ? "Deleting…" : "Delete Profile"}
-          </Button>
-        </div>
-      </SurfacePanel>
-
-      {isLoading && !data ? (
-        <p className="text-agent-on-surface-variant">Loading...</p>
+      {saveState === "error" ? (
+        <Button variant="ghost" size="sm" onClick={() => void flush()}>
+          Couldn&apos;t save. Retry
+        </Button>
       ) : (
-        <>
-          <div className="space-y-3">
-            <AccordionSection
-              title="Contact Information"
-              isOpen={openSectionId === "contact"}
-              onToggle={() =>
-                setOpenSectionId(openSectionId === "contact" ? "" : "contact")
-              }
-              dirty={!areJsonValuesEqual(baseline.header, profile.header)}
-            >
-              <ContactInfoSection
-                hideTitle
-                header={profile.header}
-                onChange={(header) => setProfile({ ...profile, header })}
-              />
-            </AccordionSection>
-
-            <AccordionSection
-              title="Professional Summary"
-              isOpen={openSectionId === "summary"}
-              onToggle={() =>
-                setOpenSectionId(openSectionId === "summary" ? "" : "summary")
-              }
-              dirty={!areJsonValuesEqual(baseline.summary, profile.summary)}
-            >
-              <SummarySection
-                hideTitle
-                summary={profile.summary}
-                onChange={(summary) => setProfile({ ...profile, summary })}
-              />
-            </AccordionSection>
-
-            <AccordionSection
-              title="Skills"
-              isOpen={openSectionId === "skills"}
-              onToggle={() =>
-                setOpenSectionId(openSectionId === "skills" ? "" : "skills")
-              }
-              dirty={!areJsonValuesEqual(baseline.skills, profile.skills)}
-            >
-              <SkillsSection
-                hideTitle
-                skills={profile.skills}
-                onChange={(skills) => setProfile({ ...profile, skills })}
-              />
-            </AccordionSection>
-
-            {SECTION_CONFIGS.map((config) => (
-              <AccordionSection
-                key={config.key}
-                title={config.title}
-                isOpen={openSectionId === config.key}
-                onToggle={() =>
-                  setOpenSectionId(
-                    openSectionId === config.key ? "" : config.key
-                  )
-                }
-                dirty={
-                  !areJsonValuesEqual(
-                    baseline[config.key] as never,
-                    profile[config.key] as never
-                  )
-                }
-              >
-                <ListSection
-                  hideTitle
-                  title={config.title}
-                  addLabel={config.addLabel}
-                  emptyText={config.emptyText}
-                  itemNoun={config.itemNoun}
-                  blank={config.blank}
-                  fields={config.fields}
-                  items={(profile[config.key] as unknown[]) ?? []}
-                  onChange={(items) =>
-                    setProfile({ ...profile, [config.key]: items })
-                  }
-                />
-              </AccordionSection>
-            ))}
-
-            <AccordionSection
-              title="Hobbies & Interests (Optional)"
-              isOpen={openSectionId === "hobbies"}
-              onToggle={() =>
-                setOpenSectionId(openSectionId === "hobbies" ? "" : "hobbies")
-              }
-              dirty={
-                !areJsonValuesEqual(
-                  baseline.hobbies ?? [],
-                  profile.hobbies ?? []
-                )
-              }
-            >
-              <FormField
-                value={hobbiesText}
-                onChange={(text) => {
-                  setHobbiesDraft(text);
-                  setProfile({ ...profile, hobbies: parseHobbies(text) });
-                }}
-                placeholder="Chess, Marathon running, Open-source maintainer"
-                helpText="Comma-separated. Specific interests say more than generic ones like walking or reading."
-              />
-            </AccordionSection>
-          </div>
-
-          {/* Save Actions */}
-          {isDirty && (
-            <SurfacePanel>
-              <div className="flex items-center justify-end gap-3">
-                <Button variant="secondary" onClick={handleReset}>
-                  Reset
-                </Button>
-              </div>
-            </SurfacePanel>
-          )}
-        </>
+        <span role="status" className="text-agent-on-surface-variant text-xs">
+          {saveState === "saved" ? "Saved" : "Saving…"}
+        </span>
       )}
 
-      <UnsavedChangesGuard isDirty={isDirty} />
+      <div className="ml-auto flex items-center gap-2">
+        <UndoRedoButtons />
+        <ProfileActionButtons
+          onNewProfile={onNewProfile}
+          onDeleteProfile={() => setConfirmDelete(true)}
+          canDelete={!deleting && profiles.length > 1}
+          onImportResume={() => setShowImportModal(true)}
+          onImportJSON={() => setShowImportJsonModal(true)}
+          onExportJSON={() => exportAs("json")}
+          onExportTXT={() => exportAs("txt")}
+        />
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="text-agent-on-surface flex flex-col gap-4 xl:h-full">
+      <ProfileCanvasProvider
+        key={seed.n}
+        resume={seed.resume}
+        onChange={handleChange}
+        customization={look}
+      >
+        {/* Toolbar lives in the app header (AppShell's slot); inline until it mounts. */}
+        {headerSlot ? createPortal(toolbar, headerSlot) : toolbar}
+
+        <BaseProfileIntro />
+
+        <div className="flex flex-col gap-4 xl:min-h-0 xl:flex-1 xl:flex-row">
+          {/* Bounded height: the canvas fits its zoom to this box. */}
+          <div className="bg-agent-surface-low flex h-[80vh] min-h-[600px] min-w-0 flex-1 flex-col overflow-hidden rounded-2xl xl:h-auto xl:min-h-0">
+            <DocumentCanvas />
+          </div>
+
+          {/* Beside the canvas, its own scroll, so nothing hides below the fold. */}
+          <aside className="bg-agent-surface-low flex shrink-0 flex-col overflow-hidden rounded-2xl xl:w-80">
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
+              <section className="space-y-3">
+                <h3 className="text-agent-on-surface-variant text-xs font-semibold tracking-wide uppercase">
+                  Resume preferences
+                </h3>
+                <ResumeRulesPanel profileId={profileId} />
+              </section>
+              {/* Inside the provider: Apply goes through the canvas's own edit path. */}
+              <section className="border-agent-outline-variant space-y-3 border-t pt-4">
+                <h3 className="text-agent-on-surface-variant text-xs font-semibold tracking-wide uppercase">
+                  Profile check
+                </h3>
+                <ProfileAuditPanel profileId={profileId} bare />
+              </section>
+            </div>
+          </aside>
+        </div>
+      </ProfileCanvasProvider>
+
+      <UnsavedChangesGuard isDirty={saveState !== "saved"} />
+
+      <ConfirmDialog
+        isOpen={confirmDelete}
+        title="Delete this profile?"
+        message="This can't be undone."
+        confirmLabel="Delete"
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(false)}
+      />
 
       <ImportResumeModal
         isOpen={showImportModal}
@@ -399,5 +296,84 @@ export default function ProfilePage() {
         onImport={handleImport}
       />
     </div>
+  );
+}
+
+export default function ProfilePage() {
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const { selectedProfileId, setSelectedProfileId } = useProfileSelection();
+
+  const { data: profiles = [], isLoading: profilesLoading } = useQuery({
+    queryKey: ["profiles"],
+    queryFn: getAllProfiles,
+  });
+
+  // Select the first profile when none (or a deleted one) is selected.
+  useEffect(() => {
+    if (
+      profiles.length > 0 &&
+      !profiles.some((p) => p.id === selectedProfileId)
+    ) {
+      setSelectedProfileId(profiles[0].id);
+    }
+  }, [profiles, selectedProfileId, setSelectedProfileId]);
+
+  const { data } = useProfileQuery(selectedProfileId);
+
+  // The user's default look; the built-in default if it can't be read.
+  const { data: look, isPending: lookPending } = useQuery({
+    queryKey: ["defaultCustomization"],
+    queryFn: getDefaultCustomization,
+  });
+
+  const createModal = (
+    <CreateProfileModal
+      isOpen={showCreateModal}
+      onClose={() => setShowCreateModal(false)}
+      onCreated={setSelectedProfileId}
+    />
+  );
+
+  if (!profilesLoading && profiles.length === 0) {
+    return (
+      <>
+        <FallbackState
+          iconName="user"
+          title="No profile yet"
+          description="Create a profile, then fill it in on the page."
+          action={
+            <Button onClick={() => setShowCreateModal(true)}>
+              Create profile
+            </Button>
+          }
+        />
+        {createModal}
+      </>
+    );
+  }
+
+  if (selectedProfileId === null || !data || lookPending) {
+    return (
+      <FallbackState
+        iconName="loader"
+        title="Loading profile..."
+        description="Please wait while we load your profile data."
+      />
+    );
+  }
+
+  return (
+    <>
+      <ProfileEditor
+        key={selectedProfileId}
+        profileId={selectedProfileId}
+        initial={data}
+        look={look ?? DEFAULT_CUSTOMIZATION}
+        profiles={profiles}
+        onSelect={setSelectedProfileId}
+        onNewProfile={() => setShowCreateModal(true)}
+      />
+      {createModal}
+    </>
   );
 }

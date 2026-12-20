@@ -40,6 +40,8 @@ export type ListSectionId =
  */
 export interface InlineEditContextValue {
   editable: boolean;
+  /** Render an "Add …" placeholder for list sections that are empty (profile canvas). */
+  emptyPlaceholders: boolean;
   updateHeader: (patch: Partial<ContactInfo>) => void;
   updateSummary: (value: string) => void;
   updateExperience: (index: number, patch: Partial<Experience>) => void;
@@ -71,6 +73,7 @@ const noop = () => {};
 
 const NON_EDITABLE: InlineEditContextValue = {
   editable: false,
+  emptyPlaceholders: false,
   updateHeader: noop,
   updateSummary: noop,
   updateExperience: noop,
@@ -163,12 +166,14 @@ type UpdateResume = (updates: Partial<ResumeJSON>, note?: string) => void;
 interface InlineEditProviderProps {
   resume: ResumeJSON;
   updateResume: UpdateResume;
+  emptySectionPlaceholders?: boolean;
   children: ReactNode;
 }
 
 export function InlineEditProvider({
   resume,
   updateResume,
+  emptySectionPlaceholders = false,
   children,
 }: InlineEditProviderProps) {
   const value = useMemo<InlineEditContextValue>(() => {
@@ -177,6 +182,7 @@ export function InlineEditProvider({
 
     return {
       editable: true,
+      emptyPlaceholders: emptySectionPlaceholders,
       updateHeader: (patch) =>
         updateResume(
           { header: { ...resume.header, ...patch } },
@@ -332,7 +338,7 @@ export function InlineEditProvider({
         updateResume({ [section]: next }, `Reordered ${SECTION_NOUN[section]}`);
       },
     };
-  }, [resume, updateResume]);
+  }, [resume, updateResume, emptySectionPlaceholders]);
 
   return (
     <InlineEditContext.Provider value={value}>

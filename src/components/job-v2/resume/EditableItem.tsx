@@ -43,6 +43,7 @@ export function EditableItem({
   return (
     <div
       ref={setNodeRef}
+      data-item-id={id}
       style={{
         transform: CSS.Transform.toString(transform),
         transition,

@@ -3,109 +3,69 @@
 import { Menu, MenuButton, MenuItems, MenuItem } from "@headlessui/react";
 
 import { Button } from "@/components/ui/Button";
-import { SaveButton } from "@/components/ui/SaveButton";
 import { cn } from "@/lib/cn";
 
-type MutationStatus = "idle" | "saving" | "saved" | "error";
-
 interface ProfileActionButtonsProps {
+  onNewProfile: () => void;
+  onDeleteProfile: () => void;
+  /** False while deleting or when this is the only profile. */
+  canDelete: boolean;
   onImportResume: () => void;
   onImportJSON: () => void;
   onExportJSON: () => void;
   onExportTXT: () => void;
-  onSave: () => void;
-  saveStatus: MutationStatus;
-  isDirty: boolean;
 }
 
 export function ProfileActionButtons({
+  onNewProfile,
+  onDeleteProfile,
+  canDelete,
   onImportResume,
   onImportJSON,
   onExportJSON,
   onExportTXT,
-  onSave,
-  saveStatus,
-  isDirty,
 }: ProfileActionButtonsProps) {
+  const items: { label: string; onClick: () => void; disabled?: boolean }[] = [
+    { label: "New profile", onClick: onNewProfile },
+    { label: "Import from Resume", onClick: onImportResume },
+    { label: "Import from JSON", onClick: onImportJSON },
+    { label: "Export as JSON", onClick: onExportJSON },
+    { label: "Export as TXT", onClick: onExportTXT },
+    {
+      label: "Delete profile",
+      onClick: onDeleteProfile,
+      disabled: !canDelete,
+    },
+  ];
+
   return (
-    <div className="flex gap-2">
-      <Menu as="div" className="relative inline-flex text-left">
-        <MenuButton as={Button} variant="secondary">
-          Actions
-        </MenuButton>
+    <Menu as="div" className="relative inline-flex text-left">
+      <MenuButton as={Button} variant="secondary">
+        Actions
+      </MenuButton>
 
-        <MenuItems className="border-agent-outline-variant bg-agent-surface absolute right-0 z-10 mt-2 w-48 origin-top-right rounded-lg border shadow-(--shadow-agent-card) focus:outline-none">
-          <div className="py-1">
-            <MenuItem>
+      <MenuItems className="border-agent-outline-variant bg-agent-surface absolute right-0 z-10 mt-2 w-48 origin-top-right rounded-lg border shadow-(--shadow-agent-card) focus:outline-none">
+        <div className="py-1">
+          {items.map(({ label, onClick, disabled }) => (
+            <MenuItem key={label} disabled={disabled}>
               {({ active }) => (
                 <button
-                  onClick={onImportResume}
+                  onClick={onClick}
+                  disabled={disabled}
                   className={cn(
-                    "block w-full px-4 py-2 text-left text-sm whitespace-nowrap",
+                    "block w-full px-4 py-2 text-left text-sm whitespace-nowrap disabled:opacity-40",
                     active
                       ? "bg-agent-surface-low text-agent-on-surface"
                       : "text-agent-on-surface-variant"
                   )}
                 >
-                  Import from Resume
+                  {label}
                 </button>
               )}
             </MenuItem>
-            <MenuItem>
-              {({ active }) => (
-                <button
-                  onClick={onImportJSON}
-                  className={cn(
-                    "block w-full px-4 py-2 text-left text-sm",
-                    active
-                      ? "bg-agent-surface-low text-agent-on-surface"
-                      : "text-agent-on-surface-variant"
-                  )}
-                >
-                  Import from JSON
-                </button>
-              )}
-            </MenuItem>
-            <MenuItem>
-              {({ active }) => (
-                <button
-                  onClick={onExportJSON}
-                  className={cn(
-                    "block w-full px-4 py-2 text-left text-sm",
-                    active
-                      ? "bg-agent-surface-low text-agent-on-surface"
-                      : "text-agent-on-surface-variant"
-                  )}
-                >
-                  Export as JSON
-                </button>
-              )}
-            </MenuItem>
-            <MenuItem>
-              {({ active }) => (
-                <button
-                  onClick={onExportTXT}
-                  className={cn(
-                    "block w-full px-4 py-2 text-left text-sm",
-                    active
-                      ? "bg-agent-surface-low text-agent-on-surface"
-                      : "text-agent-on-surface-variant"
-                  )}
-                >
-                  Export as TXT
-                </button>
-              )}
-            </MenuItem>
-          </div>
-        </MenuItems>
-      </Menu>
-
-      <SaveButton
-        status={saveStatus}
-        isDirty={isDirty}
-        onClick={onSave}
-        className="w-auto"
-      />
-    </div>
+          ))}
+        </div>
+      </MenuItems>
+    </Menu>
   );
 }

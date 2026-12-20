@@ -25,7 +25,7 @@ import {
 } from "@/components/job-v2/engine/templates";
 import { SideDrawer } from "@/components/job-v2/SideDrawer";
 import { Icon } from "@/components/ui/Icon";
-import { useJobPageContext } from "@/contexts/JobPageContext";
+import { useResumeEditor } from "@/contexts/ResumeEditorContext";
 import cn from "@/lib/cn";
 import { resolveTemplateId } from "@/types/customization";
 import {
@@ -83,7 +83,7 @@ export function SectionOutlinePanel({
   open,
   onClose,
 }: SectionOutlinePanelProps) {
-  const { resume, customization, updateResumeState } = useJobPageContext();
+  const { resume, customization, updateResumeState } = useResumeEditor();
   const sectionLayout = getSectionLayout(resume);
   const [renamingId, setRenamingId] = useState<string | null>(null);
 

@@ -32,6 +32,7 @@ import { HeadingStyle } from "@/types/customization";
 import { getSectionLayout } from "@/types/resume";
 
 import { buildSections } from "./buildSections";
+import { EmptySectionPlaceholder } from "./EmptySectionPlaceholder";
 import PageFillHint from "./PageFillHint";
 import { photoDomStyle } from "./photoFrame";
 import { isListSection, SECTION_REGISTRY } from "./sections";
@@ -57,7 +58,24 @@ function buildColumnBlocks(
   for (const instance of instances) {
     const entry = SECTION_REGISTRY[instance.type];
     if (!entry) continue;
-    blocks.push(...entry.dom({ resume, instance, theme, edit, config }));
+    const built = entry.dom({ resume, instance, theme, edit, config });
+    // An empty list section builds no blocks, so it has no heading and no
+    // "+ Add" either — offer a placeholder instead (profile canvas only).
+    if (
+      built.length === 0 &&
+      edit.emptyPlaceholders &&
+      isListSection(instance.type)
+    )
+      built.push({
+        sectionKey: instance.type,
+        node: (
+          <EmptySectionPlaceholder
+            section={instance.type}
+            onAdd={edit.addItem}
+          />
+        ),
+      });
+    blocks.push(...built);
   }
   return blocks;
 }

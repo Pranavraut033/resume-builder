@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { CoverLetterRenderer } from "@/components/job/templates/coverLetter/CoverLetterRenderer";
 import { TemplateRenderer } from "@/components/job/templates/TemplateRenderer";
 import { Icon } from "@/components/ui/Icon";
-import { useJobPageContext } from "@/contexts/JobPageContext";
+import { useJobPageContextOptional } from "@/contexts/JobPageContext";
+import { useResumeEditor } from "@/contexts/ResumeEditorContext";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import useResolveCustomization from "@/hooks/useResolveCustomization";
 import cn from "@/lib/cn";
@@ -32,15 +33,11 @@ function clampZoom(z: number) {
  * CoverLetterRenderer with a click-to-edit overlay.
  */
 export function DocumentCanvas() {
-  const {
-    resume,
-    coverLetter,
-    customization,
-    contentType,
-    job,
-    updateCoverLetterState,
-    updateResumeState,
-  } = useJobPageContext();
+  const { resume, customization, contentType, updateResumeState } =
+    useResumeEditor();
+  // Job-only: cover letter + job details. Null on the profile page, where
+  // there is only the resume.
+  const jobPage = useJobPageContextOptional();
 
   const { textSize, fontFamily, textColor } =
     useResolveCustomization(customization);
@@ -55,15 +52,17 @@ export function DocumentCanvas() {
     customization.pageFormat,
     customization.marginSize
   );
-  const scrollRef = useRef<HTMLDivElement>(null);
+  // State, not a ref: the effect must re-run when the element mounts late
+  // (the profile page renders the canvas only after its data loads).
+  const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   const docRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<number | "fit">("fit");
   const [fitScale, setFitScale] = useState(1);
   const [docHeight, setDocHeight] = useState(0);
 
   useEffect(() => {
-    if (contentType !== "resume" || !scrollRef.current) return;
-    const el = scrollRef.current;
+    if (contentType !== "resume" || !scrollEl) return;
+    const el = scrollEl;
     const observer = new ResizeObserver(() => {
       setFitScale(
         clampZoom(
@@ -76,7 +75,7 @@ export function DocumentCanvas() {
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [contentType, widthPx, heightPx]);
+  }, [contentType, widthPx, heightPx, scrollEl]);
 
   useEffect(() => {
     if (contentType !== "resume" || !docRef.current) return;
@@ -88,7 +87,8 @@ export function DocumentCanvas() {
 
   const effectiveScale = zoom === "fit" ? fitScale : zoom;
 
-  if (contentType === "coverLetter") {
+  if (contentType === "coverLetter" && jobPage) {
+    const { coverLetter, job, updateCoverLetterState } = jobPage;
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-20">
         {/* Cover letter document canvas */}
@@ -135,7 +135,7 @@ export function DocumentCanvas() {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       <div
-        ref={scrollRef}
+        ref={setScrollEl}
         className="flex min-h-0 flex-1 flex-col overflow-auto px-6 py-20 [scrollbar-gutter:stable]"
       >
         {/* Placeholder sized to the scaled document so scrollbars stay accurate
@@ -162,6 +162,9 @@ export function DocumentCanvas() {
               <InlineEditProvider
                 resume={resume}
                 updateResume={updateResumeState}
+                // Empty list sections need an "Add …" affordance on the
+                // profile (no job page behind it); job pages are unchanged.
+                emptySectionPlaceholders={!jobPage}
               >
                 <div
                   // Labels (titles, dates, meta) use the font's natural line height,
