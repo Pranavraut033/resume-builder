@@ -1,3 +1,18 @@
+# v2.0.0 — 2026-12-20
+
+A leaner Udaan built around your AI app: fewer screens, firmer rules, and more your AI can do for you.
+
+- **Removed: email tracking, Job Opportunities and the job browser.** Updating deletes the saved email accounts, emails and job listings from this computer.
+- **Removed: the chat assistant, token analytics, the Humanizer and copy-paste mode.** Connect Claude or another AI app instead.
+- **Changed: built-in AI is now an OpenAI-compatible endpoint or Ollama.** If your saved model came from another provider, pick a new one in Settings → Built-in AI.
+- **New: resume rules per profile.** Set the page count, how many projects and skills to keep, which contact details to leave off and which sections to drop. Every tailored resume follows them.
+- **New: tailoring writes for the reader.** Udaan guesses from the posting whether a recruiter, HR, a hiring manager or a founder will read it, and adjusts the tone.
+- **New: edit your base profile on the resume itself,** with profile checks, undo/redo and a default look for new jobs.
+- **New: more for your AI app to do.** It can now search jobs, edit cover letters and the look, set resume rules, restore earlier versions and export a PDF. Your email, phone, address and other private details are hidden from it by default.
+- **New: a sample job on first run,** so you can see the whole flow before adding your own.
+- **New: delete all data** from Settings → General.
+- **Changed: Settings is split into three tabs,** and each job remembers its own look.
+
 # v1.26.0 — 2026-12-19
 
 Education entries can now carry a description, and PDFs lay out cleaner.

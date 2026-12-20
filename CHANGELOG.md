@@ -2,6 +2,36 @@
 
 All notable changes to this project are documented in this file.
 
+## [2.0.0] - 2026-12-20
+
+### Removed
+
+- Email tracking, Job Opportunities and the job browser. Updating deletes the stored email accounts, emails and job listings from the local database ([c9835dd], [113a7dc])
+- The `list_opportunities` and `dismiss_opportunities` MCP tools ([c9835dd])
+- The in-app chat assistant and token analytics ([4df6def])
+- Built-in AI providers other than an OpenAI-compatible endpoint or Ollama, plus copy-paste mode. A saved model from a removed provider is cleared and must be picked again ([59e6c6e])
+- The Humanizer drawer; the Fit Check drawer is folded into a read-only review ([8c37c0f])
+
+### Added
+
+- MCP tools for jobs, cover letters, customization, resume rules, versions, PDF export and job search: `get_job`, `update_job`, `get_cover_letter`, `set_cover_letter`, `get_customization`, `set_customization`, `get_resume_rules`, `set_resume_rules`, `list_versions`, `restore_version`, `export_pdf`, `search_jobs`, `create_profile`. MCP responses redact private contact details by default ([fc7e417])
+- Per-profile resume rules (page count, project and skill limits, header fields to leave off, sections to drop, locked summary, preferred projects), enforced in code on every tailoring path ([8c37c0f], [113a7dc])
+- A reader persona guessed from the posting (recruiter, HR, hiring manager, founder) that steers tailoring tone ([8c37c0f])
+- The base profile is edited on the resume canvas, with profile checks, undo/redo, a profile switcher and a default look ([d3829b5])
+- First-run choices and an in-app sample job ([2cfc2e6])
+- A delete-all-data action in Settings ([33793f1])
+- A /demo page on the landing site ([6b78ac5])
+
+### Changed
+
+- Settings is flattened into Assistant, Built-in AI and General tabs ([33793f1])
+- Customization is saved per job, and new jobs use the profile's default look ([8cf4298])
+- Reworked header and navigation ([2cfc2e6])
+
+### Fixed
+
+- The profile toolbar now wraps on narrow windows, and "Leave off" explains what it does ([d8e784a])
+
 ## [1.26.0] - 2026-12-19
 
 ### Added
