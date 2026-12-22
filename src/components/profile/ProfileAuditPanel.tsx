@@ -164,7 +164,7 @@ export function ProfileAuditPanel({
       onToggle={() => setIsOpen(!isOpen)}
       bare={bare}
     >
-      <div className="space-y-4">
+      <div className="space-y-3">
         {isNew && (
           <p className="text-agent-on-surface text-sm font-medium">
             Fix these once and every resume starts from a better base.

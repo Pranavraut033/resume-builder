@@ -30,7 +30,7 @@ export function CopyCodeBlock({ code }: { code: string }) {
   };
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-2">
       {/* min-w-0 matters here: flex-1 alone leaves min-width: auto, so a
           long unbreakable command (an absolute path or two) can't shrink
           below its own content width and pushes the whole page wide —

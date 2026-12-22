@@ -57,7 +57,7 @@ export function DefaultTemplatePanel({
         <Listbox.Button
           aria-label="Default template"
           title="Default template for this page and new jobs"
-          className="border-agent-outline-variant text-agent-on-surface hover:bg-agent-surface-container flex items-center gap-2 rounded-lg border py-1 pr-2 pl-1 text-sm"
+          className="border-agent-outline-variant text-agent-on-surface hover:bg-agent-surface-container flex items-center gap-1.5 rounded-lg border py-1 pr-2 pl-1 text-sm"
         >
           <Icon
             name="layoutTemplate"

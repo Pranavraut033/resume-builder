@@ -32,7 +32,7 @@ export default function LicensesPage() {
         />
       </div>
 
-      <div className="space-y-8">
+      <div className="space-y-6">
         <PageSection title="License">
           <SurfacePanel>
             {/* Plain license text with hard line breaks — rendering it through

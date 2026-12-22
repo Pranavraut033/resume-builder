@@ -25,7 +25,7 @@ export function ProfileSwitcher({
       <div className="relative">
         <Listbox.Button
           aria-label="Profile"
-          className="text-agent-on-surface hover:bg-agent-surface-container flex items-center gap-2 rounded-lg px-2 py-1.5 text-base font-semibold"
+          className="text-agent-on-surface hover:bg-agent-surface-container flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-base font-semibold"
         >
           <Icon name="user" size={16} className="text-agent-primary" />
           <span className="max-w-40 truncate xl:max-w-64">
@@ -37,7 +37,7 @@ export function ProfileSwitcher({
             className="text-agent-on-surface-variant"
           />
         </Listbox.Button>
-        <Listbox.Options className="bg-agent-surface-lowest border-agent-outline-variant absolute left-0 z-30 mt-1 max-h-72 w-64 overflow-y-auto rounded-xl border p-1 shadow-(--shadow-agent-modal) focus:outline-none">
+        <Listbox.Options className="bg-agent-surface-lowest border-agent-outline-variant shadow-agent-modal absolute left-0 z-30 mt-1 max-h-72 w-64 overflow-y-auto rounded-xl border p-1 focus:outline-none">
           {profiles.map((p) => (
             <Listbox.Option
               key={p.id}
@@ -70,7 +70,7 @@ export function ProfileSwitcher({
           <button
             type="button"
             onClick={onNewProfile}
-            className="text-agent-primary hover:bg-agent-surface-container border-agent-outline-variant mt-1 flex w-full items-center gap-2 rounded-lg border-t px-2.5 py-2 text-sm"
+            className="text-agent-primary hover:bg-agent-surface-container border-agent-outline-variant mt-1 flex w-full items-center gap-1.5 rounded-lg border-t px-2.5 py-2 text-sm"
           >
             <Icon name="plus" size={14} />
             New profile

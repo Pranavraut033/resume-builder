@@ -72,7 +72,7 @@ export function ResumeRulesPanel({ profileId }: { profileId: number | null }) {
     });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <p className="text-agent-on-surface-variant text-xs">
         Each resume Udaan drafts for a job follows these. Your profile itself
         stays complete.
@@ -107,7 +107,7 @@ export function ResumeRulesPanel({ profileId }: { profileId: number | null }) {
       </div>
 
       <div className="space-y-1.5">
-        <p className={cn(LABEL, "flex items-center gap-1")}>
+        <p className={cn(LABEL, "flex items-center gap-1.5")}>
           Leave off
           {/* ponytail: native title tooltip; no tooltip component in the app. */}
           <span
@@ -129,7 +129,7 @@ export function ResumeRulesPanel({ profileId }: { profileId: number | null }) {
                 aria-pressed={on}
                 onClick={() => void toggleLeaveOff(field)}
                 className={cn(
-                  "rounded-full border px-3 py-1 text-xs transition-colors",
+                  "rounded-full border px-3 py-1 text-xs transition-colors duration-150 ease-out",
                   on
                     ? "border-agent-primary bg-agent-primary-container text-agent-on-primary-container"
                     : "border-agent-outline-variant text-agent-on-surface-variant hover:bg-agent-surface-container"

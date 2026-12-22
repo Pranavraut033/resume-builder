@@ -187,7 +187,7 @@ export function BuiltInAiSection() {
             encrypted on this device and goes only to this endpoint.
           </p>
 
-          <label className="bg-agent-surface-container flex items-center gap-2 rounded-xl px-3 py-2">
+          <label className="bg-agent-surface-container flex items-center gap-2 rounded-lg px-3 py-2">
             <span className="text-agent-on-surface-variant shrink-0 text-xs font-medium">
               Base URL
             </span>
@@ -208,7 +208,7 @@ export function BuiltInAiSection() {
           </p>
 
           <div className="flex items-center gap-2">
-            <label className="bg-agent-surface-container flex min-w-0 flex-1 items-center gap-2 rounded-xl px-3 py-2">
+            <label className="bg-agent-surface-container flex min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2">
               <span className="text-agent-on-surface-variant shrink-0 text-xs font-medium">
                 API Key
               </span>
@@ -286,7 +286,7 @@ export function BuiltInAiSection() {
             Local models: nothing leaves your machine.
           </p>
           <div className="flex items-center gap-2">
-            <label className="bg-agent-surface-container flex min-w-0 flex-1 items-center gap-2 rounded-xl px-3 py-2">
+            <label className="bg-agent-surface-container flex min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2">
               <span className="text-agent-on-surface-variant shrink-0 text-xs font-medium">
                 Host
               </span>

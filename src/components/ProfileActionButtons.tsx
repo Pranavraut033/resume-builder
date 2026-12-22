@@ -44,7 +44,7 @@ export function ProfileActionButtons({
         Actions
       </MenuButton>
 
-      <MenuItems className="border-agent-outline-variant bg-agent-surface absolute right-0 z-10 mt-2 w-48 origin-top-right rounded-lg border shadow-(--shadow-agent-card) focus:outline-none">
+      <MenuItems className="border-agent-outline-variant bg-agent-surface shadow-agent-card absolute right-0 z-10 mt-2 w-48 origin-top-right rounded-lg border focus:outline-none">
         <div className="py-1">
           {items.map(({ label, onClick, disabled }) => (
             <MenuItem key={label} disabled={disabled}>

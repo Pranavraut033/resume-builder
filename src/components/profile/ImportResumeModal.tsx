@@ -102,7 +102,7 @@ export function ImportResumeModal({
             id="resumeText"
             value={resumeText}
             onChange={(e) => setResumeText(e.target.value)}
-            className="h-96 w-full rounded border p-3 font-mono text-sm"
+            className="h-96 w-full rounded-lg border p-3 font-mono text-sm"
             placeholder="Paste your resume text here..."
           />
         </div>

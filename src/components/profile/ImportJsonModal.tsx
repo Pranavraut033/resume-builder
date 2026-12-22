@@ -103,7 +103,7 @@ export function ImportJsonModal({
             id="jsonText"
             value={jsonText}
             onChange={(e) => setJsonText(e.target.value)}
-            className="h-96 w-full rounded border p-3 font-mono text-sm"
+            className="h-96 w-full rounded-lg border p-3 font-mono text-sm"
             placeholder="Paste your profile JSON here..."
           />
         </div>

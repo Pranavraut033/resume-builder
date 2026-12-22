@@ -19,7 +19,7 @@ export function BaseProfileIntro() {
   if (seen || dismissed) return null;
 
   return (
-    <div className="bg-agent-primary-container text-agent-on-primary-container flex items-start gap-3 rounded-2xl px-4 py-3">
+    <div className="bg-agent-primary-container text-agent-on-primary-container flex items-start gap-3 rounded-xl px-4 py-3">
       <Icon name="layers" size={18} className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1 space-y-1 text-sm">
         <p className="font-semibold">This is your base profile</p>

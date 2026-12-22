@@ -20,10 +20,11 @@ export function UndoRedoButtons() {
   }, [historyRef]);
 
   return (
-    <div className="flex gap-1">
+    <div className="flex gap-2">
       <Button
         variant="ghost"
         size="sm"
+        className="hit-area"
         aria-label="Undo"
         title="Undo"
         disabled={!can.undo}
@@ -33,6 +34,7 @@ export function UndoRedoButtons() {
       <Button
         variant="ghost"
         size="sm"
+        className="hit-area"
         aria-label="Redo"
         title="Redo"
         disabled={!can.redo}

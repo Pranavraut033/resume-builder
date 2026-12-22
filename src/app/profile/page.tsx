@@ -199,7 +199,7 @@ function ProfileEditor({
   };
 
   const toolbar = (
-    <div className="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+    <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
       <ProfileSwitcher
         profiles={profiles}
         value={profileId}
@@ -248,13 +248,13 @@ function ProfileEditor({
 
         <div className="flex flex-col gap-4 xl:min-h-0 xl:flex-1 xl:flex-row">
           {/* Bounded height: the canvas fits its zoom to this box. */}
-          <div className="bg-agent-surface-low flex h-[80vh] min-h-[600px] min-w-0 flex-1 flex-col overflow-hidden rounded-2xl xl:h-auto xl:min-h-0">
+          <div className="bg-agent-surface-low flex h-[80vh] min-h-[600px] min-w-0 flex-1 flex-col overflow-hidden rounded-xl xl:h-auto xl:min-h-0">
             <DocumentCanvas />
           </div>
 
           {/* Beside the canvas, its own scroll, so nothing hides below the fold. */}
-          <aside className="bg-agent-surface-low flex shrink-0 flex-col overflow-hidden rounded-2xl xl:w-80">
-            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4">
+          <aside className="bg-agent-surface-low flex shrink-0 flex-col overflow-hidden rounded-xl xl:w-80">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
               <section className="space-y-3">
                 <h3 className="text-agent-on-surface-variant text-xs font-semibold tracking-wide uppercase">
                   Resume preferences
