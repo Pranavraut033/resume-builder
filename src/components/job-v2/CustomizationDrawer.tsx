@@ -40,7 +40,7 @@ export function CustomizationDrawer({
           </h2>
           <button
             onClick={onClose}
-            className="text-agent-on-surface-variant hover:bg-agent-surface-container flex h-7 w-7 items-center justify-center rounded-md transition-colors"
+            className="text-agent-on-surface-variant hover:bg-agent-surface-container flex h-7 w-7 items-center justify-center rounded-lg transition-colors"
             aria-label="Close customization drawer"
           >
             <Icon name="x" className="h-4 w-4" />

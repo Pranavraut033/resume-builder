@@ -90,7 +90,7 @@ function ReaderEditor({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <div className="border-agent-outline-variant flex flex-col gap-2 rounded-lg border p-3">
+    <div className="border-agent-outline-variant flex flex-col gap-3 rounded-xl border p-4">
       <h3 className="text-agent-on-surface text-sm font-semibold">Reader</h3>
       <label className="text-agent-on-surface-variant flex flex-col gap-1 text-xs">
         Role
@@ -229,7 +229,7 @@ export function ReviewDrawer({
   return (
     <SideDrawer open={open} onClose={onClose} icon="target" title="Review">
       <div className="flex-1 overflow-y-auto">
-        <div className="flex flex-col gap-3 p-4 pb-2">
+        <div className="flex flex-col gap-4 p-4 pb-2">
           <p className="text-agent-on-surface-variant text-xs">
             {persona && persona.role !== "unknown" ? (
               <>Read as: {describePersona(persona)}. </>
@@ -267,7 +267,7 @@ export function ReviewDrawer({
           </button>
         </div>
 
-        <section className="flex flex-col gap-3 p-4">
+        <section className="flex flex-col gap-4 p-4">
           <h3 className="text-agent-on-surface text-sm font-semibold">
             First impression
           </h3>

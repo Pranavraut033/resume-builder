@@ -44,9 +44,9 @@ export function SideDrawer({
 
       <div
         className={cn(
-          "border-agent-outline-variant bg-agent-surface-lowest shadow-agent-modal absolute top-0 right-0 z-40 flex h-full flex-col overflow-hidden border-l transition-transform duration-200",
+          "border-agent-outline-variant bg-agent-surface-lowest shadow-agent-modal absolute top-0 right-0 z-40 flex h-full flex-col overflow-hidden border-l transition-[translate,visibility] duration-200 ease-out",
           widthClass,
-          open ? "translate-x-0" : "translate-x-full"
+          open ? "visible translate-x-0" : "invisible translate-x-full"
         )}
         aria-hidden={!open}
       >
@@ -56,8 +56,9 @@ export function SideDrawer({
             {title}
           </h2>
           <button
+            type="button"
             onClick={onClose}
-            className="text-agent-on-surface-variant hover:bg-agent-surface-container flex h-7 w-7 items-center justify-center rounded-md transition-colors"
+            className="text-agent-on-surface-variant hover:bg-agent-surface-container hit-area flex h-7 w-7 items-center justify-center rounded-lg transition-colors"
             aria-label={`Close ${title.toLowerCase()} drawer`}
           >
             <Icon name="x" className="h-4 w-4" />

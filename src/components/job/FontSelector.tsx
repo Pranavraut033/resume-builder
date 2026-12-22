@@ -81,7 +81,7 @@ function FontOptionRow({
             {font}
           </span>
           {isSystemFont(font) && (
-            <span className="bg-agent-surface-highest text-agent-on-surface-variant shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium">
+            <span className="bg-agent-surface-highest text-agent-on-surface-variant shrink-0 rounded px-1.5 py-0.5 text-xs font-medium">
               System
             </span>
           )}
@@ -146,7 +146,7 @@ export default function FontSelector({ value, onChange }: FontSelectorProps) {
           <div className="relative">
             <ComboboxInput
               aria-label="Font family"
-              className="border-agent-outline bg-agent-surface-lowest text-agent-on-surface shadow-agent-card w-full rounded-lg border py-2 pr-9 pl-3 text-sm placeholder-gray-400 transition-all focus:ring-2 focus:outline-none"
+              className="border-agent-outline bg-agent-surface-lowest text-agent-on-surface shadow-agent-card w-full rounded-lg border py-2 pr-9 pl-3 text-sm placeholder-gray-400 transition-colors duration-150 ease-out focus:ring-2 focus:outline-none"
               displayValue={(font: string) => font}
               onChange={(event) => setQuery(event.target.value)}
               onFocus={(event) => {
@@ -166,7 +166,7 @@ export default function FontSelector({ value, onChange }: FontSelectorProps) {
 
           <Transition
             as={Fragment}
-            leave="transition ease-in duration-100"
+            leave="transition ease-out duration-150"
             leaveFrom="opacity-100"
             leaveTo="opacity-0"
             afterLeave={() => {

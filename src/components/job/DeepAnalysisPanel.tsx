@@ -105,12 +105,12 @@ function filterNoOpFindings(findings: DocumentFinding[]): DocumentFinding[] {
  * header — see the `View` state-machine note above. */
 function BackHeader({ title, onBack }: { title: string; onBack: () => void }) {
   return (
-    <div className="border-agent-outline-variant/70 bg-agent-surface-low -mx-4 -mt-4 mb-1 flex items-center gap-2 border-b px-4 py-2.5 sm:-mx-5 sm:-mt-5 sm:px-5">
+    <div className="border-agent-outline-variant/70 bg-agent-surface-low -mx-4 -mt-4 mb-1 flex items-center gap-2 border-b px-4 py-2.5">
       <button
         type="button"
         onClick={onBack}
         aria-label="Back to summary"
-        className="text-agent-on-surface-variant hover:bg-agent-surface-high hover:text-agent-on-surface flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors"
+        className="text-agent-on-surface-variant hover:bg-agent-surface-high hover:text-agent-on-surface flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-colors"
       >
         <Icon name="arrowLeft" className="h-3.5 w-3.5" />
       </button>
@@ -162,7 +162,7 @@ function DrillInRow({
             {label}
           </p>
           {meta ? (
-            <p className="text-agent-on-surface-variant truncate text-[11px]">
+            <p className="text-agent-on-surface-variant truncate text-xs">
               {meta}
             </p>
           ) : null}
@@ -188,14 +188,14 @@ function FindingRow({ finding }: { finding: DocumentFinding }) {
         <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
           <span
             className={cn(
-              "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium",
+              "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium",
               severityMeta.classes
             )}
           >
             {severityMeta.label}
           </span>
           {finding.source === "lint" ? (
-            <span className="border-agent-outline-variant bg-agent-surface-high text-agent-on-surface inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium">
+            <span className="border-agent-outline-variant bg-agent-surface-high text-agent-on-surface inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium">
               Auto-detected
             </span>
           ) : null}
@@ -348,12 +348,12 @@ export function DeepAnalysisPanel({
   // ── Stale / pre-v2 blob ─────────────────────────────────────────────────
   if (isStale) {
     return (
-      <div className="flex flex-col gap-4 p-4 sm:p-5">
-        <article className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+      <div className="flex flex-col gap-4 p-4">
+        <article className="rounded-xl border border-amber-200 bg-amber-50 p-4">
           <p className="text-xs font-semibold text-amber-800">
             Format out of date
           </p>
-          <p className="mt-1 text-[11px] leading-relaxed text-amber-700">
+          <p className="mt-1 text-xs leading-relaxed text-amber-700">
             This analysis predates the new format — re-run it.
           </p>
         </article>
@@ -381,7 +381,7 @@ export function DeepAnalysisPanel({
   // ── L2 views ─────────────────────────────────────────────────────────
   if (view !== "summary") {
     return (
-      <div className="flex flex-col gap-4 p-4 pt-0 sm:p-5 sm:pt-0">
+      <div className="flex flex-col gap-4 p-4 pt-0">
         <BackHeader
           title={SECTION_TITLE[view]}
           onBack={() => setView("summary")}
@@ -390,7 +390,7 @@ export function DeepAnalysisPanel({
         {view === "findings" && analysis ? (
           <>
             {visibleFindings.length === 0 ? (
-              <p className="rounded-(--radius-agent) border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+              <p className="rounded-agent border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
                 No findings — nothing here needs a change.
               </p>
             ) : (
@@ -414,7 +414,7 @@ export function DeepAnalysisPanel({
                       {items.map(({ finding, index }) => (
                         <li
                           key={index}
-                          className="border-agent-outline-variant bg-agent-surface-low rounded-lg border p-3"
+                          className="border-agent-outline-variant bg-agent-surface-low rounded-xl border p-4"
                         >
                           <FindingRow finding={finding} />
                         </li>
@@ -426,7 +426,7 @@ export function DeepAnalysisPanel({
             )}
 
             {hiddenNoOpCount > 0 ? (
-              <p className="text-agent-on-surface-variant text-[11px]">
+              <p className="text-agent-on-surface-variant text-xs">
                 {hiddenNoOpCount} item{hiddenNoOpCount === 1 ? "" : "s"} already
                 correct — no card shown.
               </p>
@@ -437,13 +437,13 @@ export function DeepAnalysisPanel({
         {view === "offline" ? (
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-agent-on-surface-variant text-[11px]">
+              <p className="text-agent-on-surface-variant text-xs">
                 No AI call. Recomputes as you edit.
               </p>
               <button
                 type="button"
                 onClick={() => setQuickRefreshNonce((n) => n + 1)}
-                className="text-agent-on-surface-variant hover:bg-agent-surface-high hover:text-agent-on-surface flex h-6 w-6 items-center justify-center rounded-md transition-colors"
+                className="text-agent-on-surface-variant hover:bg-agent-surface-high hover:text-agent-on-surface flex h-6 w-6 items-center justify-center rounded-lg transition-colors"
                 aria-label="Recompute offline check"
               >
                 <Icon name="refreshCw" className="h-3.5 w-3.5" />
@@ -502,7 +502,7 @@ export function DeepAnalysisPanel({
                       {quickAnalysis.missingKeywords.map((keyword) => (
                         <span
                           key={keyword}
-                          className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2.5 py-1 text-[11px] font-medium text-amber-800"
+                          className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800"
                         >
                           {keyword}
                         </span>
@@ -512,7 +512,7 @@ export function DeepAnalysisPanel({
                 ) : null}
 
                 {quickAnalysis.overusedKeywords.length > 0 ? (
-                  <div className="rounded-(--radius-agent) border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
+                  <div className="rounded-agent border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800">
                     {quickAnalysis.overusedKeywords.map((keyword) => (
                       <p key={keyword}>
                         ⚠ &ldquo;{keyword}&rdquo; appears often — stuffing reads
@@ -524,12 +524,12 @@ export function DeepAnalysisPanel({
                 ) : null}
               </>
             ) : (
-              <p className="text-agent-on-surface-variant border-agent-outline-variant rounded-(--radius-agent) border border-dashed px-3 py-2 text-xs">
+              <p className="text-agent-on-surface-variant border-agent-outline-variant rounded-agent border border-dashed px-3 py-2 text-xs">
                 Add a job description to this job to run the offline check.
               </p>
             )}
 
-            <p className="text-agent-on-surface-variant/70 text-center text-[11px]">
+            <p className="text-agent-on-surface-variant/70 text-center text-xs">
               Powered by{" "}
               <a
                 href="https://github.com/Pranavraut033/ats-checker#readme"
@@ -549,7 +549,7 @@ export function DeepAnalysisPanel({
   // ── L1: empty / splash (no analysis yet) ─────────────────────────────
   if (!analysis) {
     return (
-      <div className="flex flex-col gap-4 p-4 sm:p-5">
+      <div className="flex flex-col gap-4 p-4">
         <div>
           <p className="text-agent-on-surface text-sm font-medium">
             Mistakes in the document.
@@ -586,7 +586,7 @@ export function DeepAnalysisPanel({
         {error instanceof Error ? (
           <p
             role="alert"
-            className="border-agent-error/40 bg-agent-error/10 text-agent-error rounded-(--radius-agent) border px-3 py-2 text-xs"
+            className="border-agent-error/40 bg-agent-error/10 text-agent-error rounded-agent border px-3 py-2 text-xs"
           >
             {error.message}
           </p>
@@ -610,8 +610,8 @@ export function DeepAnalysisPanel({
   const missingCount = quickAnalysis?.missingKeywords.length ?? 0;
 
   return (
-    <div className="flex flex-col gap-4 p-4 sm:p-5">
-      <article className="border-agent-outline-variant bg-agent-surface-low rounded-lg border p-3">
+    <div className="flex flex-col gap-4 p-4">
+      <article className="border-agent-outline-variant bg-agent-surface-low rounded-xl border p-4">
         <p className="text-agent-on-surface text-xs font-semibold">Summary</p>
         <p className="text-agent-on-surface-variant mt-1 text-xs leading-relaxed">
           {analysis.summary}
@@ -622,7 +622,7 @@ export function DeepAnalysisPanel({
             genuinely moves the needle. Only rendered when the model actually
             flagged a title finding. */}
         {titleFinding ? (
-          <p className="border-agent-outline-variant/70 text-agent-on-surface-variant mt-3 border-t pt-3 text-[11px] leading-relaxed">
+          <p className="border-agent-outline-variant/70 text-agent-on-surface-variant mt-3 border-t pt-3 text-xs leading-relaxed">
             <span className="text-agent-on-surface font-medium">
               Title alignment:
             </span>{" "}
@@ -653,7 +653,7 @@ export function DeepAnalysisPanel({
       </div>
 
       {coveredCount + missingCount > 0 ? (
-        <p className="text-agent-on-surface-variant text-[11px]">
+        <p className="text-agent-on-surface-variant text-xs">
           Offline role-term coverage: {coveredCount} covered, {missingCount}{" "}
           missing.
         </p>
@@ -662,7 +662,7 @@ export function DeepAnalysisPanel({
       {error instanceof Error ? (
         <p
           role="alert"
-          className="border-agent-error/40 bg-agent-error/10 text-agent-error rounded-(--radius-agent) border px-3 py-2 text-xs"
+          className="border-agent-error/40 bg-agent-error/10 text-agent-error rounded-agent border px-3 py-2 text-xs"
         >
           {error.message}
         </p>

@@ -108,9 +108,10 @@ export function FloatingActionBar({
       <div className="border-agent-outline-variant bg-agent-surface-lowest/80 shadow-agent-modal pointer-events-auto flex items-center gap-0.5 rounded-full border p-1 backdrop-blur-xs">
         {/* Preview PDF */}
         <button
+          type="button"
           onClick={onPDFPreview}
           disabled={isExportingPdf}
-          className="text-agent-on-surface-variant hover:bg-agent-surface-container hover:text-agent-on-surface flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all disabled:opacity-50"
+          className="text-agent-on-surface-variant hover:bg-agent-surface-container hover:text-agent-on-surface flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors duration-150 ease-out disabled:opacity-50"
           title="Preview PDF"
         >
           <Icon name="eye" className="h-3.5 w-3.5" />
@@ -119,9 +120,10 @@ export function FloatingActionBar({
 
         {/* Export PDF */}
         <button
+          type="button"
           onClick={onPDFExport}
           disabled={isExportingPdf}
-          className="text-agent-on-surface-variant hover:bg-agent-surface-container hover:text-agent-on-surface flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all disabled:opacity-50"
+          className="text-agent-on-surface-variant hover:bg-agent-surface-container hover:text-agent-on-surface flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors duration-150 ease-out disabled:opacity-50"
           title="Export as PDF"
         >
           <Icon
@@ -137,17 +139,19 @@ export function FloatingActionBar({
 
             {/* Undo / Redo */}
             <button
+              type="button"
               onClick={undoResume}
               disabled={!historyState.canUndo}
-              className="text-agent-on-surface-variant hover:bg-agent-surface-container hover:text-agent-on-surface flex h-7 w-7 items-center justify-center rounded-full transition-all disabled:opacity-30"
+              className="text-agent-on-surface-variant hover:bg-agent-surface-container hover:text-agent-on-surface hit-area flex h-7 w-7 items-center justify-center rounded-full transition-colors duration-150 ease-out disabled:opacity-30"
               title={historyState.undoLabel || "Undo"}
             >
               <Icon name="undo" className="h-3.5 w-3.5" />
             </button>
             <button
+              type="button"
               onClick={redoResume}
               disabled={!historyState.canRedo}
-              className="text-agent-on-surface-variant hover:bg-agent-surface-container hover:text-agent-on-surface flex h-7 w-7 items-center justify-center rounded-full transition-all disabled:opacity-30"
+              className="text-agent-on-surface-variant hover:bg-agent-surface-container hover:text-agent-on-surface hit-area flex h-7 w-7 items-center justify-center rounded-full transition-colors duration-150 ease-out disabled:opacity-30"
               title={historyState.redoLabel || "Redo"}
             >
               <Icon name="redo" className="h-3.5 w-3.5" />
@@ -159,13 +163,14 @@ export function FloatingActionBar({
 
         {/* Customize */}
         <button
+          type="button"
           onClick={() =>
             onOpenDrawer(
               activeDrawer === "customization" ? null : "customization"
             )
           }
           className={cn(
-            "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all",
+            "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors duration-150 ease-out",
             activeDrawer === "customization"
               ? "bg-agent-primary text-agent-on-primary"
               : "text-agent-on-surface-variant hover:bg-agent-surface-container hover:text-agent-on-surface"
@@ -181,11 +186,12 @@ export function FloatingActionBar({
             {/* Review — one screen: the reader's first impression (fit) and
                 mistakes (document findings, read-only). */}
             <button
+              type="button"
               onClick={() =>
                 onOpenDrawer(activeDrawer === "review" ? null : "review")
               }
               className={cn(
-                "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all",
+                "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors duration-150 ease-out",
                 activeDrawer === "review"
                   ? "bg-agent-primary text-agent-on-primary"
                   : "text-agent-on-surface-variant hover:bg-agent-surface-container hover:text-agent-on-surface"
@@ -202,8 +208,9 @@ export function FloatingActionBar({
           <>
             {/* Generate — opens the model/style/instructions modal */}
             <button
+              type="button"
               onClick={() => setIsGenerateOpen(true)}
-              className="text-agent-on-surface-variant hover:bg-agent-surface-container hover:text-agent-on-surface flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all"
+              className="text-agent-on-surface-variant hover:bg-agent-surface-container hover:text-agent-on-surface flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors duration-150 ease-out"
               title="Generate cover letter"
             >
               <Icon name="zap" className="h-3.5 w-3.5" />
@@ -223,9 +230,10 @@ export function FloatingActionBar({
             {/* Overflow — Sections, History, Download JSON */}
             <div ref={overflowRef} className="relative">
               <button
+                type="button"
                 onClick={() => setIsOverflowOpen((o) => !o)}
                 className={cn(
-                  "flex h-7 w-7 items-center justify-center rounded-full transition-all",
+                  "hit-area flex h-7 w-7 items-center justify-center rounded-full transition-colors duration-150 ease-out",
                   isOverflowOpen || isOverflowItemActive
                     ? "bg-agent-primary text-agent-on-primary"
                     : "text-agent-on-surface-variant hover:bg-agent-surface-container hover:text-agent-on-surface"
@@ -250,13 +258,14 @@ export function FloatingActionBar({
                       const isActive = activeDrawer === name;
                       return (
                         <button
+                          type="button"
                           key={name}
                           onClick={() => {
                             onOpenDrawer(isActive ? null : name);
                             setIsOverflowOpen(false);
                           }}
                           className={cn(
-                            "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-all",
+                            "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 ease-out",
                             isActive
                               ? "bg-agent-primary-container text-agent-on-primary-container"
                               : "hover:bg-agent-surface-container text-agent-on-surface-variant hover:text-agent-on-surface"
@@ -271,11 +280,12 @@ export function FloatingActionBar({
                     <span className="bg-agent-outline-variant my-0.5 h-px" />
 
                     <button
+                      type="button"
                       onClick={() => {
                         onJSONExport();
                         setIsOverflowOpen(false);
                       }}
-                      className="hover:bg-agent-surface-container text-agent-on-surface-variant hover:text-agent-on-surface flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-all"
+                      className="hover:bg-agent-surface-container text-agent-on-surface-variant hover:text-agent-on-surface flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 ease-out"
                     >
                       <Icon name="braces" className="h-3.5 w-3.5 shrink-0" />
                       Download JSON

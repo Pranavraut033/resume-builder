@@ -15,12 +15,15 @@ import CompanyAvatar from "@/components/CompanyAvatar";
 import PeekContent from "@/components/home/PeekContent";
 import SampleBanner from "@/components/home/SampleBanner";
 import { StatusSelector } from "@/components/home/StatusControls";
-import { Icon, BackButton, Modal, SaveButton } from "@/components/ui";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
-  EditorContentType,
-  useJobPageContext,
-} from "@/contexts/JobPageContext";
+  Icon,
+  BackButton,
+  Modal,
+  SaveButton,
+  SegmentedControl,
+} from "@/components/ui";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useJobPageContext } from "@/contexts/JobPageContext";
 import { useHideOnScroll } from "@/hooks/useHideOnScroll";
 import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import cn from "@/lib/cn";
@@ -247,13 +250,9 @@ export function InlineJobPageLayout() {
         ref={pageRootRef}
         className="bg-agent-bg text-agent-on-bg relative h-full overflow-hidden pt-16"
       >
-        {/* Ambient orbs — matching V1 aesthetic */}
-        <div className="bg-agent-primary-fixed-dim pointer-events-none absolute -top-36 -left-28 h-80 w-80 rounded-full opacity-35 blur-3xl" />
-        <div className="bg-agent-tertiary-fixed-dim pointer-events-none absolute -right-20 -bottom-20 h-72 w-72 rounded-full opacity-40 blur-3xl" />
-
         {/* ── Header — fixed to the viewport, page content is padded below it ── */}
         <header className="bg-agent-surface border-agent-outline-variant fixed inset-x-0 top-0 z-50 h-16 border-b">
-          <div className="flex h-full items-center gap-2.5 px-3 py-2">
+          <div className="flex h-full items-center gap-2 px-4">
             <BackButton />
             <CompanyAvatar name={job?.company?.name} size={34} />
 
@@ -299,39 +298,37 @@ export function InlineJobPageLayout() {
 
             <button
               onClick={() => setIsDetailsOpen(true)}
-              className="text-agent-on-surface-variant hover:bg-agent-surface-container flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-xs transition-all"
+              className="text-agent-on-surface-variant hover:bg-agent-surface-container flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs transition-colors duration-150 ease-out"
             >
               <Icon name="info" size={13} />
               <span className="hidden sm:inline">Details</span>
             </button>
 
             {/* Document-type switcher */}
-            <div className="bg-agent-surface-container flex shrink-0 rounded-xl p-1">
-              {(["resume", "coverLetter"] as EditorContentType[]).map(
-                (type) => {
-                  const isActive = contentType === type;
-                  const isDirty =
-                    type === "resume" ? isDirtyResume : isDirtyCoverLetter;
-                  return (
-                    <button
-                      key={type}
-                      onClick={() => setContentType(type)}
-                      className={cn(
-                        "relative rounded-lg px-4 py-1.5 text-sm font-medium transition-all duration-150",
-                        isActive
-                          ? "bg-agent-primary text-agent-on-primary shadow-sm"
-                          : "text-agent-on-surface-variant hover:text-agent-on-surface"
-                      )}
-                    >
-                      {type === "resume" ? "Resume" : "Cover Letter"}
-                      {isDirty && !isActive && (
-                        <span className="bg-agent-primary absolute top-1 right-1 h-1.5 w-1.5 rounded-full" />
-                      )}
-                    </button>
-                  );
-                }
-              )}
-            </div>
+            <SegmentedControl
+              ariaLabel="Document type"
+              className="shrink-0"
+              value={contentType}
+              onChange={setContentType}
+              options={[
+                {
+                  value: "resume",
+                  label: "Resume",
+                  badge:
+                    isDirtyResume && contentType !== "resume" ? (
+                      <span className="bg-agent-primary h-1.5 w-1.5 rounded-full" />
+                    ) : undefined,
+                },
+                {
+                  value: "coverLetter",
+                  label: "Cover Letter",
+                  badge:
+                    isDirtyCoverLetter && contentType !== "coverLetter" ? (
+                      <span className="bg-agent-primary h-1.5 w-1.5 rounded-full" />
+                    ) : undefined,
+                },
+              ]}
+            />
 
             <div className="shrink-0">
               <SaveButton
