@@ -7,6 +7,7 @@ import { deleteBookmarksOlderThan, getAllJob } from "@/actions/job";
 import BookmarkCard from "@/components/bookmarks/BookmarkCard";
 import BookmarkQueueStrip from "@/components/bookmarks/BookmarkQueueStrip";
 import BookmarkToolbar from "@/components/bookmarks/BookmarkToolbar";
+import { PageHeader, Skeleton } from "@/components/ui";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -41,7 +42,7 @@ export default function BookmarksPage() {
   const items = useBookmarkQueueStore((s) => s.items);
   const inFlight = items.filter((i) => i.status !== "done");
 
-  const { data: jobList = [] } = useQuery({
+  const { data: jobList = [], isLoading } = useQuery({
     queryKey: ["jobs", selectedProfileId],
     queryFn: () => getAllJob(selectedProfileId),
   });
@@ -175,18 +176,11 @@ export default function BookmarksPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-(--color-agent-on-surface)">
-            Bookmarks
-          </h1>
-          <p className="text-agent-on-surface-variant mt-1 text-sm">
-            {bookmarks.length} saved
-            {inFlight.length > 0 ? ` · ${inFlight.length} parsing` : ""} —
-            pre-tracking jobs you might apply to.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="Bookmarks"
+        className="mb-0"
+        description={`${bookmarks.length} saved${inFlight.length > 0 ? ` · ${inFlight.length} parsing` : ""}`}
+      />
 
       <BookmarkQueueStrip items={inFlight} />
 
@@ -205,9 +199,11 @@ export default function BookmarksPage() {
         cleanupCount={cleanupCount}
       />
 
-      <div className="space-y-3">
-        {bookmarks.length === 0 ? (
-          <div className="border-agent-outline-variant bg-agent-surface-lowest rounded-2xl border-2 border-dashed p-10 text-center">
+      <div className="stagger-in space-y-3">
+        {isLoading ? (
+          [0, 1, 2].map((i) => <Skeleton key={i} className="h-28 rounded-xl" />)
+        ) : bookmarks.length === 0 ? (
+          <div className="border-agent-outline-variant bg-agent-surface-lowest rounded-xl border-2 border-dashed p-8 text-center">
             <Icon
               name="bookmark"
               size={32}
@@ -221,7 +217,7 @@ export default function BookmarksPage() {
             </p>
           </div>
         ) : filteredBookmarks.length === 0 ? (
-          <div className="border-agent-outline-variant bg-agent-surface-lowest rounded-2xl border p-10 text-center">
+          <div className="border-agent-outline-variant bg-agent-surface-lowest rounded-xl border p-8 text-center">
             <p className="text-agent-on-surface-variant text-sm">
               No bookmarks match the current filters.
             </p>

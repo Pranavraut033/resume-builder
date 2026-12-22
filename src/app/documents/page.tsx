@@ -22,7 +22,9 @@ import {
   FallbackState,
   Icon,
   PageHeader,
+  SearchInput,
   SegmentedControl,
+  Skeleton,
 } from "@/components/ui";
 import { useProfileSelection } from "@/hooks/useProfileSelection";
 import { formatTimestamp } from "@/lib";
@@ -96,7 +98,7 @@ export default function DocumentsPage() {
     { id: "updatedAt", desc: true },
   ]);
 
-  const { data: documents = [] } = useQuery({
+  const { data: documents = [], isLoading } = useQuery({
     queryKey: ["documents", selectedProfileId],
     queryFn: () => getAllDocuments(selectedProfileId),
   });
@@ -174,7 +176,7 @@ export default function DocumentsPage() {
         header: "",
         enableSorting: false,
         cell: () => (
-          <span className="text-agent-primary inline-flex items-center gap-1 text-sm font-medium">
+          <span className="text-agent-primary inline-flex items-center gap-1.5 text-sm font-medium">
             Open
             <Icon name="arrowRight" size={14} />
           </span>
@@ -202,6 +204,7 @@ export default function DocumentsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        className="mb-0"
         title="Documents"
         description="Every resume and cover letter you've generated, in one place."
       />
@@ -219,24 +222,22 @@ export default function DocumentsPage() {
             },
           ]}
         />
-        <label className="border-agent-outline-variant bg-agent-surface-low flex items-center gap-2 rounded-2xl border px-4 py-2.5 sm:w-72">
-          <Icon
-            name="search"
-            size={16}
-            className="text-agent-on-surface-variant shrink-0"
-          />
-          <span className="sr-only">Search documents</span>
-          <input
-            type="text"
-            value={globalFilter}
-            onChange={(e) => setGlobalFilter(e.target.value)}
-            placeholder="Search role or company"
-            className="text-agent-on-surface w-full border-none bg-transparent text-sm focus:outline-none"
-          />
-        </label>
+        <SearchInput
+          value={globalFilter}
+          onChange={setGlobalFilter}
+          placeholder="Search role or company"
+          label="Search documents"
+          className="sm:w-72"
+        />
       </div>
 
-      {rows.length === 0 ? (
+      {isLoading ? (
+        <div className="space-y-2">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-12" />
+          ))}
+        </div>
+      ) : rows.length === 0 ? (
         <FallbackState
           iconName="fileText"
           title={
@@ -245,7 +246,7 @@ export default function DocumentsPage() {
           description="Documents appear here once you generate a resume or cover letter for a job."
         />
       ) : (
-        <div className="border-agent-outline-variant bg-agent-surface-lowest shadow-agent-card overflow-x-auto rounded-2xl border">
+        <div className="border-agent-outline-variant bg-agent-surface-lowest shadow-agent-card overflow-x-auto rounded-xl border">
           <table className="w-full text-left text-sm">
             <thead>
               {table.getHeaderGroups().map((hg) => (
@@ -283,7 +284,7 @@ export default function DocumentsPage() {
                 </tr>
               ))}
             </thead>
-            <tbody>
+            <tbody className="stagger-in">
               {table.getRowModel().rows.map((row) => (
                 <tr
                   key={row.id}

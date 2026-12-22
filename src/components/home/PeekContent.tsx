@@ -17,22 +17,13 @@ function PeekList({
   if (!items || items.length === 0) return null;
   return (
     <div>
-      <h4
-        className="text-xs font-semibold tracking-wide uppercase"
-        style={{ color: "var(--color-agent-on-surface-variant)" }}
-      >
+      <h4 className="text-agent-on-surface-variant text-xs font-semibold tracking-wide uppercase">
         {title}
       </h4>
-      <ul
-        className="mt-2 space-y-1 text-sm"
-        style={{ color: "var(--color-agent-on-surface)" }}
-      >
+      <ul className="text-agent-on-surface mt-2 space-y-1 text-sm">
         {items.slice(0, 4).map((item) => (
           <li key={item} className="flex items-start gap-2">
-            <span
-              className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full"
-              style={{ background: "var(--color-agent-primary-fixed-dim)" }}
-            />
+            <span className="bg-agent-primary-fixed-dim mt-1 h-1.5 w-1.5 shrink-0 rounded-full" />
             <span>{item}</span>
           </li>
         ))}
@@ -52,23 +43,14 @@ export default function PeekContent({
 }) {
   return (
     <div className="space-y-4">
-      <header
-        className="flex flex-col gap-3 rounded-2xl p-4"
-        style={{ background: "var(--color-agent-surface-container)" }}
-      >
+      <header className="bg-agent-surface-container flex flex-col gap-3 rounded-xl p-4">
         <div className="flex items-center gap-4">
           <CompanyAvatar name={job.company?.name} size={56} />
           <div>
-            <p
-              className="text-lg font-semibold"
-              style={{ color: "var(--color-agent-on-surface)" }}
-            >
+            <p className="text-agent-on-surface text-lg font-semibold">
               {job.role}
             </p>
-            <p
-              className="text-sm"
-              style={{ color: "var(--color-agent-on-surface-variant)" }}
-            >
+            <p className="text-agent-on-surface-variant text-sm">
               {job.company?.name ?? "Unknown company"}
             </p>
             {job.url && (
@@ -76,8 +58,7 @@ export default function PeekContent({
                 href={job.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-1 flex items-center gap-1 text-xs hover:underline"
-                style={{ color: "var(--color-agent-primary)" }}
+                className="text-agent-primary mt-1 flex items-center gap-1.5 text-xs hover:underline"
               >
                 <Icon name="link" size={14} />
                 <span>{job.url}</span>
@@ -91,24 +72,21 @@ export default function PeekContent({
         <div className="flex flex-wrap gap-2">
           <Link
             href={`/job/${job.id}`}
-            className="text-sm underline transition-opacity hover:opacity-70"
-            style={{ color: "var(--color-agent-primary)" }}
+            className="text-agent-primary text-sm underline transition-opacity hover:opacity-70"
             onClick={() => onClose()}
           >
             Edit details
           </Link>
           <Link
             href={`/resume/${job.id}`}
-            className="text-sm underline transition-opacity hover:opacity-70"
-            style={{ color: "var(--color-agent-primary)" }}
+            className="text-agent-primary text-sm underline transition-opacity hover:opacity-70"
             onClick={() => onClose()}
           >
             Open resume
           </Link>
           <Link
             href={`/cover-letter/${job.id}`}
-            className="text-sm underline transition-opacity hover:opacity-70"
-            style={{ color: "var(--color-agent-primary)" }}
+            className="text-agent-primary text-sm underline transition-opacity hover:opacity-70"
             onClick={() => onClose()}
           >
             Open cover letter
@@ -117,16 +95,10 @@ export default function PeekContent({
       </header>
 
       <section>
-        <h3
-          className="text-xs font-semibold tracking-wide uppercase"
-          style={{ color: "var(--color-agent-on-surface-variant)" }}
-        >
+        <h3 className="text-agent-on-surface-variant text-xs font-semibold tracking-wide uppercase">
           Description
         </h3>
-        <p
-          className="mt-2 text-sm whitespace-pre-line"
-          style={{ color: "var(--color-agent-on-surface)" }}
-        >
+        <p className="text-agent-on-surface mt-2 text-sm whitespace-pre-line">
           {job.description}
         </p>
       </section>
@@ -148,10 +120,7 @@ export default function PeekContent({
           <PeekList title="Benefits" items={details.benefits.flexibility} />
         </div>
       ) : (
-        <p
-          className="text-sm"
-          style={{ color: "var(--color-agent-on-surface-variant)" }}
-        >
+        <p className="text-agent-on-surface-variant text-sm">
           Structured job details are not available for this entry.
         </p>
       )}

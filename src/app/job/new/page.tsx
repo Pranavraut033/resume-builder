@@ -9,7 +9,12 @@ import { getAllProfiles } from "@/actions/profile";
 import { fetchJobDescriptionFromUrl } from "@/actions/urlFetcher";
 import FirstRunChoices from "@/components/home/FirstRunChoices";
 import { ModelSelector } from "@/components/ModelSelector";
-import { BackButton, Button } from "@/components/ui";
+import {
+  BackButton,
+  Button,
+  PageHeader,
+  SegmentedControl,
+} from "@/components/ui";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useProfileQuery } from "@/hooks/useProfileQuery";
 import { useProfileSelection } from "@/hooks/useProfileSelection";
@@ -92,16 +97,6 @@ function NewJobPageInner() {
     }
   };
 
-  // const handleDrop = (e: React.DragEvent) => {
-  //   e.preventDefault();
-  //   setIsDragging(false);
-  //   const file = e.dataTransfer.files[0];
-  //   if (file && file.type === "application/pdf") {
-  //     // PDF handling placeholder — set description note
-  //     setDescription(`[PDF uploaded: ${file.name}] — PDF parsing coming soon.`);
-  //   }
-  // };
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -163,7 +158,7 @@ function NewJobPageInner() {
   if (isSampleProfile || (!isLoading && !profile && profiles.length === 0)) {
     return (
       <div className="bg-agent-bg flex min-h-screen items-center justify-center">
-        <div className="border-agent-outline-variant bg-agent-surface-lowest shadow-agent-modal max-w-lg rounded-2xl border p-10 text-center">
+        <div className="border-agent-outline-variant bg-agent-surface-lowest shadow-agent-modal max-w-lg rounded-xl border p-8 text-center">
           <FirstRunChoices />
         </div>
       </div>
@@ -173,7 +168,7 @@ function NewJobPageInner() {
   // ── Loading skeleton ──────────────────────────────────────────────────────
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-(--color-agent-bg)">
+      <div className="bg-agent-bg flex min-h-screen items-center justify-center">
         <div className="border-agent-primary h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" />
       </div>
     );
@@ -187,50 +182,25 @@ function NewJobPageInner() {
         {/* ── Left column: form ── */}
         <BackButton />
         <div className="w-full max-w-2xl">
-          <h1 className="mb-1 text-3xl font-bold text-(--color-agent-on-surface)">
-            Tailor Your Resume
-          </h1>
-          <p className="text-agent-on-surface-variant mb-4 text-sm">
-            Paste a job description or upload a PDF to let our AI architect a
-            resume that highlights your most relevant strengths.
-          </p>
+          <PageHeader
+            title="Add job"
+            description={
+              <>Using profile: {profile?.header?.name || "Unnamed Profile"}</>
+            }
+          />
 
-          {/* ── Current profile display ── */}
-          <div className="mb-6">
-            <p className="text-agent-outline mb-1.5 text-xs font-medium tracking-widest uppercase">
-              Using Profile
-            </p>
-            <p className="text-agent-on-surface text-sm">
-              {profile?.header?.name || "Unnamed Profile"}
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-4">
             {/* ── Tab toggle ── */}
-            <div className="bg-agent-surface-container flex gap-1 rounded-xl p-1">
-              <button
-                type="button"
-                onClick={() => setInputMode("text")}
-                className={`flex-1 rounded-lg py-2 text-sm font-medium transition ${
-                  inputMode === "text"
-                    ? "text-agent-primary bg-(--color-agent-surface-lowest) shadow-sm"
-                    : "text-agent-on-surface-variant hover:text-(--color-agent-on-surface)"
-                }`}
-              >
-                Job Description
-              </button>
-              <button
-                type="button"
-                onClick={() => setInputMode("url")}
-                className={`flex-1 rounded-lg py-2 text-sm font-medium transition ${
-                  inputMode === "url"
-                    ? "text-agent-primary bg-(--color-agent-surface-lowest) shadow-sm"
-                    : "text-agent-on-surface-variant hover:text-(--color-agent-on-surface)"
-                }`}
-              >
-                Fetch from URL
-              </button>
-            </div>
+            <SegmentedControl
+              className="w-full"
+              ariaLabel="Job source"
+              value={inputMode}
+              onChange={setInputMode}
+              options={[
+                { value: "text", label: "Job Description" },
+                { value: "url", label: "Fetch from URL" },
+              ]}
+            />
 
             {/* ── URL input ── */}
             {inputMode === "url" && (
@@ -239,105 +209,29 @@ function NewJobPageInner() {
                   type="url"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
-                  className="border-agent-outline-variant placeholder:text-agent-on-surface-variant focus:border-agent-primary focus:ring-agent-primary flex-1 rounded-xl border bg-(--color-agent-surface-lowest) px-4 py-3 text-sm text-(--color-agent-on-surface) focus:ring-1 focus:outline-none"
+                  className="border-agent-outline-variant placeholder:text-agent-on-surface-variant focus:border-agent-primary focus:ring-agent-primary bg-agent-surface-lowest text-agent-on-surface flex-1 rounded-lg border px-4 py-3 text-sm focus:ring-1 focus:outline-none"
                   placeholder="https://example.com/job-posting"
                 />
-                <button
+                <Button
                   type="button"
                   onClick={handleFetchFromUrl}
                   disabled={fetchingUrl || !url.trim()}
-                  className="bg-agent-primary rounded-xl px-5 py-3 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-40"
                 >
                   {fetchingUrl ? "Fetching…" : "Fetch"}
-                </button>
+                </Button>
               </div>
             )}
 
             {/* ── Textarea ── */}
-            <div className="relative">
-              <textarea
-                id="description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                required
-                rows={9}
-                className="border-agent-outline-variant placeholder:text-agent-on-surface-variant focus:border-agent-primary focus:ring-agent-primary w-full resize-none rounded-xl border bg-(--color-agent-surface-lowest) px-4 py-3 pr-12 text-sm text-(--color-agent-on-surface) focus:ring-1 focus:outline-none"
-                placeholder="Paste the full job description here…"
-              />
-              {/* AI sparkle icon */}
-              <span className="text-agent-primary pointer-events-none absolute top-3 right-3 opacity-60">
-                ✦
-              </span>
-            </div>
-
-            {/* ── PDF upload ── */}
-            {/* <div>
-              <p className="text-agent-on-surface-variant mb-2 text-xs font-medium">
-                Or upload the job PDF
-              </p>
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragging(true);
-                }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-                className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 py-8 text-center transition ${
-                  isDragging
-                    ? "border-agent-primary bg-agent-surface-low"
-                    : "border-agent-outline-variant bg-agent-surface-container hover:border-agent-primary hover:bg-agent-surface-low"
-                }`}
-              >
-                <svg
-                  className="text-agent-on-surface-variant h-8 w-8"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={1.5}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"
-                  />
-                </svg>
-                <p className="text-agent-on-surface-variant text-sm">
-                  Drag and drop your file here or{" "}
-                  <span className="text-agent-primary font-semibold">
-                    click to browse
-                  </span>
-                </p>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file)
-                      setDescription(
-                        `[PDF uploaded: ${file.name}] — PDF parsing coming soon.`
-                      );
-                  }}
-                />
-              </div>
-            </div> */}
-
-            {/* ── Pro tip ── */}
-            <div className="border-agent-primary-fixed bg-agent-surface-low flex items-start gap-3 rounded-xl border px-4 py-3">
-              <span className="mt-0.5 text-base">💡</span>
-              <div>
-                <p className="text-agent-primary mb-0.5 text-xs font-semibold tracking-wide uppercase">
-                  Pro Tip
-                </p>
-                <p className="text-agent-on-surface-variant text-xs">
-                  Include the company name and any specific cultural values
-                  mentioned. Our AI uses this to fine-tune the &ldquo;Tone of
-                  Voice&rdquo; in your summary.
-                </p>
-              </div>
-            </div>
+            <textarea
+              id="description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              required
+              rows={9}
+              className="border-agent-outline-variant placeholder:text-agent-on-surface-variant focus:border-agent-primary focus:ring-agent-primary bg-agent-surface-lowest text-agent-on-surface w-full resize-none rounded-lg border px-4 py-3 text-sm focus:ring-1 focus:outline-none"
+              placeholder="Paste the full job description here…"
+            />
 
             {/* ── Advanced options ── */}
             <div className="border-agent-outline-variant rounded-xl border">
@@ -363,7 +257,7 @@ function NewJobPageInner() {
               </button>
               {showAdvanced && (
                 <div className="border-agent-outline-variant space-y-3 border-t px-4 py-3">
-                  <label className="flex items-start gap-2.5 text-sm">
+                  <label className="flex items-start gap-2 text-sm">
                     <input
                       type="checkbox"
                       checked={skipTailoring}
@@ -393,7 +287,7 @@ function NewJobPageInner() {
                               e.target.value as CoverLetterStyleId
                             )
                           }
-                          className="border-agent-outline-variant focus:border-agent-primary focus:ring-agent-primary w-full rounded-xl border bg-(--color-agent-surface-lowest) px-4 py-3 text-sm text-(--color-agent-on-surface) focus:ring-1 focus:outline-none"
+                          className="border-agent-outline-variant focus:border-agent-primary focus:ring-agent-primary bg-agent-surface-lowest text-agent-on-surface w-full rounded-lg border px-4 py-3 text-sm focus:ring-1 focus:outline-none"
                         >
                           {Object.entries(COVER_LETTER_STYLES).map(
                             ([id, style]) => (
@@ -408,7 +302,7 @@ function NewJobPageInner() {
                         </p>
                       </div>
 
-                      <label className="flex items-start gap-2.5 text-sm">
+                      <label className="flex items-start gap-2 text-sm">
                         <input
                           type="checkbox"
                           checked={skipVerification}
@@ -455,50 +349,9 @@ function NewJobPageInner() {
           </form>
         </div>
 
-        {/* ── Right column: model & tips ── */}
+        {/* ── Right column: model ── */}
         <div className="hidden w-72 shrink-0 space-y-4 lg:block">
           <ModelSelector />
-
-          {/* How it works card */}
-          <div
-            className="rounded-2xl p-5"
-            style={{
-              background: "var(--color-agent-surface-lowest)",
-              border: "1px solid var(--color-agent-outline-variant)",
-            }}
-          >
-            <p
-              className="mb-3 text-xs font-semibold tracking-wide uppercase"
-              style={{ color: "var(--color-agent-on-surface-variant)" }}
-            >
-              How it works
-            </p>
-            <ol className="space-y-2.5">
-              {[
-                { step: "1", text: "Paste or fetch the job description" },
-                { step: "2", text: "AI extracts requirements & keywords" },
-                { step: "3", text: "Your resume is tailored to match" },
-              ].map(({ step, text }) => (
-                <li key={step} className="flex items-start gap-3">
-                  <span
-                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
-                    style={{
-                      background: "var(--color-agent-primary-container)",
-                      color: "var(--color-agent-on-primary-container)",
-                    }}
-                  >
-                    {step}
-                  </span>
-                  <span
-                    className="text-xs leading-relaxed"
-                    style={{ color: "var(--color-agent-on-surface-variant)" }}
-                  >
-                    {text}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
         </div>
       </main>
     </div>
@@ -509,7 +362,7 @@ export default function NewJobPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-(--color-agent-bg)">
+        <div className="bg-agent-bg flex min-h-screen items-center justify-center">
           <div className="border-agent-primary h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" />
         </div>
       }

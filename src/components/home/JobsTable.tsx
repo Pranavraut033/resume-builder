@@ -13,33 +13,20 @@ export default function JobsTable({
   const router = useRouter();
 
   return (
-    <div
-      className="overflow-x-auto rounded-2xl"
-      style={{
-        background: "var(--color-agent-surface-lowest)",
-        boxShadow: "var(--shadow-agent-card)",
-        border: "1px solid var(--color-agent-outline-variant)",
-      }}
-    >
+    <div className="bg-agent-surface-lowest shadow-agent-card border-agent-outline-variant overflow-x-auto rounded-xl border">
       <table className="w-full text-left text-sm">
         <thead>
           {table.getHeaderGroups().map((hg) => (
-            <tr
-              key={hg.id}
-              style={{
-                borderBottom: "1px solid var(--color-agent-outline-variant)",
-              }}
-            >
+            <tr key={hg.id} className="border-agent-outline-variant border-b">
               {hg.headers.map((header) => (
                 <th
                   key={header.id}
-                  className="px-4 py-3 text-xs font-semibold tracking-wide uppercase"
-                  style={{ color: "var(--color-agent-on-surface-variant)" }}
+                  className="text-agent-on-surface-variant px-4 py-3 text-xs font-semibold tracking-wide uppercase"
                 >
                   {header.isPlaceholder ? null : (
                     <button
                       type="button"
-                      className="inline-flex items-center gap-1 transition-opacity hover:opacity-70"
+                      className="inline-flex items-center gap-1.5 transition-opacity hover:opacity-70"
                       onClick={header.column.getToggleSortingHandler()}
                     >
                       {flexRender(
@@ -57,22 +44,12 @@ export default function JobsTable({
             </tr>
           ))}
         </thead>
-        <tbody>
+        <tbody className="stagger-in">
           {table.getRowModel().rows.map((row) => (
             <tr
               key={row.id}
               onClick={() => router.push(`/job/${row.original.id}`)}
-              className="cursor-pointer transition-colors"
-              style={{
-                borderTop: "1px solid var(--color-agent-outline-variant)",
-              }}
-              onMouseEnter={(e) =>
-                (e.currentTarget.style.background =
-                  "var(--color-agent-surface-low)")
-              }
-              onMouseLeave={(e) =>
-                (e.currentTarget.style.background = "transparent")
-              }
+              className="border-agent-outline-variant hover:bg-agent-surface-low cursor-pointer border-t transition-colors duration-150 ease-out"
             >
               {row.getVisibleCells().map((cell) => (
                 <td key={cell.id} className="px-4 py-3 align-top">

@@ -21,6 +21,7 @@ import { useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui";
 import { Modal } from "@/components/ui/Modal";
+import cn from "@/lib/cn";
 import { PROVIDER_INFO, PROVIDER_ICONS } from "@/lib/llm/providerMetaInfo";
 import {
   getVisibleModels,
@@ -132,7 +133,7 @@ export function ModelSelector({
       <Link
         href="/settings#assistant"
         title="Use your own AI assistant (Claude, Codex, ChatGPT). No API key needed."
-        className={`border-agent-outline-variant bg-agent-surface-container text-agent-on-surface inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-all hover:shadow-md active:scale-95 ${className}`}
+        className={`border-agent-outline-variant bg-agent-surface-container text-agent-on-surface inline-flex items-center gap-1.5 rounded-lg border px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-colors duration-150 ease-out hover:shadow-md active:scale-95 ${className}`}
       >
         <Icon name="slidersHorizontal" className="h-4 w-4" />
         Connect your assistant
@@ -163,14 +164,9 @@ export function ModelSelector({
         <button
           type="button"
           onClick={openPicker}
-          className={`flex items-center justify-between gap-3 rounded-lg px-4 py-2.5 text-sm font-medium transition-all hover:shadow-md active:scale-95 ${className}`}
-          style={{
-            background: "var(--color-agent-primary-container)",
-            color: "var(--color-agent-on-primary-container)",
-            border: "1px solid var(--color-agent-outline-variant)",
-          }}
+          className={`bg-agent-primary-container text-agent-on-primary-container border-agent-outline-variant flex items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors duration-150 ease-out hover:shadow-md active:scale-95 ${className}`}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <Icon name="slidersHorizontal" className="h-4 w-4" />
             <span
               className="max-w-64 truncate"
@@ -185,7 +181,7 @@ export function ModelSelector({
         </button>
       ) : (
         <p
-          className={`text-agent-on-surface-variant flex flex-wrap items-center gap-1 text-xs ${className}`}
+          className={`text-agent-on-surface-variant flex flex-wrap items-center gap-1.5 text-xs ${className}`}
         >
           {ActiveIcon && <ActiveIcon className="size-3.5" />}
           <span>
@@ -212,16 +208,12 @@ export function ModelSelector({
         title="Select Model"
         size="md"
       >
-        <div className="space-y-5">
-          <p
-            className="-mt-1 text-xs"
-            style={{ color: "var(--color-agent-on-surface-variant)" }}
-          >
+        <div className="space-y-4">
+          <p className="text-agent-on-surface-variant -mt-1 text-xs">
             Need a different model or provider?{" "}
             <Link
               href="/settings"
-              className="font-semibold underline"
-              style={{ color: "var(--color-agent-primary)" }}
+              className="text-agent-primary font-semibold underline"
               onClick={() => setIsOpen(false)}
             >
               Hide models in Settings
@@ -265,7 +257,7 @@ export function ModelSelector({
                     role="group"
                     aria-label={PROVIDER_INFO[provider].name}
                   >
-                    <div className="bg-agent-surface text-agent-on-surface-variant sticky top-0 z-10 flex items-center gap-2 px-3 py-2 text-xs font-semibold">
+                    <div className="bg-agent-surface text-agent-on-surface-variant sticky top-0 z-10 flex items-center gap-1.5 px-3 py-2 text-xs font-semibold">
                       {getProviderIcon(provider)}
                       {PROVIDER_INFO[provider].name}
                       <span className="ml-auto font-normal tabular-nums">
@@ -299,23 +291,14 @@ export function ModelSelector({
               reject `temperature` outright, so it's hidden rather than sent
               and rejected by the API). */}
           {activeModelPair && hasAdvancedOptions && (
-            <div
-              className="border-t pt-4"
-              style={{ borderColor: "var(--color-agent-outline-variant)" }}
-            >
-              <p
-                className="mb-3 text-sm font-semibold"
-                style={{ color: "var(--color-agent-on-surface)" }}
-              >
+            <div className="border-agent-outline-variant border-t pt-4">
+              <p className="text-agent-on-surface mb-3 text-sm font-semibold">
                 Advanced options for {activeModelPair[1]}
               </p>
 
               {activeModelSupportsReasoning && (
                 <div className="mb-4">
-                  <p
-                    className="mb-2 flex items-center gap-1.5 text-xs font-medium"
-                    style={{ color: "var(--color-agent-on-surface)" }}
-                  >
+                  <p className="text-agent-on-surface mb-2 flex items-center gap-1.5 text-xs font-medium">
                     Reasoning effort
                     <span
                       title="How much the model 'thinks' before answering. Higher effort can improve quality on hard tasks but is slower and costs more tokens. Provider default is used unless you pick one."
@@ -340,28 +323,19 @@ export function ModelSelector({
                               isSelected ? null : effort
                             )
                           }
-                          className="rounded-full px-3 py-1.5 text-xs font-medium capitalize transition-all hover:shadow-sm active:scale-95"
-                          style={{
-                            background: isSelected
-                              ? "var(--color-agent-primary)"
-                              : "var(--color-agent-surface-container)",
-                            color: isSelected
-                              ? "var(--color-agent-on-primary)"
-                              : "var(--color-agent-on-surface)",
-                            border: isSelected
-                              ? "2px solid var(--color-agent-primary)"
-                              : "1px solid var(--color-agent-outline-variant)",
-                          }}
+                          className={cn(
+                            "rounded-full px-3 py-1.5 text-xs font-medium capitalize transition-colors duration-150 ease-out hover:shadow-sm active:scale-95",
+                            isSelected
+                              ? "bg-agent-primary text-agent-on-primary border-agent-primary border-2"
+                              : "bg-agent-surface-container text-agent-on-surface border-agent-outline-variant border"
+                          )}
                         >
                           {effort}
                         </button>
                       );
                     })}
                   </div>
-                  <p
-                    className="mt-2 text-xs"
-                    style={{ color: "var(--color-agent-on-surface-variant)" }}
-                  >
+                  <p className="text-agent-on-surface-variant mt-2 text-xs">
                     Click a selected value again to clear it.
                   </p>
                 </div>
@@ -370,10 +344,7 @@ export function ModelSelector({
               {activeModelSupportsTemperature && (
                 <div>
                   <div className="mb-2 flex items-center justify-between">
-                    <p
-                      className="flex items-center gap-1.5 text-xs font-medium"
-                      style={{ color: "var(--color-agent-on-surface)" }}
-                    >
+                    <p className="text-agent-on-surface flex items-center gap-1.5 text-xs font-medium">
                       Temperature
                       <span
                         title="Controls randomness. Lower values (near 0) make output more focused and deterministic; higher values (near 2) make it more varied and creative. Provider default is 0.7 unless you set one."
@@ -385,10 +356,7 @@ export function ModelSelector({
                         />
                       </span>
                     </p>
-                    <span
-                      className="text-xs font-medium tabular-nums"
-                      style={{ color: "var(--color-agent-on-surface-variant)" }}
-                    >
+                    <span className="text-agent-on-surface-variant text-xs font-medium tabular-nums">
                       {activeTemperature ?? "default"}
                     </span>
                   </div>
@@ -405,13 +373,10 @@ export function ModelSelector({
                         Number(e.target.value)
                       )
                     }
-                    className="w-full accent-[var(--color-agent-primary)]"
+                    className="accent-agent-primary w-full"
                   />
                   <div className="mt-1 flex items-center justify-between">
-                    <p
-                      className="text-xs"
-                      style={{ color: "var(--color-agent-on-surface-variant)" }}
-                    >
+                    <p className="text-agent-on-surface-variant text-xs">
                       Focused (0) to creative (2).
                     </p>
                     {activeTemperature !== null && (
@@ -423,8 +388,7 @@ export function ModelSelector({
                             null
                           )
                         }
-                        className="text-xs font-medium underline"
-                        style={{ color: "var(--color-agent-primary)" }}
+                        className="text-agent-primary text-xs font-medium underline"
                       >
                         Reset to default
                       </button>
@@ -436,10 +400,7 @@ export function ModelSelector({
               {activeModelSupportsTemperature && (
                 <div className="mt-4">
                   <div className="mb-2 flex items-center justify-between">
-                    <p
-                      className="flex items-center gap-1.5 text-xs font-medium"
-                      style={{ color: "var(--color-agent-on-surface)" }}
-                    >
+                    <p className="text-agent-on-surface flex items-center gap-1.5 text-xs font-medium">
                       Top P
                       <span
                         title="An alternative to temperature — narrows the model to only its most likely next words. Lower values (near 0) are more focused; 1 considers the full range. Provider default is used unless you set one. Usually left alone if you're already adjusting temperature."
@@ -451,10 +412,7 @@ export function ModelSelector({
                         />
                       </span>
                     </p>
-                    <span
-                      className="text-xs font-medium tabular-nums"
-                      style={{ color: "var(--color-agent-on-surface-variant)" }}
-                    >
+                    <span className="text-agent-on-surface-variant text-xs font-medium tabular-nums">
                       {activeTopP ?? "default"}
                     </span>
                   </div>
@@ -471,13 +429,10 @@ export function ModelSelector({
                         Number(e.target.value)
                       )
                     }
-                    className="w-full accent-[var(--color-agent-primary)]"
+                    className="accent-agent-primary w-full"
                   />
                   <div className="mt-1 flex items-center justify-between">
-                    <p
-                      className="text-xs"
-                      style={{ color: "var(--color-agent-on-surface-variant)" }}
-                    >
+                    <p className="text-agent-on-surface-variant text-xs">
                       Narrow (0) to full range (1).
                     </p>
                     {activeTopP !== null && (
@@ -485,8 +440,7 @@ export function ModelSelector({
                         onClick={() =>
                           setTopP(activeModelPair[0], activeModelPair[1], null)
                         }
-                        className="text-xs font-medium underline"
-                        style={{ color: "var(--color-agent-primary)" }}
+                        className="text-agent-primary text-xs font-medium underline"
                       >
                         Reset to default
                       </button>

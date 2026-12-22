@@ -6,16 +6,10 @@ export default function CompanyCell({ job }: { job: JobRecord }) {
     <div className="flex items-center gap-3">
       <CompanyAvatar name={job.company?.name} size={40} />
       <div>
-        <p
-          className="text-sm font-semibold"
-          style={{ color: "var(--color-agent-on-surface)" }}
-        >
+        <p className="text-agent-on-surface text-sm font-semibold">
           {job.company?.name ?? "Unknown"}
         </p>
-        <p
-          className="text-xs"
-          style={{ color: "var(--color-agent-on-surface-variant)" }}
-        >
+        <p className="text-agent-on-surface-variant text-xs">
           {job.company?.locationCity ?? "—"}
         </p>
       </div>

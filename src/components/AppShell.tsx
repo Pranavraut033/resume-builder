@@ -14,6 +14,7 @@ import Sidebar from "@/components/Nav";
 import { AppUpdaterProvider } from "@/contexts/AppUpdaterContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { useProfileSelection } from "@/hooks/useProfileSelection";
+import { cn } from "@/lib/cn";
 
 import { CacheInitializer } from "./CacheInitializer";
 import { ExternalLinkGuard } from "./ExternalLinkGuard";
@@ -92,7 +93,14 @@ function AppShellContent({ children }: AppShellProps) {
           right={<ModelSelector variant="compact" />}
         />
         <main className="flex-1 overflow-x-hidden overflow-y-auto px-6 py-6">
-          {children}
+          <div
+            className={cn(
+              "mx-auto w-full",
+              pathname !== "/profile" && "max-w-6xl"
+            )}
+          >
+            {children}
+          </div>
         </main>
       </div>
     </div>

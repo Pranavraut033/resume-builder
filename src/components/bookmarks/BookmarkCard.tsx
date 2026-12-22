@@ -92,7 +92,7 @@ export default function BookmarkCard({
   const isChecking = status === "pending";
 
   return (
-    <div className="border-agent-outline-variant bg-agent-surface-lowest overflow-hidden rounded-2xl border shadow-sm transition-shadow hover:shadow-md">
+    <div className="border-agent-outline-variant bg-agent-surface-lowest overflow-hidden rounded-xl border shadow-sm transition-shadow hover:shadow-md">
       <div className="flex items-start gap-3 p-4">
         <CompanyAvatar
           name={details?.companyName ?? job.company?.name}
@@ -106,7 +106,7 @@ export default function BookmarkCard({
           <p className="text-agent-on-surface-variant truncate text-xs">
             {details?.companyName || job.company?.name}
           </p>
-          <div className="text-agent-outline mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+          <div className="text-agent-outline mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
             <span>Saved {formatTimestamp(job.createdAt)}</span>
             {job.url && (
               <a
@@ -114,7 +114,7 @@ export default function BookmarkCard({
                 target="_blank"
                 rel="noreferrer"
                 onClick={(e) => e.stopPropagation()}
-                className="text-agent-primary inline-flex items-center gap-1 font-medium hover:underline"
+                className="text-agent-primary inline-flex items-center gap-1.5 font-medium hover:underline"
               >
                 <Icon name="link" size={11} />
                 Source
@@ -127,7 +127,7 @@ export default function BookmarkCard({
           <button
             type="button"
             onClick={() => router.push(`/job/new?bookmark=${job.id}`)}
-            className="bg-agent-primary rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90"
+            className="bg-agent-primary text-agent-on-primary rounded-lg px-3 py-1.5 text-xs font-semibold transition-opacity duration-150 ease-out hover:opacity-90"
           >
             Start tracking
           </button>
@@ -136,7 +136,7 @@ export default function BookmarkCard({
             onClick={() => onDelete(job.id)}
             disabled={isDeleting}
             aria-label="Delete bookmark"
-            className="text-agent-on-surface-variant rounded-lg p-1.5 transition hover:bg-red-50 hover:text-red-500 disabled:opacity-40"
+            className="text-agent-on-surface-variant hit-area rounded-lg p-1.5 transition-colors duration-150 ease-out hover:bg-red-50 hover:text-red-500 disabled:opacity-40"
           >
             <Icon name="trash" size={14} />
           </button>
@@ -152,7 +152,7 @@ export default function BookmarkCard({
             className="flex w-full items-center gap-2 text-left"
           >
             <span
-              className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${FIT_LEVEL_META[fitCheck.fit_level].classes}`}
+              className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-medium ${FIT_LEVEL_META[fitCheck.fit_level].classes}`}
             >
               {FIT_LEVEL_META[fitCheck.fit_level].label}
             </span>

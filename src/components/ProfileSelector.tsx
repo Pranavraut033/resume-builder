@@ -89,7 +89,7 @@ export function ProfileSelector({
           <>
             <MenuButton
               className={cn(
-                "flex w-full items-center gap-3 rounded-xl transition-colors",
+                "flex w-full items-center gap-3 rounded-lg transition-colors duration-150 ease-out",
                 compact
                   ? "hover:bg-agent-surface-lowest px-3 py-2"
                   : "border-agent-outline-variant bg-agent-surface hover:bg-agent-surface-low border px-3 py-2.5"
@@ -105,7 +105,7 @@ export function ProfileSelector({
                   {displayLabel}
                 </p>
                 {selected && (
-                  <p className="text-agent-outline truncate text-[11px]">
+                  <p className="text-agent-outline truncate text-xs">
                     {selected.name || selected.email}
                   </p>
                 )}
@@ -119,7 +119,7 @@ export function ProfileSelector({
 
             <MenuItems
               anchor="bottom start"
-              className="border-agent-outline-variant bg-agent-surface z-50 mt-1 min-w-52 origin-top-left rounded-xl border shadow-(--shadow-agent-modal) focus:outline-none"
+              className="border-agent-outline-variant bg-agent-surface shadow-agent-modal z-50 mt-1 min-w-52 origin-top-left rounded-xl border focus:outline-none"
             >
               {profiles.length > 0 && (
                 <div className="border-agent-outline-variant border-b py-1">
@@ -159,7 +159,7 @@ export function ProfileSelector({
                           setPendingDelete(profile);
                         }}
                         className={cn(
-                          "text-agent-outline hover:text-agent-error mr-2 shrink-0 rounded-lg p-1.5 transition-colors",
+                          "text-agent-outline hover:text-agent-error hit-area mr-2 shrink-0 rounded-lg p-1.5 transition-colors duration-150 ease-out",
                           "disabled:pointer-events-none disabled:opacity-0"
                         )}
                       >
@@ -184,7 +184,7 @@ export function ProfileSelector({
                     <button
                       onClick={onCreateNew}
                       className={cn(
-                        "flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm",
+                        "flex w-full items-center gap-1.5 px-4 py-2.5 text-left text-sm",
                         active
                           ? "bg-agent-surface-low text-agent-primary"
                           : "text-agent-primary"

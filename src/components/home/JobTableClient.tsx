@@ -19,6 +19,7 @@ import {
   setJobHidden,
   updateJobStatus,
 } from "@/actions/job";
+import { SearchInput } from "@/components/ui";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
@@ -39,7 +40,6 @@ import FilterBar, {
 } from "./FilterBar";
 import JobsTable from "./JobsTable";
 import PeekContent from "./PeekContent";
-import SearchInput from "./SearchInput";
 import { StatusBadge, StatusSelector } from "./StatusControls";
 import ViewToggle from "./ViewToggle";
 
@@ -262,16 +262,10 @@ const JobTableClient: React.FC<Props> = ({ jobs }) => {
         header: "Role",
         cell: ({ row }) => (
           <div className="flex flex-col">
-            <span
-              className="text-sm font-medium"
-              style={{ color: "var(--color-agent-on-surface)" }}
-            >
+            <span className="text-agent-on-surface text-sm font-medium">
               {row.original.role}
             </span>
-            <span
-              className="text-xs"
-              style={{ color: "var(--color-agent-on-surface-variant)" }}
-            >
+            <span className="text-agent-on-surface-variant text-xs">
               {row.original.company?.industry ?? "—"}
             </span>
           </div>
@@ -282,7 +276,7 @@ const JobTableClient: React.FC<Props> = ({ jobs }) => {
         header: "Status",
         cell: ({ row }) => (
           <div
-            className="flex items-center gap-3"
+            className="flex items-center gap-2"
             onClick={(event) => event.stopPropagation()}
           >
             <StatusBadge status={row.original.status} />
@@ -300,10 +294,7 @@ const JobTableClient: React.FC<Props> = ({ jobs }) => {
         accessorKey: "createdAt",
         header: "Updated",
         cell: ({ row }) => (
-          <span
-            className="text-sm"
-            style={{ color: "var(--color-agent-on-surface-variant)" }}
-          >
+          <span className="text-agent-on-surface-variant text-sm">
             {formatTimestamp(row.original.createdAt)}
           </span>
         ),
@@ -378,13 +369,15 @@ const JobTableClient: React.FC<Props> = ({ jobs }) => {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex-1">
-          <SearchInput value={globalFilter} onChange={setGlobalFilter} />
-        </div>
-        <div className="flex items-center gap-2">
-          <ViewToggle value={viewMode} onChange={setViewMode} />
-        </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchInput
+          value={globalFilter}
+          onChange={setGlobalFilter}
+          placeholder="Search company, role, or status"
+          label="Search jobs"
+          className="min-w-56 flex-1"
+        />
+        <ViewToggle value={viewMode} onChange={setViewMode} />
       </div>
 
       <FilterBar filters={filters} onChange={setFilters} />

@@ -4,6 +4,7 @@ import { JobRecord } from "@/actions/job";
 import CompanyAvatar from "@/components/CompanyAvatar";
 import { Icon } from "@/components/ui/Icon";
 import { formatTimestamp } from "@/lib";
+import cn from "@/lib/cn";
 import { JobStatus } from "@/types/job";
 
 import { IconButton } from "./Buttons";
@@ -31,32 +32,24 @@ export default function CardGrid({
   const router = useRouter();
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="stagger-in grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {jobs.map((job) => (
         <article
           key={job.id}
           onClick={() => router.push(`/job/${job.id}`)}
-          className="cursor-pointer rounded-2xl p-4 transition-all hover:-translate-y-0.5"
-          style={{
-            background: "var(--color-agent-surface-lowest)",
-            boxShadow: "var(--shadow-agent-card)",
-            border: "1px solid var(--color-agent-outline-variant)",
-            opacity: job.hiddenAt ? 0.55 : 1,
-          }}
+          className={cn(
+            "bg-agent-surface-lowest shadow-agent-card border-agent-outline-variant cursor-pointer space-y-3 rounded-xl border p-4 transition-colors duration-150 ease-out hover:-translate-y-0.5",
+            // filter, not opacity: the stagger-in animation holds opacity at 1
+            job.hiddenAt && "filter-[opacity(55%)]"
+          )}
         >
           <div className="flex items-start gap-3">
             <CompanyAvatar name={job.company?.name} size={48} />
             <div className="flex-1">
-              <p
-                className="text-sm font-semibold"
-                style={{ color: "var(--color-agent-on-surface)" }}
-              >
+              <p className="text-agent-on-surface text-sm font-semibold">
                 {job.company?.name ?? "Unknown"}
               </p>
-              <p
-                className="text-xs"
-                style={{ color: "var(--color-agent-on-surface-variant)" }}
-              >
+              <p className="text-agent-on-surface-variant text-xs">
                 {job.role}
               </p>
               {job.url && (
@@ -65,8 +58,7 @@ export default function CardGrid({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="mt-1 flex items-center gap-1 text-xs hover:underline"
-                  style={{ color: "var(--color-agent-primary)" }}
+                  className="text-agent-primary mt-1 flex items-center gap-1.5 text-xs hover:underline"
                 >
                   <Icon name="link" size={12} />
                   <span className="flex-1 truncate">Source</span>
@@ -75,14 +67,11 @@ export default function CardGrid({
             </div>
             <StatusBadge status={job.status} />
           </div>
-          <p
-            className="mt-4 line-clamp-3 text-sm"
-            style={{ color: "var(--color-agent-on-surface-variant)" }}
-          >
+          <p className="text-agent-on-surface-variant line-clamp-3 text-sm">
             {job.description}
           </p>
           <div
-            className="mt-4 flex flex-wrap items-center gap-3"
+            className="flex flex-wrap items-center gap-2"
             onClick={(event) => event.stopPropagation()}
           >
             <StatusSelector
@@ -90,15 +79,12 @@ export default function CardGrid({
               disabled={statusLoadingId === job.id}
               onChange={(nextStatus) => onStatusChange(job.id, nextStatus)}
             />
-            <span
-              className="text-xs"
-              style={{ color: "var(--color-agent-outline)" }}
-            >
+            <span className="text-agent-outline text-xs">
               Updated {formatTimestamp(job.updatedAt)}
             </span>
           </div>
           <div
-            className="mt-4 flex flex-wrap items-center gap-2"
+            className="flex flex-wrap items-center gap-2"
             onClick={(event) => event.stopPropagation()}
           >
             <IconButton label="Peek job" onClick={() => onPeek(job)}>

@@ -46,7 +46,7 @@ export default function Sidebar() {
   return (
     <aside className="bg-agent-inverse-surface flex h-screen w-60 shrink-0 flex-col">
       {/* Logo */}
-      <div className="flex flex-col gap-0.5 px-5 pt-6 pb-4">
+      <div className="px-5 pt-6 pb-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Image
@@ -62,16 +62,13 @@ export default function Sidebar() {
           </div>
           <NotificationBell />
         </div>
-        <span className="text-agent-outline pl-10 text-[10px] font-medium tracking-widest uppercase">
-          Local-First Engine
-        </span>
       </div>
 
       {/* Add job CTA */}
       <div className="px-4 pb-4">
         <Link
           href="/job/new"
-          className="from-agent-primary to-agent-primary-container text-agent-on-primary flex items-center justify-center gap-2 rounded-xl bg-linear-to-br py-2.5 text-sm font-semibold transition-opacity hover:opacity-90"
+          className="from-agent-primary to-agent-primary-container text-agent-on-primary flex items-center justify-center gap-2 rounded-xl bg-linear-to-br py-2.5 text-sm font-semibold transition-[opacity,scale] duration-150 ease-out hover:opacity-90 active:scale-97"
         >
           <Icon name="plus" size={16} />
           Add job
@@ -88,7 +85,7 @@ export default function Sidebar() {
               href={item.href}
               aria-current={isActive ? "page" : undefined}
               className={
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors " +
+                "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors " +
                 (isActive
                   ? "bg-agent-primary-fixed-dim text-agent-on-primary-fixed"
                   : "text-agent-inverse-on-surface hover:bg-agent-surface-lowest hover:text-agent-on-surface")

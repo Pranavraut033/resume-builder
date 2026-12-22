@@ -19,11 +19,7 @@ export function IconButton({
         event.stopPropagation();
         onClick?.();
       }}
-      className="rounded-xl p-2 transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-      style={{
-        background: "var(--color-agent-surface-container)",
-        color: "var(--color-agent-on-surface-variant)",
-      }}
+      className="bg-agent-surface-container text-agent-on-surface-variant rounded-lg p-2 transition-colors disabled:cursor-not-allowed disabled:opacity-60"
       aria-label={label}
       disabled={disabled}
     >
@@ -46,11 +42,7 @@ export function IconLink({
       href={href}
       aria-label={label}
       onClick={(event) => event.stopPropagation()}
-      className="rounded-xl p-2 transition-colors"
-      style={{
-        background: "var(--color-agent-surface-container)",
-        color: "var(--color-agent-on-surface-variant)",
-      }}
+      className="bg-agent-surface-container text-agent-on-surface-variant rounded-lg p-2 transition-colors"
     >
       {children}
     </Link>
