@@ -9,6 +9,8 @@
 
 import { ReactNode } from "react";
 
+import cn from "@/lib/cn";
+
 interface TextFieldProps {
   label: string;
   value: string;
@@ -30,25 +32,15 @@ export function TextField({
 }: TextFieldProps) {
   return (
     <div className="space-y-2">
-      <label
-        className="block text-sm font-medium"
-        style={{ color: "var(--color-agent-on-surface)" }}
-      >
+      <label className="text-agent-on-surface block text-sm font-medium">
         {label}
-        {required && (
-          <span className="ml-1" style={{ color: "var(--color-agent-error)" }}>
-            *
-          </span>
-        )}
+        {required && <span className="text-agent-error ml-1">*</span>}
       </label>
 
       <div className="relative rounded-lg">
         <div className="relative flex items-center">
           {icon && (
-            <div
-              className="absolute left-3"
-              style={{ color: "var(--color-agent-on-surface-variant)" }}
-            >
+            <div className="text-agent-on-surface-variant absolute left-3">
               {icon}
             </div>
           )}
@@ -58,26 +50,15 @@ export function TextField({
             onChange={(e) => onChange(e.target.value)}
             placeholder={placeholder}
             required={required}
-            className={`w-full rounded-lg border px-3 py-2 transition-colors focus:ring-2 focus:outline-none ${
+            className={cn(
+              "border-agent-outline-variant bg-agent-surface-lowest text-agent-on-surface caret-agent-primary focus:border-agent-primary focus:ring-agent-primary w-full rounded-lg border px-3 py-2 transition-colors duration-150 ease-out focus:ring-2 focus:outline-none",
               icon ? "pl-10" : ""
-            }`}
-            style={{
-              borderColor: "var(--color-agent-outline-variant)",
-              background: "var(--color-agent-surface-lowest)",
-              color: "var(--color-agent-on-surface)",
-              boxShadow: "none",
-              caretColor: "var(--color-agent-primary)",
-            }}
+            )}
           />
         </div>
       </div>
       {helpText && (
-        <p
-          className="text-xs"
-          style={{ color: "var(--color-agent-on-surface-variant)" }}
-        >
-          {helpText}
-        </p>
+        <p className="text-agent-on-surface-variant text-xs">{helpText}</p>
       )}
     </div>
   );

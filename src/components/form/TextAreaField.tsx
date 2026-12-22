@@ -27,16 +27,9 @@ export function TextAreaField({
 }: TextAreaFieldProps) {
   return (
     <div className="space-y-2">
-      <label
-        className="block text-sm font-medium"
-        style={{ color: "var(--color-agent-on-surface)" }}
-      >
+      <label className="text-agent-on-surface block text-sm font-medium">
         {label}
-        {required && (
-          <span className="ml-1" style={{ color: "var(--color-agent-error)" }}>
-            *
-          </span>
-        )}
+        {required && <span className="text-agent-error ml-1">*</span>}
       </label>
 
       <div className="relative rounded-lg">
@@ -46,22 +39,11 @@ export function TextAreaField({
           placeholder={placeholder}
           rows={rows}
           required={required}
-          className="w-full rounded-lg border px-3 py-2 transition-colors focus:ring-2 focus:outline-none"
-          style={{
-            borderColor: "var(--color-agent-outline-variant)",
-            background: "var(--color-agent-surface-lowest)",
-            color: "var(--color-agent-on-surface)",
-            caretColor: "var(--color-agent-primary)",
-          }}
+          className="border-agent-outline-variant bg-agent-surface-lowest text-agent-on-surface caret-agent-primary focus:border-agent-primary focus:ring-agent-primary w-full rounded-lg border px-3 py-2 transition-colors duration-150 ease-out focus:ring-2 focus:outline-none"
         />
       </div>
       {helpText && (
-        <p
-          className="text-xs"
-          style={{ color: "var(--color-agent-on-surface-variant)" }}
-        >
-          {helpText}
-        </p>
+        <p className="text-agent-on-surface-variant text-xs">{helpText}</p>
       )}
     </div>
   );

@@ -48,7 +48,7 @@ export function Select({
         </div>
         <Transition
           as={Fragment}
-          leave="transition ease-in duration-100"
+          leave="transition ease-out duration-150"
           leaveFrom="opacity-100"
           leaveTo="opacity-0"
           afterLeave={() => setQuery("")}

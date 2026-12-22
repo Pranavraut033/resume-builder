@@ -160,6 +160,8 @@
     magenta,
     red
   );
+  /* Overrides Tailwind's default ease-out. */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
 }
 
 /* Dark overrides key off the resolved [data-theme] attribute (set by
@@ -268,6 +270,83 @@ body {
 
 .cuboid-stage {
   perspective: 200px;
+}
+
+/* Enlarges the click target of small icon buttons. */
+@utility hit-area {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+}
+
+/* Staggered list entrance: put .stagger-in on the parent. */
+@keyframes stagger-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes stagger-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.stagger-in > * {
+  animation: stagger-in 200ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.stagger-in > :nth-child(2) {
+  animation-delay: 40ms;
+}
+.stagger-in > :nth-child(3) {
+  animation-delay: 80ms;
+}
+.stagger-in > :nth-child(4) {
+  animation-delay: 120ms;
+}
+.stagger-in > :nth-child(5) {
+  animation-delay: 160ms;
+}
+.stagger-in > :nth-child(6) {
+  animation-delay: 200ms;
+}
+.stagger-in > :nth-child(7) {
+  animation-delay: 240ms;
+}
+.stagger-in > :nth-child(8) {
+  animation-delay: 280ms;
+}
+.stagger-in > :nth-child(n + 9) {
+  animation-delay: 280ms;
+}
+
+/* Table rows must not transform. */
+tbody.stagger-in > * {
+  animation-name: stagger-fade;
+}
+
+/* Spinners keep spinning on purpose. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+  .stagger-in > *,
+  .animate-cuboid-roll-in {
+    animation: none !important;
+  }
 }
 
 /* Document "Size" control (src/lib/documentSize.ts) — overriding --spacing

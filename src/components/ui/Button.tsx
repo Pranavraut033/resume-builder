@@ -18,7 +18,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const baseStyles =
-  "inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed appearance-none border border-transparent shadow-sm font-blocky";
+  "inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-[color,background-color,opacity,scale] duration-150 ease-out active:scale-97 disabled:active:scale-100 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed appearance-none border border-transparent shadow-sm font-blocky";
 
 const variants = {
   primary:

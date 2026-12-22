@@ -15,6 +15,8 @@ export { Header } from "./Header";
 export { PageSection, SurfacePanel } from "./PageSection";
 export { Section } from "./Section";
 export { SegmentedControl } from "./SegmentedControl";
+export { SearchInput } from "./SearchInput";
+export { Skeleton } from "./Skeleton";
 export { Select } from "./Select";
 export { FallbackState } from "./FallbackState";
 export { SettingsRow } from "./SettingsRow";

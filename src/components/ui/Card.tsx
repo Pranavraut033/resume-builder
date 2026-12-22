@@ -31,11 +31,11 @@ export function Card({
         ? "bg-agent-surface-container"
         : "bg-agent-surface";
 
-  const shadowClass = shadow ? "shadow-(--shadow-agent-card)" : "shadow-none";
+  const shadowClass = shadow ? "shadow-agent-card" : "shadow-none";
 
   return (
     <div
-      className={`${bgClass} border-agent-outline-variant rounded-(--radius-agent-lg) border ${shadowClass} ${paddings[padding]} ${className}`}
+      className={`${bgClass} border-agent-outline-variant rounded-xl border ${shadowClass} ${paddings[padding]} ${className}`}
     >
       {children}
     </div>

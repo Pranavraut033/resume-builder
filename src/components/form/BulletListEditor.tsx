@@ -76,10 +76,7 @@ export function BulletListEditor({
 
   return (
     <div className="space-y-3">
-      <label
-        className="block text-sm font-medium"
-        style={{ color: "var(--color-agent-on-surface)" }}
-      >
+      <label className="text-agent-on-surface block text-sm font-medium">
         {label}
       </label>
 
@@ -91,13 +88,7 @@ export function BulletListEditor({
           onChange={(e) => setNewItem(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className="flex-1 rounded-lg border px-3 py-2 transition-colors focus:ring-2 focus:outline-none"
-          style={{
-            borderColor: "var(--color-agent-outline-variant)",
-            background: "var(--color-agent-surface-lowest)",
-            color: "var(--color-agent-on-surface)",
-            caretColor: "var(--color-agent-primary)",
-          }}
+          className="border-agent-outline-variant bg-agent-surface-lowest text-agent-on-surface caret-agent-primary focus:border-agent-primary focus:ring-agent-primary flex-1 rounded-lg border px-3 py-2 transition-colors duration-150 ease-out focus:ring-2 focus:outline-none"
         />
         <Button
           variant="primary"
@@ -115,16 +106,11 @@ export function BulletListEditor({
           {items.map((item, index) => (
             <li
               key={index}
-              className="group flex items-start gap-2 rounded-lg border p-2"
-              style={{
-                borderColor: "var(--color-agent-outline-variant)",
-                background: "var(--color-agent-surface-low)",
-              }}
+              className="group border-agent-outline-variant bg-agent-surface-low flex items-start gap-2 rounded-lg border p-2"
             >
               <Icon
                 name="checkCircle"
-                className="mt-0.5 h-5 w-5 shrink-0"
-                color="var(--color-agent-tertiary)"
+                className="text-agent-tertiary mt-0.5 h-5 w-5 shrink-0"
               />
               {editingIndex === index ? (
                 <input
@@ -133,33 +119,25 @@ export function BulletListEditor({
                   onChange={(e) => setEditingValue(e.target.value)}
                   onKeyDown={handleKeyDownEdit}
                   autoFocus
-                  className="flex-1 rounded border px-2 py-1"
-                  style={{
-                    borderColor: "var(--color-agent-primary)",
-                    background: "var(--color-agent-surface-lowest)",
-                    color: "var(--color-agent-on-surface)",
-                  }}
+                  className="border-agent-primary bg-agent-surface-lowest text-agent-on-surface flex-1 rounded-lg border px-2 py-1"
                 />
               ) : (
-                <span
-                  className="flex-1 wrap-break-word"
-                  style={{ color: "var(--color-agent-on-surface)" }}
-                >
+                <span className="text-agent-on-surface flex-1 wrap-break-word">
                   {item}
                 </span>
               )}
-              <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+              <div className="flex gap-2 opacity-0 transition-opacity duration-150 ease-out group-hover:opacity-100">
                 {editingIndex === index ? (
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={handleSaveEdit}
                     title="Save"
+                    className="hit-area"
                   >
                     <Icon
                       name="check"
-                      className="h-4 w-4"
-                      color="var(--color-agent-tertiary)"
+                      className="text-agent-tertiary h-4 w-4"
                     />
                   </Button>
                 ) : (
@@ -168,11 +146,11 @@ export function BulletListEditor({
                     size="sm"
                     onClick={() => handleStartEdit(index)}
                     title="Edit"
+                    className="hit-area"
                   >
                     <Icon
                       name="pencil"
-                      className="h-4 w-4"
-                      color="var(--color-agent-on-surface-variant)"
+                      className="text-agent-on-surface-variant h-4 w-4"
                     />
                   </Button>
                 )}
@@ -181,12 +159,9 @@ export function BulletListEditor({
                   size="sm"
                   onClick={() => handleDeleteItem(index)}
                   title="Delete"
+                  className="hit-area"
                 >
-                  <Icon
-                    name="trash"
-                    className="h-4 w-4"
-                    color="var(--color-agent-error)"
-                  />
+                  <Icon name="trash" className="text-agent-error h-4 w-4" />
                 </Button>
               </div>
             </li>
@@ -195,12 +170,7 @@ export function BulletListEditor({
       )}
 
       {helpText && (
-        <p
-          className="text-xs"
-          style={{ color: "var(--color-agent-on-surface-variant)" }}
-        >
-          {helpText}
-        </p>
+        <p className="text-agent-on-surface-variant text-xs">{helpText}</p>
       )}
     </div>
   );

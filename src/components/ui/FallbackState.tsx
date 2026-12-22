@@ -30,16 +30,10 @@ export function FallbackState({
         <div className="bg-agent-primary-fixed text-agent-on-primary mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl shadow-sm">
           <Icon name={iconName} size={28} className="h-7 w-7" />
         </div>
-        <h2
-          className="text-xl font-semibold tracking-tight"
-          style={{ color: "var(--color-agent-on-surface)" }}
-        >
+        <h2 className="text-agent-on-surface text-xl font-semibold tracking-tight">
           {title}
         </h2>
-        <p
-          className="mt-3 text-sm leading-6"
-          style={{ color: "var(--color-agent-on-surface-variant)" }}
-        >
+        <p className="text-agent-on-surface-variant mt-3 text-sm leading-6">
           {description}
         </p>
         {action ? (

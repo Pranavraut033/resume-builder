@@ -77,9 +77,9 @@ export function SurfacePanel({
   return (
     <div
       className={cn(
-        "bg-agent-surface-low rounded-2xl",
-        divided ? "divide-agent-outline-variant divide-y px-4" : "p-5",
-        stack && "space-y-5",
+        "bg-agent-surface-low rounded-xl",
+        divided ? "divide-agent-outline-variant divide-y px-4" : "p-6",
+        stack && "space-y-4",
         className
       )}
     >

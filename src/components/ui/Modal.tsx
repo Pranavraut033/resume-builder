@@ -42,10 +42,10 @@ export function Modal({
       <Dialog as="div" className="relative z-50" onClose={onClose}>
         <Transition.Child
           as={Fragment}
-          enter="ease-out duration-300"
+          enter="ease-out duration-200"
           enterFrom="opacity-0"
           enterTo="opacity-100"
-          leave="ease-in duration-200"
+          leave="ease-out duration-150"
           leaveFrom="opacity-100"
           leaveTo="opacity-0"
         >
@@ -56,15 +56,15 @@ export function Modal({
           <div className="flex min-h-full items-center justify-center p-4 text-center">
             <Transition.Child
               as={Fragment}
-              enter="ease-out duration-300"
+              enter="ease-out duration-200"
               enterFrom="opacity-0 scale-95"
               enterTo="opacity-100 scale-100"
-              leave="ease-in duration-200"
+              leave="ease-out duration-150"
               leaveFrom="opacity-100 scale-100"
               leaveTo="opacity-0 scale-95"
             >
               <Dialog.Panel
-                className={`w-full ${sizes[size]} border-agent-outline-variant bg-agent-surface max-h-[90vh] transform overflow-hidden overflow-y-auto rounded-lg border text-left align-middle shadow-(--shadow-agent-modal) transition-all`}
+                className={`w-full ${sizes[size]} border-agent-outline-variant bg-agent-surface shadow-agent-modal max-h-[90vh] transform overflow-hidden overflow-y-auto rounded-lg border text-left align-middle transition-all`}
               >
                 <div className="border-agent-outline-variant flex items-center justify-between border-b p-6">
                   <Dialog.Title

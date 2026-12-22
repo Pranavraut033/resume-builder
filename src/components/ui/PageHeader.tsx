@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 
 interface PageHeaderProps {
   title: string;
-  description?: string;
+  description?: ReactNode;
   /** Slot for badges or inline metadata next to the title */
   badge?: ReactNode;
   /** Slot for action buttons aligned to the right */
@@ -31,7 +31,7 @@ export function PageHeader({
   className,
 }: PageHeaderProps) {
   return (
-    <div className={cn("mb-8", className)}>
+    <div className={cn("mb-6", className)}>
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="mb-1 flex flex-wrap items-center gap-3">
