@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://udaan.pranavraut.dev/sitemap-index.xml
