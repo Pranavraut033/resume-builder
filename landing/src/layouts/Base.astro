@@ -7,9 +7,11 @@ interface Props {
   title: string;
   description: string;
   ogImage?: string;
+  /** schema.org blocks for this page; each must describe content visible on it. */
+  jsonLd?: object[];
 }
 
-const { title, description, ogImage } = Astro.props;
+const { title, description, ogImage, jsonLd = [] } = Astro.props;
 const base = getBase(import.meta.env.BASE_URL);
 
 // Social scrapers (LinkedIn, Slack, X) reject relative image/URL values, so
@@ -52,6 +54,7 @@ const resolvedOgImage = new URL(ogImage ?? `${base}og.png`, Astro.site).href;
     <link rel="icon" type="image/x-icon" sizes="any" href={`${base}favicon.ico`} />
     <link rel="alternate" type="application/rss+xml" title="Udaan · Writing" href={`${base}rss.xml`} />
     <meta name="generator" content={Astro.generator} />
+    {jsonLd.map((block) => <script type="application/ld+json" is:inline set:html={JSON.stringify(block)} />)}
     <script is:inline>
       document.documentElement.dataset.theme = localStorage.theme || 'dark';
     </script>
@@ -66,18 +69,18 @@ const resolvedOgImage = new URL(ogImage ?? `${base}og.png`, Astro.site).href;
     </a>
 
     <header id="site-header" class="sticky top-0 z-40 border-b bg-surface/85 backdrop-blur">
-      <nav aria-label="Main" class="mx-auto flex h-14 max-w-6xl items-center justify-between px-5">
+      <nav aria-label="Main" class="mx-auto flex h-14 max-w-site-pad items-center justify-between px-5 lg:px-10">
         <a href={base} class="flex items-center gap-2 font-mono text-sm font-semibold tracking-tight">
           <img src={`${base}logo.png`} alt="" width="20" height="20" class="rounded-md" />
           udaan
         </a>
-        <div class="hidden items-center gap-6 text-sm text-ink-muted sm:flex">
-          <a href={`${base}#features`} class="transition-colors hover:text-ink">Features</a>
-          <a href={`${base}#how`} class="transition-colors hover:text-ink">How it works</a>
-          <a href={`${base}demo`} class="transition-colors hover:text-ink">Demo</a>
-          <a href={`${base}faq`} class="transition-colors hover:text-ink">FAQ</a>
-          <a href={`${base}blog`} class="transition-colors hover:text-ink">Writing</a>
-          <a href={REPO} rel="noopener" class="transition-colors hover:text-ink">GitHub</a>
+        <div class="hidden items-center gap-7 font-mono text-xs tracking-[0.14em] text-ink-muted uppercase md:flex">
+          <a href={`${base}#features`} class="link-draw transition-colors hover:text-ink">Features</a>
+          <a href={`${base}#how`} class="link-draw transition-colors hover:text-ink">How it works</a>
+          <a href={`${base}demo`} class="link-draw transition-colors hover:text-ink">Demo</a>
+          <a href={`${base}faq`} class="link-draw transition-colors hover:text-ink">FAQ</a>
+          <a href={`${base}blog`} class="link-draw transition-colors hover:text-ink">Writing</a>
+          <a href={REPO} rel="noopener" class="link-draw transition-colors hover:text-ink">GitHub</a>
         </div>
         <div class="flex items-center gap-2.5">
           <button
@@ -96,12 +99,12 @@ const resolvedOgImage = new URL(ogImage ?? `${base}og.png`, Astro.site).href;
           </button>
           <a
             href={`${base}download`}
-            class="hidden items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent transition-opacity hover:opacity-90 sm:inline-flex"
+            class="hidden items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent sm:inline-flex"
           >
-            Download
+            <span class="slide-clip"><span class="slide-text" data-label="Download">Download</span></span>
           </a>
           <!-- Mobile nav: a details/summary disclosure needs no JS -->
-          <details class="relative sm:hidden">
+          <details class="relative md:hidden">
             <summary
               aria-label="Open menu"
               class="grid size-9 list-none place-items-center rounded-lg border border-line bg-raised text-ink-muted marker:content-none [&::-webkit-details-marker]:hidden"
@@ -130,7 +133,7 @@ const resolvedOgImage = new URL(ogImage ?? `${base}og.png`, Astro.site).href;
     </main>
 
     <footer class="border-t border-line">
-      <div class="mx-auto grid max-w-6xl gap-10 px-5 py-12 sm:grid-cols-[1.2fr_1fr_1fr_1fr]">
+      <div class="mx-auto grid max-w-site-pad gap-10 px-5 py-16 sm:grid-cols-[1.2fr_1fr_1fr_1fr] lg:px-10">
         <div>
           <a href={base} class="flex items-center gap-2 font-mono text-sm font-semibold tracking-tight">
             <img src={`${base}logo.png`} alt="" width="20" height="20" class="rounded-md" />
@@ -142,29 +145,36 @@ const resolvedOgImage = new URL(ogImage ?? `${base}og.png`, Astro.site).href;
         </div>
         <nav aria-label="Product" class="flex flex-col gap-2 text-sm">
           <p class="font-mono text-xs font-semibold tracking-[0.14em] text-ink-muted uppercase">Product</p>
-          <a href={`${base}download`} class="text-ink-muted transition-colors hover:text-ink">Download</a>
-          <a href={`${base}#features`} class="text-ink-muted transition-colors hover:text-ink">Features</a>
-          <a href={`${base}#how`} class="text-ink-muted transition-colors hover:text-ink">How it works</a>
-          <a href={`${base}demo`} class="text-ink-muted transition-colors hover:text-ink">Demo</a>
-          <a href={`${base}faq`} class="text-ink-muted transition-colors hover:text-ink">FAQ</a>
+          <a href={`${base}download`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">Download</a>
+          <a href={`${base}#features`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">Features</a>
+          <a href={`${base}#how`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">How it works</a>
+          <a href={`${base}demo`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">Demo</a>
+          <a href={`${base}faq`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">FAQ</a>
         </nav>
         <nav aria-label="Resources" class="flex flex-col gap-2 text-sm">
           <p class="font-mono text-xs font-semibold tracking-[0.14em] text-ink-muted uppercase">Resources</p>
-          <a href={`${base}blog`} class="text-ink-muted transition-colors hover:text-ink">Writing</a>
-          <a href={`${base}mcp`} class="text-ink-muted transition-colors hover:text-ink">MCP setup</a>
-          <a href={`${base}install`} class="text-ink-muted transition-colors hover:text-ink">Install steps</a>
-          <a href={`${base}rss.xml`} class="text-ink-muted transition-colors hover:text-ink">RSS</a>
+          <a href={`${base}blog`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">Writing</a>
+          <a href={`${base}mcp`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">MCP setup</a>
+          <a href={`${base}install`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">Install steps</a>
+          <a href={`${base}rss.xml`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">RSS</a>
         </nav>
         <nav aria-label="Project" class="flex flex-col gap-2 text-sm">
           <p class="font-mono text-xs font-semibold tracking-[0.14em] text-ink-muted uppercase">Project</p>
-          <a href={REPO} rel="noopener" class="text-ink-muted transition-colors hover:text-ink">GitHub</a>
-          <a href={RELEASES} rel="noopener" class="text-ink-muted transition-colors hover:text-ink">Releases</a>
-          <a href={`${REPO}/issues`} rel="noopener" class="text-ink-muted transition-colors hover:text-ink">Issues</a>
-          <a href={`${REPO}/blob/main/LICENSE`} rel="noopener" class="text-ink-muted transition-colors hover:text-ink">GPL-3.0 License</a>
+          <a href={REPO} rel="noopener" class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">GitHub</a>
+          <a href={RELEASES} rel="noopener" class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">Releases</a>
+          <a href={`${REPO}/issues`} rel="noopener" class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">Issues</a>
+          <a href={`${REPO}/blob/main/LICENSE`} rel="noopener" class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">GPL-3.0 License</a>
         </nav>
       </div>
-      <div class="border-t border-line px-5 py-5">
-        <div class="mx-auto flex max-w-6xl flex-col gap-2 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
+      <!-- Oversized wordmark, clipped by the footer edge. Decorative. -->
+      <p
+        aria-hidden="true"
+        class="pointer-events-none -mb-[3vw] overflow-hidden text-center font-display text-[16vw] leading-[0.8] text-ink/[0.06] select-none"
+      >
+        udaan
+      </p>
+      <div class="relative border-t border-line bg-surface px-5 py-5 lg:px-10">
+        <div class="mx-auto flex max-w-site flex-col gap-2 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
           <p class="flex gap-4">
             <a href={`${base}privacy`} class="transition-colors hover:text-ink">Privacy Policy</a>
             <a href={`${base}terms`} class="transition-colors hover:text-ink">Terms of Service</a>

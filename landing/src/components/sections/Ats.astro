@@ -1,4 +1,5 @@
 ---
+import SectionHead from '../SectionHead.astro';
 import Media from '../Media.astro';
 
 // Mirrors DocumentFindingKindSchema in src/types/documentAnalysis.ts — keep
@@ -16,25 +17,13 @@ const findingKinds: [string, string][] = [
 <!-- ============ Fit Check / Deep Analysis ============ -->
 <!-- id stays "ats" — it's a published anchor other pages and posts link to. -->
 
-<section id="ats" data-scroll class="border-t border-line px-5 py-24 md:py-32">
-  <div class="relative mx-auto max-w-6xl">
-    <p
-      aria-hidden="true"
-      class="ghost-num pointer-events-none absolute -top-4 right-0 -z-10 font-mono text-[7rem] leading-none font-bold tracking-tighter text-ink/[0.04] select-none md:text-[11rem] dark:text-ink/[0.07]"
-    >
-      02
-    </p>
-    <p class="tint-eyebrow reveal flex w-fit items-center rounded-lg px-2.5 py-1 font-mono text-xs font-bold tracking-[0.18em]">
-      @@ review @@
-    </p>
-    <h2 class="reveal mt-5 max-w-2xl font-display text-4xl tracking-tight text-balance sm:text-5xl">
-      Know if you're a fit, before you apply.
-    </h2>
-    <p class="reveal reveal-2 mt-4 max-w-[65ch] leading-relaxed text-ink-muted">
+<section id="ats" data-scroll class="border-t border-line px-5 py-20 md:py-28 lg:px-10">
+  <div class="relative mx-auto max-w-site">
+    <SectionHead index="02" label="review" title="Know if you're a fit, before you apply.">
       No algorithm scores your resume. Review reads the real rendered PDF against the job,
       as the reader persona you picked, then says plainly whether you're a strong fit, a
       stretch, a reach, or a mismatch.
-    </p>
+    </SectionHead>
 
     <div class="reveal reveal-2 mt-10">
       <Media
@@ -86,7 +75,7 @@ const findingKinds: [string, string][] = [
         the exact line that caused it.
       </p>
 
-      <div class="reveal reveal-2 mt-8 grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2">
+      <div class="reveal reveal-2 mt-8 grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2">
         {
           findingKinds.map(([kind, gloss]) => (
             <div class="bg-raised px-4 py-3.5">

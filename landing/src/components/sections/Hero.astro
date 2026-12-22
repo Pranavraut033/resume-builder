@@ -8,55 +8,56 @@ const base = getBase(import.meta.env.BASE_URL);
 <!-- ============ Hero — pinned: the diff card settles as you scroll ============ -->
 <section id="hero-stage" data-scroll="pin">
   <div class="pin-content">
-    <div class="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 pt-16 pb-20 sm:pt-20 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
-      <div class="hero-copy min-w-0">
-        <p class="reveal flex flex-wrap items-center gap-2 font-mono text-xs tracking-[0.2em] text-ink-muted uppercase">
-          <span>Free · Open source · macOS, Windows, Linux</span>
-        </p>
-        <h1 class="reveal mt-5 font-display text-5xl leading-[0.95] tracking-tight text-balance sm:text-6xl lg:text-7xl xl:text-8xl">
-          Every application,
-          <em class="block text-accent">ready for takeoff.</em>
-        </h1>
-        <p class="reveal reveal-2 mt-6 max-w-xl text-lg leading-relaxed text-ink-muted">
-          Connect the chat assistant you already use. It writes a resume and cover letter for <em>that</em>{' '}
-          posting from your profile; Udaan keeps your facts, enforces your resume rules, and
-          renders the PDF.
-        </p>
-        <div class="reveal reveal-3 mt-8 flex flex-wrap items-center gap-3">
-          <a
-            href={`${base}download`}
-            class="btn-block inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-on-accent"
-          >
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+    <div class="mx-auto w-full max-w-site-pad px-5 pt-6 pb-16 lg:px-10 lg:pb-10">
+      <h1 class="mt-4 font-display text-display tracking-tight lg:mt-6">
+        <span class="split-mask"><span class="split-line" style="--i:0">Every application,</span></span>{' '}
+        <span class="split-mask"
+          ><em class="split-line text-accent" style="--i:1">ready for takeoff.</em></span
+        >
+      </h1>
+
+      <div class="mt-10 grid items-end gap-12 lg:mt-8 lg:grid-cols-12 lg:gap-x-10">
+        <div class="hero-copy min-w-0 lg:col-span-5 lg:row-start-1">
+          <p class="reveal reveal-2 max-w-xl text-lg leading-relaxed text-ink-muted">
+            Connect the chat assistant you already use. It writes a resume and cover letter for <em>that</em>{' '}
+            posting from your profile; Udaan keeps your facts, enforces your resume rules, and
+            renders the PDF.
+          </p>
+          <div class="reveal reveal-3 mt-8 flex flex-wrap items-center gap-3">
+            <a
+              href={`${base}download`}
+              class="btn-block inline-flex items-center gap-2 rounded-lg bg-accent px-6 py-3.5 font-semibold text-on-accent"
+            >
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
               <path d="M7.25 1.5a.75.75 0 0 1 1.5 0v7.69l2.72-2.72a.75.75 0 1 1 1.06 1.06l-4 4a.75.75 0 0 1-1.06 0l-4-4a.75.75 0 0 1 1.06-1.06l2.72 2.72V1.5Z"></path>
               <path d="M2 13.25a.75.75 0 0 1 .75.75v.5h10.5V14a.75.75 0 0 1 1.5 0v.5c0 .83-.67 1.5-1.5 1.5H2.75c-.83 0-1.5-.67-1.5-1.5V14a.75.75 0 0 1 .75-.75Z"></path>
             </svg>
-            Download for free
-          </a>
-          <a
-            href={`${base}demo`}
-            class="inline-flex items-center gap-2 rounded-lg border border-line bg-raised px-5 py-3 text-sm font-semibold transition-colors hover:border-accent/50"
-          >
-            See a sample first
-          </a>
-          <a
-            href={REPO}
-            rel="noopener"
-            class="inline-flex items-center gap-2 rounded-lg border border-line bg-raised px-5 py-3 text-sm font-semibold transition-colors hover:border-accent/50"
-          >
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+              <span class="slide-clip"><span class="slide-text" data-label="Download for free">Download for free</span></span>
+            </a>
+            <a
+              href={`${base}demo`}
+              class="inline-flex items-center gap-2 rounded-lg border border-line px-6 py-3.5 font-semibold transition-colors hover:border-accent"
+            >
+              See a sample first
+            </a>
+            <a
+              href={REPO}
+              rel="noopener"
+              class="inline-flex items-center gap-2 rounded-lg border border-line px-6 py-3.5 font-semibold transition-colors hover:border-accent"
+            >
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
               <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"></path>
             </svg>
-            View on GitHub
-          </a>
+              View on GitHub
+            </a>
+          </div>
+          <p class="reveal reveal-3 mt-5 font-mono text-xs text-ink-muted">
+            Free forever · no account · your assistant's own plan may cost money, Udaan doesn't
+          </p>
         </div>
-        <p class="reveal reveal-3 mt-5 font-mono text-xs text-ink-muted">
-          Free forever · no account · your assistant's own plan may cost money, Udaan doesn't
-        </p>
-      </div>
 
-      <figure class="reveal reveal-2 tilt-wrap min-w-0">
-        <div class="tilt-card overflow-hidden rounded-2xl border border-term-line bg-term shadow-2xl shadow-black/25">
+        <figure class="reveal reveal-2 tilt-wrap min-w-0 lg:col-span-6 lg:col-start-7 lg:row-start-1">
+        <div class="tilt-card overflow-hidden rounded-lg border border-term-line bg-term shadow-block-lg">
           <div class="flex items-center gap-2 border-b border-term-line px-4 py-3">
             <span aria-hidden="true" class="size-2.5 rounded-full bg-term-del/80"></span>
             <span aria-hidden="true" class="size-2.5 rounded-full bg-accent-2/80"></span>
@@ -84,6 +85,16 @@ const base = getBase(import.meta.env.BASE_URL);
           for the specific job, with matched keywords listed underneath.
         </figcaption>
       </figure>
+      </div>
+      <!-- Flight row: the same facts as before, set like a departure-board line -->
+      <ul
+        class="reveal reveal-3 mt-12 grid grid-cols-2 gap-x-6 gap-y-2 border-y border-line py-3 font-mono text-[11px] tracking-[0.18em] text-ink-muted uppercase sm:grid-cols-4"
+      >
+        <li><span class="text-accent-2" aria-hidden="true">● </span>Free forever</li>
+        <li>Open source · GPL</li>
+        <li>macOS · Windows · Linux</li>
+        <li class="sm:text-right">No account</li>
+      </ul>
     </div>
   </div>
 
@@ -91,7 +102,7 @@ const base = getBase(import.meta.env.BASE_URL);
 
 <!-- Demo clip sits below the pinned stage, not inside it, so it never
      interferes with the sticky/pin scroll math above. -->
-<div class="mx-auto max-w-6xl px-5 pb-20">
+<div class="mx-auto max-w-site-pad px-5 pb-24 lg:px-10">
   <Media
     name="hero-demo"
     loop={false}

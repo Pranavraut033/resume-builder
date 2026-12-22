@@ -1,0 +1,37 @@
+---
+// One header for every home-page section: a mono label, then the
+// headline at title scale, on the same left edge as the content below. The lede goes in the slot.
+interface Props {
+  /** Position in the home-page sequence; left out where the section stands alone (/faq). */
+  index?: string;
+  label: string;
+  title: string;
+  /** Sections on the always-dark terminal band (MCP). */
+  dark?: boolean;
+}
+
+const { index, label, title, dark = false } = Astro.props;
+---
+
+<div class="max-w-3xl">
+  <p class={`reveal font-mono text-xs tracking-[0.2em] uppercase ${dark ? 'text-term-muted' : 'text-ink-muted'}`}>
+    {
+      index && (
+        <>
+          <span class={dark ? 'text-term-accent' : 'text-accent'}>{index}</span>
+          <span aria-hidden="true"> — </span>
+        </>
+      )
+    }{label}
+  </p>
+  <h2 class={`reveal mt-4 font-display text-title tracking-tight text-balance ${dark ? 'text-term-fg' : ''}`}>
+    {title}
+  </h2>
+  {
+    Astro.slots.has('default') && (
+      <p class={`reveal reveal-2 mt-5 max-w-[60ch] text-lg leading-relaxed ${dark ? 'text-term-muted' : 'text-ink-muted'}`}>
+        <slot />
+      </p>
+    )
+  }
+</div>

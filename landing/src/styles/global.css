@@ -85,6 +85,17 @@
   --color-term-del: #f85149;
   --color-term-del-soft: rgba(248, 81, 73, 0.12);
 
+  /* Display scale: the headline is the layout. The svh term keeps the pinned
+     hero inside one viewport on short windows. */
+  --text-display: clamp(2.75rem, min(7.5vw, 17svh), 6.5rem);
+  --text-display--line-height: 0.98;
+  --text-title: clamp(2rem, 3.6vw, 3.25rem);
+  --text-title--line-height: 1.05;
+  --container-site: 72rem;
+  /* Same content width when the side padding sits on the container itself. */
+  --container-site-pad: 77rem;
+  --ease-swift: cubic-bezier(0.2, 0, 0, 1);
+
   --font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
   --font-sans: "Geist Variable", system-ui, sans-serif; /* app --font-sans */
   --font-mono:
@@ -159,16 +170,13 @@ body {
 .motion-ok .reveal {
   opacity: 0;
   translate: 0 24px;
-  scale: 0.985;
   transition:
     opacity 0.7s ease,
-    translate 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-    scale 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+    translate 0.7s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .motion-ok .reveal.in-view {
   opacity: 1;
   translate: 0 0;
-  scale: 1;
 }
 .reveal-2 {
   transition-delay: 0.1s;
@@ -179,7 +187,7 @@ body {
 
 /* Pinned hero (desktop): the terminal card settles from a 3D tilt while
    the copy drifts, scrubbed by scroll */
-@media (min-width: 64rem) {
+@media (min-width: 64rem) and (min-height: 46rem) {
   .motion-ok #hero-stage {
     height: 165svh;
   }
@@ -202,11 +210,6 @@ body {
   .motion-ok .hero-copy {
     translate: 0 calc(var(--sp, 0) * -16px);
   }
-}
-
-/* Ghost section numerals drift slower than the page (parallax) */
-.motion-ok .ghost-num {
-  translate: 0 calc((0.5 - var(--sp, 0.5)) * 80px);
 }
 
 /* How-it-works walkthrough: sticky visual crossfades between step panes */
@@ -463,6 +466,136 @@ body {
   .flap-char {
     animation: none;
     opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── Interactions ported from the ui-interactions collection ──────────────
+   All CSS-first; numbers are the entries' starting values. Each one rests
+   in its final state without JS or under prefers-reduced-motion. */
+
+/* Feature beats: numbered rows, the counter above the heading. */
+.beats {
+  counter-reset: beat;
+}
+.beat {
+  counter-increment: beat;
+}
+.beat::before {
+  content: counter(beat, decimal-leading-zero);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.2em;
+  color: var(--fg-muted);
+}
+@media (min-width: 64rem) {
+  .beat::before {
+    grid-column: 1 / -1;
+  }
+}
+
+/* split-text-reveal: each hand-set headline line rises from behind a mask */
+.split-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.12em; /* room for descenders inside the mask */
+  margin-bottom: -0.06em;
+}
+.split-line {
+  display: block;
+}
+@keyframes split-rise {
+  from {
+    transform: translateY(110%);
+  }
+}
+.motion-ok .split-line {
+  animation: split-rise 0.8s var(--ease-swift) both;
+  animation-delay: calc(var(--i, 0) * 110ms);
+}
+
+/* animated-underline: draws in from the left, leaves to the right.
+   Nav and footer links only, never links inside body text. */
+.link-draw {
+  position: relative;
+}
+.link-draw::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -3px 0;
+  height: 1.5px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.3s var(--ease-swift);
+}
+.link-draw:hover::after,
+.link-draw:focus-visible::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+/* text-slide-button: the label slides up while a copy slides in from below.
+   The copy is generated content with empty alt text, so it is read once. */
+.slide-clip {
+  display: block;
+  overflow: hidden;
+}
+.slide-text {
+  display: block;
+  position: relative;
+  transition: transform 0.35s var(--ease-swift);
+}
+.slide-text::after {
+  content: attr(data-label) / "";
+  position: absolute;
+  inset: 100% 0 auto 0;
+}
+a:hover > .slide-clip > .slide-text,
+a:focus-visible > .slide-clip > .slide-text {
+  transform: translateY(-100%);
+}
+
+/* marquee: four identical lists, the run shifts by exactly one of them.
+   ponytail: fixed duration, not measured px/s; measure if the fact list grows a lot. */
+.marquee {
+  overflow-x: auto;
+}
+.marquee-run {
+  display: flex;
+  width: max-content;
+}
+/* Without motion only the first list shows, as a plain scrollable row. */
+.marquee-run > [aria-hidden],
+.marquee-toggle {
+  display: none;
+}
+.motion-ok .marquee-run > [aria-hidden] {
+  display: flex;
+}
+.motion-ok .marquee-toggle {
+  display: block;
+}
+@keyframes marquee {
+  to {
+    transform: translateX(-25%);
+  }
+}
+.motion-ok .marquee {
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 8% 92%, transparent);
+}
+.motion-ok .marquee-run {
+  animation: marquee 60s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link-draw::after,
+  .slide-text {
+    transition: none;
+  }
+  a:hover > .slide-clip > .slide-text,
+  a:focus-visible > .slide-clip > .slide-text {
     transform: none;
   }
 }

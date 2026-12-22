@@ -1,4 +1,5 @@
 ---
+import SectionHead from '../SectionHead.astro';
 import { getBase } from '../../consts';
 
 const base = getBase(import.meta.env.BASE_URL);
@@ -22,29 +23,17 @@ const tools = [
 ---
 
 <!-- ============ MCP server — its own full-width section, own numeral ============ -->
-<section id="mcp" data-scroll class="relative border-t border-term-line bg-term px-5 py-24 md:py-32">
-  <div class="relative mx-auto max-w-6xl">
-    <p
-      aria-hidden="true"
-      class="ghost-num pointer-events-none absolute -top-4 right-0 -z-10 font-mono text-[7rem] leading-none font-bold tracking-tighter text-term-fg/[0.05] select-none md:text-[11rem]"
-    >
-      05
-    </p>
-    <p class="relative reveal flex w-fit items-center rounded-lg bg-term-line/60 px-2.5 py-1 font-mono text-xs font-bold tracking-[0.18em] text-term-accent">
-      @@ mcp server @@
-    </p>
-    <h2 class="reveal mt-5 max-w-2xl font-display text-4xl tracking-tight text-balance text-term-fg sm:text-5xl">
-      Drive it from the assistant you already use.
-    </h2>
-    <p class="reveal reveal-2 mt-4 max-w-[65ch] leading-relaxed text-term-muted">
+<section id="mcp" data-scroll class="relative border-t border-term-line bg-term px-5 py-20 md:py-28 lg:px-10">
+  <div class="relative mx-auto max-w-site">
+    <SectionHead index="05" label="mcp server" title="Drive it from the assistant you already use." dark>
       This is the main way to use Udaan. It runs as an MCP server, so Claude Desktop, Claude
       Code, or Codex can read jobs, tailor resumes, and export PDFs on the plan you already
       have. Udaan is free; your assistant's plan may not be. Edits to your base profile go
       through a diff you approve first, so an assistant can't quietly rewrite your history.
-    </p>
+    </SectionHead>
 
     <div class="reveal reveal-2 mt-10 grid gap-6 lg:grid-cols-2">
-      <div class="min-w-0 rounded-2xl border border-term-line bg-term/60 p-5">
+      <div class="min-w-0 rounded-lg border border-term-line bg-term/60 p-5">
         <p class="font-mono text-xs text-term-muted">available tools</p>
         <!-- One column on the narrowest screens: grid items don't shrink below
              min-content, so two columns of mono tool names (preview_profile_edit())
@@ -53,7 +42,7 @@ const tools = [
           {tools.map((t) => <li>{t}()</li>)}
         </ul>
       </div>
-      <div class="min-w-0 rounded-2xl border border-term-line bg-term/60 p-5">
+      <div class="min-w-0 rounded-lg border border-term-line bg-term/60 p-5">
         <p class="font-mono text-xs text-term-muted">claude code</p>
         <pre class="mt-3 overflow-x-auto font-mono text-xs leading-6 text-term-fg"><code>{`/plugin marketplace add Pranavraut033/udaan-plugin
 /plugin install udaan@udaan`}</code></pre>

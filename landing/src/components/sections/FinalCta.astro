@@ -11,30 +11,41 @@ const flapText = 'is one udaan away.';
 
 <!-- ============ Final CTA — cinematic bookend ============ -->
 <section class="border-t border-term-line bg-term">
-  <div class="mx-auto max-w-3xl px-5 py-24 text-center md:py-36">
-    <p class="reveal mx-auto w-fit font-mono text-xs tracking-[0.2em] text-accent-2">@@ download @@</p>
-    <h2 class="reveal mt-5 font-display text-4xl leading-tight tracking-tight text-balance text-term-fg sm:text-5xl md:text-6xl">
+  <div class="mx-auto max-w-site-pad px-5 py-28 text-center md:py-40 lg:px-10">
+    <p class="reveal mx-auto w-fit font-mono text-xs tracking-[0.2em] text-accent-2 uppercase">09 <span aria-hidden="true">—</span> Download</p>
+    <h2 class="reveal mt-6 font-display text-display tracking-tight text-balance text-term-fg">
       Your next role{' '}
       <em aria-hidden="true" class="text-term-accent">
         {
-          [...flapText].map((ch, i) => (
-            <span class="flap-char" style={`--i:${i}`}>{ch === ' ' ? ' ' : ch}</span>
-          ))
+          // Word wrappers keep line breaks between words; chars keep one running index.
+          flapText.split(' ').map((word, w, words) => {
+            const offset = words.slice(0, w).join(' ').length + (w ? 1 : 0);
+            return (
+              <>
+                <span class="inline-block whitespace-nowrap">
+                  {[...word].map((ch, i) => (
+                    <span class="flap-char" style={`--i:${offset + i}`}>{ch}</span>
+                  ))}
+                </span>{' '}
+              </>
+            );
+          })
         }
       </em>
       <span class="sr-only">is one udaan away.</span>
     </h2>
-    <div class="reveal reveal-2 mt-9 flex flex-wrap items-center justify-center gap-3">
+    <div id="cta-stage" class="reveal reveal-2 mt-12 flex flex-wrap items-center justify-center gap-3">
       <a
         href={`${base}download`}
-        class="btn-block inline-flex items-center gap-2 rounded-lg bg-accent px-6 py-3.5 font-semibold text-on-accent"
+        id="cta-magnet"
+        class="btn-block inline-flex items-center gap-2 rounded-lg bg-accent px-7 py-4 font-semibold text-on-accent"
       >
-        Download for free
+        <span class="magnet-label inline-block">Download for free</span>
       </a>
       <a
         href={REPO}
         rel="noopener"
-        class="inline-flex items-center gap-2 rounded-lg border border-term-line px-6 py-3.5 font-semibold text-term-fg transition-colors hover:border-term-accent/60"
+        class="inline-flex items-center gap-2 rounded-lg border border-term-line px-7 py-4 font-semibold text-term-fg transition-colors hover:border-term-accent/60"
       >
         Read the source
       </a>
@@ -49,9 +60,9 @@ const flapText = 'is one udaan away.';
       class="reveal reveal-3 mx-auto mt-8 max-w-lg rounded-lg border border-term-line px-4 py-3 text-xs leading-relaxed text-term-muted"
     >
       <span class="font-semibold text-term-fg">First launch on Windows:</span> the installer is self-signed, not
-      paid-publisher signed, so SmartScreen shows a warning once. Click
+      paid-publisher signed, so SmartScreen shows a warning once. Click{' '}
       <span class="font-semibold">More info</span> → <span class="font-semibold">Run anyway</span>.
-      The macOS app is notarized by Apple and needs no workaround.
+      The macOS app is notarized by Apple and needs no workaround.{' '}
       <a href={`${base}install`} class="underline underline-offset-4 transition-colors hover:text-term-fg">
         More info
       </a>

@@ -11,14 +11,39 @@ import HowItWorks from '../components/sections/HowItWorks.astro';
 import Comparison from '../components/sections/Comparison.astro';
 import Faq from '../components/sections/Faq.astro';
 import FinalCta from '../components/sections/FinalCta.astro';
+import { REPO } from '../consts';
 
 const title = 'Udaan · a tailored resume and cover letter for every job';
 const description =
-  'Free, open-source desktop app. Connect your own chat assistant (Claude Desktop, Claude Code, Codex) and it tailors a resume and cover letter to each job from your profile, while Udaan keeps your data on your machine, enforces your resume rules, and renders the PDF. German/EU and US CV conventions.';
+  'Free, open-source desktop app: your own chat assistant tailors a resume and cover letter to each job, and Udaan keeps your data local and renders the PDF.';
+
+// Structured data mirrors what the page shows: a free desktop app for three
+// platforms. No ratings or reviews, because the page has none.
+const site = new URL(import.meta.env.BASE_URL, Astro.site).href;
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'Udaan',
+    url: site,
+    description,
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'macOS, Windows, Linux',
+    license: 'https://www.gnu.org/licenses/gpl-3.0.html',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    sameAs: [REPO],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'Udaan',
+    url: site,
+  },
+];
 // The "See a sample first" link to /demo sits next to the download button in sections/Hero.astro.
 ---
 
-<Base title={title} description={description}>
+<Base title={title} description={description} jsonLd={jsonLd}>
   <Hero />
   <Stats />
   <Features />
@@ -79,6 +104,78 @@ const description =
       { threshold: 0.15 }
     );
     document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+  }
+
+  // Marquee slows to a quarter speed while pointed at (entry: HOVER_RATE 0.25).
+  const marquee = document.querySelector<HTMLElement>('.marquee');
+  const setRate = (rate: number) =>
+    marquee?.querySelector('.marquee-run')?.getAnimations().forEach((a) => (a.playbackRate = rate));
+  marquee?.addEventListener('pointerenter', () => setRate(0.25));
+  marquee?.addEventListener('pointerleave', () => setRate(1));
+  // Pause control: an endless moving strip needs a way to stop it.
+  const toggle = document.getElementById('marquee-toggle');
+  toggle?.addEventListener('click', () => {
+    const paused = toggle.getAttribute('aria-pressed') !== 'true';
+    toggle.setAttribute('aria-pressed', String(paused));
+    toggle.textContent = paused ? 'Play' : 'Pause';
+    marquee?.querySelector('.marquee-run')?.getAnimations().forEach((a) => (paused ? a.pause() : a.play()));
+  });
+
+  // Magnetic button (final CTA only): the button leans toward a nearby mouse
+  // and its label a little further, then springs back. Numbers are the
+  // entry's starting values. Off for touch, keyboard focus and reduced motion.
+  const stage = document.getElementById('cta-stage');
+  const magnet = document.getElementById('cta-magnet');
+  const magnetLabel = magnet?.querySelector<HTMLElement>('.magnet-label');
+  if (!reduced && stage && magnet && magnetLabel) {
+    const RADIUS_PX = 90;
+    const STRENGTH = 0.35;
+    const LABEL_STRENGTH = 0.5;
+    const STIFFNESS = 150;
+    const DAMPING = 15;
+    const x = { pos: 0, v: 0, target: 0 };
+    const y = { pos: 0, v: 0, target: 0 };
+    let raf = 0;
+    let last = 0;
+    const step = (a: typeof x, dt: number) => {
+      a.v += (-STIFFNESS * (a.pos - a.target) - DAMPING * a.v) * dt;
+      a.pos += a.v * dt;
+      if (Math.abs(a.pos - a.target) < 0.01 && Math.abs(a.v) < 0.01) {
+        a.pos = a.target;
+        a.v = 0;
+        return false;
+      }
+      return true;
+    };
+    const tick = (now: number) => {
+      const dt = Math.max(0, Math.min((now - last) / 1000, 0.032));
+      last = now;
+      const moving = [step(x, dt), step(y, dt)].some(Boolean);
+      magnet.style.transform = `translate(${x.pos * STRENGTH}px, ${y.pos * STRENGTH}px)`;
+      const extra = LABEL_STRENGTH - STRENGTH;
+      magnetLabel.style.transform = `translate(${x.pos * extra}px, ${y.pos * extra}px)`;
+      raf = moving ? requestAnimationFrame(tick) : 0;
+    };
+    const aim = (tx: number, ty: number) => {
+      x.target = tx;
+      y.target = ty;
+      if (!raf) {
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    stage.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      // Measured from the rest position, so the movement doesn't feed back into itself.
+      const r = magnet.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2 - x.pos * STRENGTH);
+      const dy = e.clientY - (r.top + r.height / 2 - y.pos * STRENGTH);
+      if (Math.hypot(dx, dy) <= RADIUS_PX) aim(dx, dy);
+      else aim(0, 0);
+    });
+    stage.addEventListener('pointerleave', () => aim(0, 0));
+    stage.addEventListener('pointercancel', () => aim(0, 0));
+    magnet.addEventListener('focus', () => magnet.matches(':focus-visible') && aim(0, 0));
   }
 
   // How-it-works: the step nearest viewport center drives the sticky

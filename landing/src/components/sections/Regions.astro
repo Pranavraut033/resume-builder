@@ -1,4 +1,5 @@
 ---
+import SectionHead from '../SectionHead.astro';
 // The one thing no other resume tool does: follow German/EU CV conventions
 // instead of US ones. Visual is markup rather than a <Media> slot because
 // there's no screenshot for it, and an empty Media slot renders a visible
@@ -17,27 +18,15 @@ const conventions: [string, string, string][] = [
 ---
 
 <!-- ============ Market conventions ============ -->
-<section id="regions" data-scroll class="border-t border-line px-5 py-24 md:py-32">
-  <div class="relative mx-auto max-w-6xl">
-    <p
-      aria-hidden="true"
-      class="ghost-num pointer-events-none absolute -top-4 right-0 -z-10 font-mono text-[7rem] leading-none font-bold tracking-tighter text-ink/[0.04] select-none md:text-[11rem] dark:text-ink/[0.07]"
-    >
-      03
-    </p>
-    <p class="tint-eyebrow reveal flex w-fit items-center rounded-lg px-2.5 py-1 font-mono text-xs font-bold tracking-[0.18em]">
-      @@ market conventions @@
-    </p>
-    <h2 class="reveal mt-5 max-w-2xl font-display text-4xl tracking-tight text-balance sm:text-5xl">
-      Written for the market you're applying into.
-    </h2>
-    <p class="reveal reveal-2 mt-4 max-w-[65ch] leading-relaxed text-ink-muted">
+<section id="regions" data-scroll class="border-t border-line px-5 py-20 md:py-28 lg:px-10">
+  <div class="relative mx-auto max-w-site">
+    <SectionHead index="03" label="market conventions" title="Written for the market you're applying into.">
       A German Lebenslauf and a US résumé disagree about length, pronouns, photos, and how
       you state a language level. Udaan reads where the job is and follows that market's
       rules.
-    </p>
+    </SectionHead>
 
-    <div class="reveal reveal-2 mt-10 overflow-hidden rounded-2xl border border-line bg-raised">
+    <div class="reveal reveal-2 mt-10 overflow-hidden rounded-lg border border-line bg-raised">
       <div class="grid grid-cols-[minmax(0,4.5rem)_1fr_1fr] sm:grid-cols-[minmax(0,8rem)_1fr_1fr] gap-px border-b border-line bg-line font-mono text-xs">
         <span class="bg-raised px-4 py-3 text-ink-muted"></span>
         <span class="bg-raised px-4 py-3 font-semibold text-ink-muted">US posting</span>
