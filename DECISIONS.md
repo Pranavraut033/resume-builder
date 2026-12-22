@@ -53,3 +53,22 @@ Done means: each cluster landed and its checks pass; whole tree passes type-chec
 - Visual pass done on /profile (audit + rules panels), /settings (share switch, activity list), Review drawer (reader form). All render.
 - Final checks: type-check clean, lint 0 errors / 14 warnings, 1,417 tests pass, build:mcp + render smoke ok, Next build ok.
 - Not verified: landing build (no landing/node_modules), e2e specs, in-browser pdf.js worker path, back-button guard in a real browser, release-build reach test, keychain re-prompt across an update, model output quality for audit/persona prompts.
+
+## 2026-12-21 — UI pass: spacing, declutter, baseline motion
+
+Goal: carry out the approved plan (`~/.claude/plans/let-s-do-a-ui-zesty-lantern-of-1841e4b5-229b-4340-b82a-b6d24106f595.md`): one spacing/radius/type scale, one page-header pattern, duplicates removed, CSS-only motion, on every screen.
+Done means: clusters A to E applied by Sonnet workers; type-check, lint, unit tests and e2e pass; every screen checked on screen in light and dark; `app-surface.md` updated; nothing committed.
+
+- Left `dev.db` untouched and ran the dev server on a scratch database (`sp` entry `dev-scratch-db`) — `db:push` would drop four non-empty tables (reversible: yes)
+- Kept the app-wide monospace font — switching it changes the whole look, which is the owner's call (reversible: yes)
+- Workers are Sonnet only, never Fable — owner's instruction (reversible: yes)
+- Reduced-motion block stops transitions and entrance animations but not spinners — a frozen spinner reads as a hang (reversible: yes)
+- Add job page: also remove the "Pro tip" and "How it works" boxes — found in screenshots, same clutter the owner asked to cut (reversible: yes)
+- Editor: closed drawers become `invisible` — a closed drawer showed at the right edge behind an open one (reversible: yes)
+- Deleted `src/components/home/SearchInput.tsx` myself — the worker's guard forbade deletions; the shared `ui/SearchInput` replaces it (reversible: yes)
+- Clusters A to E applied. With all five in the tree: type-check clean, lint 0 errors / 14 warnings, 1,420 tests pass (run 2026-12-22 00:00).
+
+### Stopped: usage limit reached
+
+- Not done: delegate verdicts for clusters C, D, E (their own grep checks; workers reported them passing); on-screen review of every route in light and dark; `npm run test:e2e`; `npm run tauri dev` check; `.claude/knowledge/app-surface.md` update; `npm run format`; removing the `dev-scratch-db` entry from `sp` (still running on port 3008).
+- Worth a look on screen: hidden job cards now dim with a filter instead of opacity; the card hover lift is no longer animated; the delete button's enlarged hit area in the sidebar profile list overlaps the row next to it by 8 px.
