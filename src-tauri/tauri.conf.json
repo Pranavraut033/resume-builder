@@ -48,10 +48,7 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "resources": [
-      "resources/next/**/*",
-      "resources/cloudflared/**/*"
-    ],
+    "resources": ["resources/next/**/*", "resources/cloudflared/**/*"],
     "category": "Productivity",
     "shortDescription": "Local-first, AI-powered resume builder",
     "longDescription": "A privacy-focused desktop application for creating tailored resumes and cover letters using AI. All data stays local.",
