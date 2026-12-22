@@ -28,3 +28,18 @@ Consult these guides before working on related tasks:
 - Test the banner against `npm run build` output, not `astro dev`. The dev toolbar overlays the bottom of the page and blocks clicks on the banner in Playwright.
 - GitHub Pages can't set response headers (HSTS, CSP), so those need a proxy or another host.
 - Owner details for the privacy page (contact, retention, transfer basis) live in `~/Documents/Workspace/GDPR.md`.
+
+## Layout and motion
+
+- One left edge: use `max-w-site` when the side padding sits on a parent, `max-w-site-pad` when `px-5 lg:px-10` is on the same element. Mixing them up shifts that block off the shared edge. Both tokens are in `src/styles/global.css`.
+- Keep the scale calm. A first pass with a 96rem container and display type up to 11rem was rejected as "huge and messy"; the current 72rem container and `--text-display` / `--text-title` values are the agreed ceiling.
+- Section headers go through `src/components/SectionHead.astro` (left-aligned stack). Don't hand-roll a header per section.
+- The hero pins only at `min-width: 64rem` and `min-height: 46rem`. Anything added to the hero must still fit one screen at 1440×900, or the pinned content is cut off at the bottom.
+- Every animation is gated on the `.motion-ok` class that JS adds. The resting state without it (no JS, reduced motion) must be the finished, readable page.
+- Prettier in this repo has no Astro plugin: `prettier --write` on a `.astro` file fails with "No parser could be inferred". Format `.astro` files by hand.
+
+## Build-time facts
+
+- `Stats.astro` reads stars, releases and downloads from the GitHub API at build time. Downloads count installer files only (`.dmg`, `.msi`, `.exe`, `.AppImage`, `.deb`, `.rpm`); `update.json`, `.sig` and `.app.tar.gz` are auto-updater traffic and tripled the figure. The releases call needs `?per_page=100`, since GitHub returns 30 by default.
+- JSON-LD goes in through `Base.astro`'s `jsonLd` prop (only `/` passes it). It must describe what is visible on the page: no ratings, no FAQPage.
+- The cookie banner sits bottom-right from `sm` up so it doesn't cover the hero buttons. On phones it is still a bottom bar and overlaps them on first visit.
