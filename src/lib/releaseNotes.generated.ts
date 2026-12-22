@@ -12,6 +12,19 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    "version": "2.1.0",
+    "date": "2026-12-22",
+    "summary": "A tidier app: less clutter, the same look on every screen, and smoother loading.",
+    "bullets": [
+      "**Changed: a simpler dashboard.** It's now called Jobs, with your applied, interview and offer numbers in one line instead of three big cards. Use **Add job** in the sidebar where you used to click Quick Draft.",
+      "**Changed: a cleaner Add job page.** The tip boxes are gone, so the form has the page to itself.",
+      "**Changed: every screen now shares the same spacing, headings and search box.**",
+      "**New: loading placeholders** on Jobs, Bookmarks and Documents, so you no longer see \"nothing here\" for a moment while your data loads.",
+      "**New: small, quick animations.** They turn off if your computer is set to reduce motion.",
+      "**Fixed: a closed side panel in the job editor** could peek out behind an open one."
+    ]
+  },
+  {
     "version": "2.0.0",
     "date": "2026-12-20",
     "summary": "A leaner Udaan built around your AI app: fewer screens, firmer rules, and more your AI can do for you.",

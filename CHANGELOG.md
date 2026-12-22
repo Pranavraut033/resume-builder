@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented in this file.
 
+## [2.1.0] - 2026-12-22
+
+### Added
+
+- Loading placeholders on the dashboard, bookmarks and documents pages, so the empty state no longer flashes while data loads ([569139b])
+- Short CSS-only entrance and press animations, turned down when the system asks for reduced motion ([761d678])
+- Landing site: `robots.txt` with the sitemap URL, and SoftwareApplication and WebSite structured data ([8cee2d2], [f5817a7])
+
+### Changed
+
+- One spacing, radius and page-header style across every screen; pages are centred at a fixed maximum width, except the profile canvas ([761d678], [569139b], [46acced], [f28aca2])
+- The dashboard is now titled "Jobs" and shows applied, interviews and offer rate in one line instead of three stat cards. The duplicate "Quick Draft" and "Show All Applications" links are gone; "Add job" in the sidebar does the same ([569139b])
+- The add-job page drops its "Pro tip" and "How it works" boxes ([569139b])
+- Redesigned landing home page and shared shell ([f5817a7])
+
+### Fixed
+
+- A closed drawer in the job editor could show at the right edge behind an open one ([46acced])
+- Landing site: the cookie banner covered the hero buttons on wider screens, and the download count included files that aren't installers ([f5817a7])
+
 ## [2.0.0] - 2026-12-20
 
 ### Removed
