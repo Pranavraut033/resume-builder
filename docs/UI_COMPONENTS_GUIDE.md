@@ -2,7 +2,7 @@
 
 This guide documents the reusable design system components extracted from the Settings page. All components are exported from `src/components/ui/` and follow consistent design patterns built on a custom color-token system (`--color-agent-*`), defined in Tailwind v4's `@theme` block in `src/styles/global.css`. The token names (surface, on-surface, primary-container, and so on) borrow Material Design 3's naming conventions, but this is not the MD3 library — there are no `md-sys` tokens or MD3 dependency in the codebase.
 
-This guide is a **partial catalog**: it documents 10 of the 27 components in `src/components/ui/` (the ones most used on the Settings page). For the full list, see the `export` statements in `src/components/ui/index.ts`, or read a component's source directly. For conventions on building new components in this directory, see [`../src/components/ui/README.md`](../src/components/ui/README.md).
+This guide is a **partial catalog**: it documents 10 of the components in `src/components/ui/` (the ones most used on the Settings page). For the full list, see the `export` statements in `src/components/ui/index.ts`, or read a component's source directly. For conventions on building new components in this directory, see [`../src/components/ui/README.md`](../src/components/ui/README.md).
 
 ## Component Catalog
 
@@ -13,7 +13,7 @@ Top-level page heading component for all main routes. Combines title, optional d
 **Props:**
 
 - `title` _(string)_ — Main heading text
-- `description` _(string, optional)_ — Subtitle or tagline
+- `description` _(ReactNode, optional)_ — Subtitle, tagline or a short stats line
 - `badge` _(ReactNode, optional)_ — Element rendered inline with the title (e.g., `<Badge />`)
 - `actions` _(ReactNode, optional)_ — Right-aligned action buttons or controls
 - `className` _(string, optional)_ — Additional Tailwind classes
@@ -228,7 +228,7 @@ Generic tabbed control for selecting one value from a set of options. Fully type
 
 **Props:**
 
-- `options` _(SegmentOption<T>[])_ — Array of `{ value: T, label: string, icon?: ReactNode }`
+- `options` _(SegmentOption<T>[])_ — Array of 2-5 `{ value: T, label: string, icon?: ReactNode, badge?: ReactNode }`; `badge` renders after the label
 - `value` _(T)_ — Currently selected value
 - `onChange` _(function)_ — Callback `(value: T) => void`
 - `ariaLabel` _(string, optional)_ — Accessible group label
@@ -275,7 +275,7 @@ return (
 **Design Notes:**
 
 - Renders as a compact inline group with `bg-agent-surface-container` background.
-- Active option has `bg-agent-surface-lowest` with subtle shadow.
+- A `bg-agent-surface-lowest` pill with a subtle shadow slides to the active option. Options share equal widths.
 - Inactive options are transparent with `text-agent-on-surface-variant`.
 - Icons and labels are aligned left within each button.
 - Padding: px-3 py-1.5 per button for compact appearance.

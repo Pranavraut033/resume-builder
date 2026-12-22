@@ -141,7 +141,7 @@ tailored resume, cover letter, Fit Check, Deep Analysis; all parsed by their zod
 `JobTableClient.tsx` + `CardGrid.tsx` filter via `FilterBar.tsx` (`src/components/home/`): show/hide hidden
 jobs (`Job.hiddenAt`, toggled per-row through `setJobHidden`), hide-rejected, and fit-level chips
 (`JobFilters`/`DEFAULT_FILTERS`/`hasActiveFilters()`). Hiding a job is a view preference, not a status change —
-a hidden job still counts toward the stat cards; the filter just excludes it from the grid by default.
+a hidden job still counts toward the applied/interviews/offers line in the page header; the filter just excludes it from the grid by default.
 
 ## Job creation pipeline
 
@@ -205,7 +205,18 @@ in JSX. `src/lib/cn.ts` is the class-merging helper. The `tailwind-ui-designer` 
 (`.claude/skills/tailwind-ui-designer/SKILL.md`) enforces this — invoke it for UI work.
 
 Shared UI primitives live in `src/components/ui/`; form controls including the rich-text editor in
-`src/components/form/` (`RichTextEditor/`).
+`src/components/form/` (`RichTextEditor/`). Reuse these instead of hand-rolling a page's own version:
+`PageHeader` (title row), `SearchInput`, `Skeleton` (show it while a list query `isLoading`, so the empty state
+never flashes), `SegmentedControl` (its sliding pill supports 2-5 options; add to `PILL_WIDTHS`/`PILL_OFFSETS`
+for more).
+
+**Page width**: `AppShell.tsx` centres every page in `max-w-6xl` except `/profile`, which needs the full width
+for its canvas. Don't add a second page-level max width.
+
+**Motion is CSS only**, in `global.css`: `--ease-out` overrides Tailwind's default, `.stagger-in` on a parent
+fades its children in (table rows fade without moving), and `hit-area` enlarges a small icon button's click
+target by 8 px, so keep neighbours clear of it. The `prefers-reduced-motion` block stops transitions and
+entrance animations but leaves spinners running on purpose: a frozen spinner reads as a hang.
 
 ## External links
 
