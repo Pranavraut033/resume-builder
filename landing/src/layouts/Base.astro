@@ -175,8 +175,9 @@ const resolvedOgImage = new URL(ogImage ?? `${base}og.png`, Astro.site).href;
       </p>
       <div class="relative border-t border-line bg-surface px-5 py-5 lg:px-10">
         <div class="mx-auto flex max-w-site flex-col gap-2 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
-          <p class="flex gap-4">
+          <p class="flex flex-wrap gap-x-4 gap-y-1">
             <a href={`${base}privacy`} class="transition-colors hover:text-ink">Privacy Policy</a>
+            <a href={`${base}imprint`} class="transition-colors hover:text-ink">Imprint</a>
             <a href={`${base}terms`} class="transition-colors hover:text-ink">Terms of Service</a>
             <button id="cookie-settings" type="button" class="cursor-pointer transition-colors hover:text-ink">Cookie settings</button>
           </p>

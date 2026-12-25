@@ -1,0 +1,26 @@
+---
+import Base from '../layouts/Base.astro';
+
+const title = 'Imprint · Udaan';
+const description = 'Who runs the Udaan website, with postal address and email.';
+---
+
+<Base title={title} description={description}>
+  <article class="mx-auto max-w-3xl px-5 pt-16 pb-24">
+    <p class="font-mono text-xs tracking-[0.2em] text-ink-muted uppercase">Legal</p>
+    <h1 class="mt-5 font-display text-4xl tracking-tight text-balance sm:text-5xl">Imprint</h1>
+
+    <div class="prose mt-8">
+      <h2>Information under § 5 DDG</h2>
+      <p>
+        Pranav Raut<br />
+        Gubener Str. 13D<br />
+        10243 Berlin<br />
+        Germany
+      </p>
+
+      <h2>Contact</h2>
+      <p>Email: <a href="mailto:hello@pranavraut.dev">hello@pranavraut.dev</a></p>
+    </div>
+  </article>
+</Base>

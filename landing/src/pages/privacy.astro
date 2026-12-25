@@ -1,10 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
-import { REPO } from '../consts';
+import { REPO, getBase } from '../consts';
 
 const title = 'Privacy Policy · Udaan';
 const description = 'How Udaan handles data: local-first storage, the chat assistant or AI provider you choose to connect, and what this website collects, including Google Analytics with your consent.';
-const lastUpdated = 'December 20, 2026';
+const lastUpdated = 'December 25, 2026';
+const base = getBase(import.meta.env.BASE_URL);
 ---
 
 <Base title={title} description={description}>
@@ -132,8 +133,8 @@ const lastUpdated = 'December 20, 2026';
 
       <h2>9. Who is responsible, and contact</h2>
       <p>
-        Pranav Raut, Gubener Str. 13D, 10243 Berlin, Germany.<br />
-        Email: <a href="mailto:pranavraut033@gmail.com">pranavraut033@gmail.com</a>
+        Pranav Raut, Berlin, Germany (postal address in the <a href={`${base}imprint`}>imprint</a>).<br />
+        Email: <a href="mailto:hello@pranavraut.dev">hello@pranavraut.dev</a>
       </p>
       <p>
         For questions about the app that aren't about your personal data, you can also open an issue
