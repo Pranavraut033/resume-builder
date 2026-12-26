@@ -112,7 +112,8 @@ function AppShellContent({ children }: AppShellProps) {
           <div
             className={cn(
               "mx-auto w-full",
-              pathname !== "/profile" && "max-w-6xl"
+              // The profile canvas and sidebar scroll inside this height.
+              pathname === "/profile" ? "xl:h-full" : "max-w-6xl"
             )}
           >
             {children}

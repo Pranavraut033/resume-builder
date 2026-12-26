@@ -18,7 +18,9 @@ export default function Home() {
 
   const jobs = jobList.filter((j) => j.status !== "BOOKMARKED");
 
-  const totalApplied = jobs.filter((j) => j.status !== "DRAFT").length;
+  const totalApplied = jobs.filter(
+    (j) => j.status.toUpperCase() !== "DRAFT"
+  ).length;
   const interviews = jobs.filter((j) => j.status === "INTERVIEW").length;
   const offers = jobs.filter((j) => j.status === "OFFER").length;
   const successRate =
@@ -35,7 +37,6 @@ export default function Home() {
             offers
           </span>
         }
-        className="mb-0"
       />
       {isLoading ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

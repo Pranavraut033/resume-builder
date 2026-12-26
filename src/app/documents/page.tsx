@@ -204,7 +204,6 @@ export default function DocumentsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        className="mb-0"
         title="Documents"
         description="Every resume and cover letter you've generated, in one place."
       />

@@ -275,8 +275,9 @@ function ProfileEditor({
             <DocumentCanvas />
           </div>
 
-          {/* Beside the canvas, its own scroll, so nothing hides below the fold. */}
-          <aside className="bg-agent-surface-low flex shrink-0 flex-col overflow-hidden rounded-xl xl:w-80">
+          {/* Beside the canvas: as tall as its content, capped at the canvas
+              height with its own scroll, so it stays in view. */}
+          <aside className="bg-agent-surface-low flex shrink-0 flex-col overflow-hidden rounded-xl xl:max-h-full xl:w-80 xl:self-start">
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
               <section className="space-y-3">
                 <h3 className="text-agent-on-surface-variant text-xs font-semibold tracking-wide uppercase">

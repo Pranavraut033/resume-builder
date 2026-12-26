@@ -19,6 +19,7 @@ const MAX_ZOOM = 2;
 const ZOOM_STEP = 0.1;
 const CANVAS_PADDING_X = 48; // matches px-6 on each side
 const CANVAS_PADDING_Y = 160; // matches py-20 (80px top + 80px bottom)
+const CANVAS_PADDING_Y_NO_BAR = 104; // matches pt-6 pb-20 (24px + 80px)
 
 function clampZoom(z: number) {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
@@ -38,6 +39,8 @@ export function DocumentCanvas() {
   // Job-only: cover letter + job details. Null on the profile page, where
   // there is only the resume.
   const jobPage = useJobPageContextOptional();
+  // Only the job page floats a toolbar over the top of the canvas.
+  const paddingY = jobPage ? CANVAS_PADDING_Y : CANVAS_PADDING_Y_NO_BAR;
 
   const { textSize, fontFamily, textColor } =
     useResolveCustomization(customization);
@@ -68,14 +71,14 @@ export function DocumentCanvas() {
         clampZoom(
           Math.min(
             (el.clientWidth - CANVAS_PADDING_X) / widthPx,
-            (el.clientHeight - CANVAS_PADDING_Y) / heightPx
+            (el.clientHeight - paddingY) / heightPx
           )
         )
       );
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [contentType, widthPx, heightPx, scrollEl]);
+  }, [contentType, widthPx, heightPx, paddingY, scrollEl]);
 
   useEffect(() => {
     if (contentType !== "resume" || !docRef.current) return;
@@ -136,7 +139,10 @@ export function DocumentCanvas() {
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       <div
         ref={setScrollEl}
-        className="flex min-h-0 flex-1 flex-col overflow-auto px-6 py-20 [scrollbar-gutter:stable]"
+        className={cn(
+          "flex min-h-0 flex-1 flex-col overflow-auto px-6 pb-20 [scrollbar-gutter:stable]",
+          jobPage ? "pt-20" : "pt-6"
+        )}
       >
         {/* Placeholder sized to the scaled document so scrollbars stay accurate
             and the unscaled content (laid out at its natural width) can be
