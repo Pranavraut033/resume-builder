@@ -75,12 +75,10 @@ const nextConfig: NextConfig = {
   turbopack: {},
   // Tauri's webview loads the dev server via 127.0.0.1 rather than localhost.
   allowedDevOrigins: ["127.0.0.1"],
+  // `next dev` would write its own AGENTS.md into the repo; CLAUDE.md is ours.
+  agentRules: false,
   experimental: {
-    // Turbopack dev keeps every compiled module version in memory with no
-    // eviction, so RSS climbs unbounded over a long session on a bundle
-    // this size (WYSIWYG + PDF + TXT render engines). Cap it so it evicts
-    // instead of growing to 8-9GB+.
-    turbopackMemoryLimit: 2 * 1024 * 1024 * 1024,
+    agentUpgrade: false,
     // Settings → Restore sends the whole backup JSON as one Server Action
     // argument; a real backup is several MB, well past the 1MB default.
     serverActions: { bodySizeLimit: "50mb" },

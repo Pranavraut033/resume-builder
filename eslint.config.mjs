@@ -1,4 +1,6 @@
 import { defineConfig, globalIgnores } from "eslint/config";
+// The lockfile holds eslint-config-next at 16.2.10 while next is newer: later versions
+// report 15 more errors in existing code. Upgrade it on its own, together with those fixes.
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import importPlugin from "eslint-plugin-import";

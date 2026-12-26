@@ -79,7 +79,7 @@
     "handlebars": "^4.7.8",
     "linkedom": "^0.18.15",
     "lucide-react": "^0.561.0",
-    "next": "^16.2.10",
+    "next": "^16.5.3",
     "openai": "^6.10.0",
     "pdfjs-dist": "4.10.38",
     "postcss": "^8.5.6",
