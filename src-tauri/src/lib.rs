@@ -485,6 +485,7 @@ pub fn run() {
             mcp_server::mcp_server_stdio_command,
             mcp_server::connect_claude_desktop,
             mcp_server::connect_codex,
+            mcp_server::connected_hosts,
             mcp_server::mcp_tunnel_start,
             mcp_server::mcp_tunnel_stop,
             mcp_server::mcp_tunnel_status,

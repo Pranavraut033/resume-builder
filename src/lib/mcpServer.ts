@@ -97,6 +97,13 @@ export async function connectCodex(): Promise<boolean> {
   return invoke<boolean>("connect_codex");
 }
 
+/** Assistants whose own config currently registers Udaan: "Claude Desktop",
+ * "Codex". Read live from their config files. */
+export async function getConnectedHosts(): Promise<string[]> {
+  assertTauriContext();
+  return invoke<string[]>("connected_hosts");
+}
+
 /** Starts the claude.ai tunnel (or returns the running one's link):
  * `https://<random>.trycloudflare.com/mcp/<secret>`. */
 export async function startMcpTunnel(): Promise<string> {

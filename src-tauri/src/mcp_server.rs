@@ -672,9 +672,62 @@ pub fn connect_codex(app: tauri::AppHandle) -> Result<bool, String> {
     }
 }
 
+/// True when a Claude Desktop config registers the `udaan` server.
+fn claude_config_has_udaan(text: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(text)
+        .ok()
+        .is_some_and(|v| v["mcpServers"].get(HOST_SERVER_NAME).is_some())
+}
+
+/// True when a Codex `config.toml` has a `[mcp_servers.udaan]` table. Same
+/// line match as `merge_codex_config`.
+fn codex_config_has_udaan(text: &str) -> bool {
+    let header = format!("[mcp_servers.{HOST_SERVER_NAME}]");
+    text.lines().any(|l| l.trim() == header)
+}
+
+/// Which assistants have Udaan registered right now, read from their own
+/// config files (so removing the entry there is reflected here). Names match
+/// the Settings buttons: "Claude Desktop", "Codex".
+#[tauri::command]
+pub fn connected_hosts(app: tauri::AppHandle) -> Vec<String> {
+    let mut hosts = Vec::new();
+    let claude = app
+        .path()
+        .config_dir()
+        .ok()
+        .map(|d| d.join("Claude").join("claude_desktop_config.json"))
+        .and_then(|p| fs::read_to_string(p).ok());
+    if claude.as_deref().is_some_and(claude_config_has_udaan) {
+        hosts.push("Claude Desktop".to_string());
+    }
+    let codex = app
+        .path()
+        .home_dir()
+        .ok()
+        .map(|d| d.join(".codex").join("config.toml"))
+        .and_then(|p| fs::read_to_string(p).ok());
+    if codex.as_deref().is_some_and(codex_config_has_udaan) {
+        hosts.push("Codex".to_string());
+    }
+    hosts
+}
+
 #[cfg(test)]
 mod host_config_tests {
     use super::*;
+
+    #[test]
+    fn detects_udaan_in_host_configs() {
+        let claude = merge_claude_config(None, "/l").unwrap();
+        assert!(claude_config_has_udaan(&claude));
+        assert!(!claude_config_has_udaan(r#"{"mcpServers":{"other":{}}}"#));
+        assert!(!claude_config_has_udaan("{not json"));
+
+        let codex = merge_codex_config(None, "/l").unwrap();
+        assert!(codex_config_has_udaan(&codex));
+        assert!(!codex_config_has_udaan("[mcp_servers.other]\n"));
+    }
 
     #[test]
     fn claude_config_created_and_merged() {

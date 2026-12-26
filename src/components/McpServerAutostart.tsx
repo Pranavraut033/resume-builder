@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 import { isTauriContext } from "@/lib/keyStorage";
 import { createLogger } from "@/lib/logger";
-import { startMcpServer } from "@/lib/mcpServer";
+import { getConnectedHosts, startMcpServer } from "@/lib/mcpServer";
 import { useMcpServerStore } from "@/store/mcpServerStore";
 import { useNotificationStore } from "@/store/notificationStore";
 
@@ -26,6 +26,20 @@ export function McpServerAutostart() {
   const enabled = useMcpServerStore((state) => state.enabled);
   const notify = useNotificationStore((state) => state.notify);
   const startedRef = useRef(false);
+  const setConnectedApps = useMcpServerStore((state) => state.setConnectedApps);
+
+  // Which assistants have Udaan registered: re-read on launch and whenever
+  // the window regains focus (the user may have edited the assistant's config).
+  useEffect(() => {
+    if (!isTauriContext()) return;
+    const refresh = () =>
+      getConnectedHosts()
+        .then(setConnectedApps)
+        .catch((err) => logger.error("Connected-hosts check failed", { err }));
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [setConnectedApps]);
 
   useEffect(() => {
     if (startedRef.current) return;

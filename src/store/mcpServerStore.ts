@@ -15,6 +15,11 @@ import { persist, createJSONStorage } from "zustand/middleware";
 interface McpServerPreferenceState {
   enabled: boolean;
   setEnabled: (enabled: boolean) => void;
+  // Cache of the Rust `connected_hosts` check (the assistants' own config
+  // files), refreshed by McpServerAutostart on launch and on window focus.
+  connectedApps: string[];
+  markConnected: (appName: string) => void;
+  setConnectedApps: (apps: string[]) => void;
 }
 
 export const useMcpServerStore = create<McpServerPreferenceState>()(
@@ -22,6 +27,14 @@ export const useMcpServerStore = create<McpServerPreferenceState>()(
     (set) => ({
       enabled: false,
       setEnabled: (enabled: boolean) => set({ enabled }),
+      connectedApps: [],
+      setConnectedApps: (apps: string[]) => set({ connectedApps: apps }),
+      markConnected: (appName: string) =>
+        set((state) =>
+          state.connectedApps.includes(appName)
+            ? state
+            : { connectedApps: [...state.connectedApps, appName] }
+        ),
     }),
     {
       name: "mcp-server-store",

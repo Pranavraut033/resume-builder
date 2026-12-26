@@ -2,7 +2,7 @@
 
 import { ReactNode, useEffect, useState } from "react";
 
-import { Badge, Button } from "@/components/ui";
+import { Badge, Button, Icon } from "@/components/ui";
 import { useToast } from "@/components/ui/ToastProvider";
 import { createLogger } from "@/lib/logger";
 import {
@@ -11,6 +11,7 @@ import {
   startMcpTunnel,
   stopMcpTunnel,
 } from "@/lib/mcpServer";
+import { useMcpServerStore } from "@/store/mcpServerStore";
 
 const logger = createLogger("McpHelpers");
 
@@ -76,10 +77,15 @@ export function ConnectButton({
 }) {
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
   const { pushToast } = useToast();
+  const wasConnected = useMcpServerStore((s) =>
+    s.connectedApps.includes(appName)
+  );
+  const markConnected = useMcpServerStore((s) => s.markConnected);
   const onClick = async () => {
     setState("busy");
     try {
       await connect();
+      markConnected(appName);
       setState("done");
     } catch (err) {
       logger.error(`Connecting ${appName} failed`, { err });
@@ -92,12 +98,29 @@ export function ConnectButton({
     }
   };
   return (
-    <Button size="sm" onClick={onClick} disabled={state !== "idle"}>
-      {state === "done"
-        ? `Done. Restart ${appName}`
-        : state === "busy"
-          ? "Connecting…"
-          : `Connect ${appName}`}
+    <Button
+      size="sm"
+      variant={wasConnected && state === "idle" ? "secondary" : "primary"}
+      onClick={onClick}
+      disabled={state !== "idle"}
+      title={
+        wasConnected && state === "idle"
+          ? `Click to connect ${appName} again`
+          : undefined
+      }
+    >
+      {state === "done" ? (
+        `Done. Restart ${appName}`
+      ) : state === "busy" ? (
+        "Connecting…"
+      ) : wasConnected ? (
+        <>
+          <Icon name="check" size={14} />
+          {appName} connected
+        </>
+      ) : (
+        `Connect ${appName}`
+      )}
     </Button>
   );
 }
