@@ -7,6 +7,15 @@ import { NextRequest, NextResponse } from "next/server";
 // it to its own inline scripts, so a fresh nonce per request is enough; no
 // per-script wiring needed. See https://nextjs.org/docs/app/guides/content-security-policy
 export function proxy(request: NextRequest) {
+  // DNS rebinding: a website can point its own domain at 127.0.0.1 and then
+  // call this server's actions as same-origin. The Host header still names it.
+  // Browsers always send one; only Next's own request for an image it is about
+  // to optimize (`/logo.png`) has none.
+  const host = request.headers.get("host")?.replace(/:\d+$/, "");
+  if (host !== undefined && host !== "127.0.0.1" && host !== "localhost") {
+    return new NextResponse(null, { status: 403 });
+  }
+
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
 
   // 'unsafe-eval' is needed in every env, not just dev: Turbopack/webpack's
@@ -41,7 +50,8 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     // Skip static assets and image optimization, which don't need the CSP
-    // header and don't run any hydration/RSC scripts.
-    "/((?!_next/static|_next/image|favicon.ico).*)",
+    // header and don't run any hydration/RSC scripts. Anchored, so that no
+    // page path (`/favicon.icox`) can skip the Host check above.
+    "/((?!_next/static/|_next/image$|favicon\\.ico$).*)",
   ],
 };
