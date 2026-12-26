@@ -15,8 +15,8 @@
  *
  * Runs the app's real prompt templates and domain ops against a real local
  * Ollama server, using real profile/resume/job data pulled from dev.db —
- * no mocking. Skips automatically when Ollama isn't reachable (e.g. CI),
- * but fails 5 tests when Ollama runs without the MODEL below: pull the model, it's not a bug.
+ * no mocking. Skips automatically when Ollama isn't reachable (e.g. CI) or
+ * the MODEL below isn't pulled.
  */
 import Database from "better-sqlite3";
 import path from "path";
@@ -38,10 +38,12 @@ const OLLAMA_URL = "http://localhost:11434";
 const MODEL = "qwen3.5:9b";
 const DB_PATH = path.resolve(__dirname, "../../dev.db");
 
-async function ollamaReachable(): Promise<boolean> {
+async function modelAvailable(): Promise<boolean> {
   try {
     const res = await fetch(`${OLLAMA_URL}/api/tags`);
-    return res.ok;
+    if (!res.ok) return false;
+    const { models } = (await res.json()) as { models: { name: string }[] };
+    return models.some((m) => m.name === MODEL);
   } catch {
     return false;
   }
@@ -168,7 +170,7 @@ function resumeToPlainText(resume: ResumeJSON): string {
   return lines.filter(Boolean).join("\n");
 }
 
-describe.skipIf(!(await ollamaReachable()))(
+describe.skipIf(!(await modelAvailable()))(
   "OllamaProvider domainOps (live, real data)",
   () => {
     it("generateCoverLetter returns non-empty HTML content for a real resume/job pair", async () => {
