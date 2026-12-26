@@ -80,8 +80,11 @@ const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: false,
     // Settings → Restore sends the whole backup JSON as one Server Action
-    // argument; a real backup is several MB, well past the 1MB default.
-    serverActions: { bodySizeLimit: "50mb" },
+    // argument, and one with photos can pass 100 MB. Both limits are needed:
+    // src/proxy.ts runs on every request, and Next cuts a proxied body off at
+    // 10 MB by default, whatever the Server Action limit says.
+    serverActions: { bodySizeLimit: "500mb" },
+    proxyClientMaxBodySize: "500mb",
   },
   typescript: {
     // `npm run type-check` already gates every push/PR via
