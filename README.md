@@ -26,6 +26,7 @@ More screenshots and demo clips (Fit Check, cover letters, customization) are on
 - **Reader persona and Review**: pick a reader persona per job, then run one Review (the reader's first impression, and a list of mistakes to fix by hand) that reads the real rendered PDF
 - **Job search through your assistant**: needs the separate free [jobsearch](https://github.com/Pranavraut033/jobsearch) plugin
 - **Sample run**: try the app on a fictional sample with no AI and no setup
+- **Works without AI**: add jobs, edit the resume, write the cover letter and export the PDF by hand; Review still runs its offline checks. See [docs/FREE_SETUP.md](./docs/FREE_SETUP.md)
 - **Inline WYSIWYG editor**: edit the generated resume directly on the rendered document, with zoom controls and version history (`/job/[jobId]`)
 - **19 templates in 5 categories**: per-job color/font/layout customization, A4 or US Letter pages (A4 by default), plus a unified Document Size preset (compact→spacious) that scales font size, margins, line height, and spacing together; the on-screen preview and the exported PDF follow one shared size and spacing spec, so what you edit is what you download
 - **EU/German CVs**: optional profile photo, nationality, date of birth, and hobbies section; DE/EU region prompt guidance; an Anschreiben cover letter style
