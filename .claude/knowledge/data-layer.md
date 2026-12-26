@@ -107,3 +107,14 @@ deliberately `prisma`-free so client components (e.g. the dashboard's fit filter
 3. **Also update `scripts/migrate-app-db.mjs`** if installed desktop apps must carry the change forward — a
    `db push` only touches the local `dev.db`, never an existing user's `$APPDATA/app.db`. This step is the one
    most often forgotten; see [desktop-tauri.md](desktop-tauri.md).
+
+If `db push` warns about data loss, stop: an old `dev.db` can hold tables that are no longer in the schema but
+still have rows. Never pass `--accept-data-loss` to get the dev server going. Run it on a scratch copy of the
+installed app's database instead, opened read-only for the copy:
+
+```bash
+sqlite3 "file:$HOME/Library/Application Support/com.resumebuilder.dev/app.db?mode=ro" ".backup /path/to/scratch.db"
+DATABASE_URL=file:/path/to/scratch.db npx next dev -p 3008
+```
+
+New jobs are stored as `DRAFT`, but older rows still carry `Draft`: compare `status` case-insensitively.

@@ -18,6 +18,16 @@ There are three ways to get AI into Udaan, easiest first:
 
 ---
 
+## Option 0: No AI at all
+
+Udaan works without any AI. You can add a job by pasting the posting (you type the title and company; the app
+pre-fills them when it can), save bookmarks from a URL, edit the resume by hand, write the cover letter yourself
+and export to PDF. A new job starts with a copy of your base resume.
+
+What needs AI is marked "Needs AI" in the app: tailoring the resume to a job, the review, the fit check,
+generating a cover letter, checking profile wording and importing a resume from text. The options below add
+that, all for free.
+
 ## Option A: Your own assistant (MCP)
 
 If you already pay for Claude or a ChatGPT plan that includes Codex, you don't need an AI key in Udaan at

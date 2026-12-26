@@ -72,3 +72,34 @@ Done means: clusters A to E applied by Sonnet workers; type-check, lint, unit te
 
 - Not done: delegate verdicts for clusters C, D, E (their own grep checks; workers reported them passing); on-screen review of every route in light and dark; `npm run test:e2e`; `npm run tauri dev` check; `.claude/knowledge/app-surface.md` update; `npm run format`; removing the `dev-scratch-db` entry from `sp` (still running on port 3008).
 - Worth a look on screen: hidden job cards now dim with a filter instead of opacity; the card hover lift is no longer animated; the delete button's enlarged hit area in the sidebar profile list overlaps the row next to it by 8 px.
+
+## 2026-12-24 — App usable without AI or an assistant
+
+Goal: every basic action works with no model set up; AI-only controls say so. Done means: add job, bookmark,
+hand-written cover letter and export work with no model, checks pass.
+
+- Title and company are typed fields, pre-filled from the URL's own metadata or a text guess — text guessing alone matched the title in only 78 of 130 saved jobs (reversible: yes)
+- A job saved without AI gets a copy of the base resume and status `DRAFT` — owner's choice (reversible: yes)
+- Bookmark names are fixed on the Add job form ("Start tracking") through a new `updateJobTitleAndCompany`, not edited in place on the card — one edit place, less UI (reversible: yes)
+- Check fit on a bookmark card is disabled with one note at the top of the page, not a note per card — less clutter (reversible: yes)
+- Profile wording check keeps its existing no-model message — it already says what to do (reversible: yes)
+- `createJob` default status is now `DRAFT`; old `Draft` rows are left and the Jobs count compares case-insensitively (reversible: yes)
+- Company guess stops at a sentence end, so "Dr. Oetker" would be cut to "Dr" — only a pre-fill, the user can retype (reversible: yes)
+- With a model, the title and company fields are never pre-filled, so only typed values override the model's parse (reversible: yes)
+- "Write it myself" shows only while the letter is empty — it must never replace written text (reversible: yes)
+- Add job's assistant request is "Add this job posting to Udaan and tailor my resume for it": the MCP `add_job` flow creates the job itself, so it is offered as an alternative to saving by hand (reversible: yes)
+- Not done: in-place rename on the bookmark card (dropped, see above); `npm run test:e2e` not run; desktop build not run
+
+## 2026-12-24 — Review drawer without AI
+
+Goal: the Review drawer does something useful with no model. Done means: the offline checks run, AI-only parts say so, checks pass.
+
+- With no model, "Run review" becomes "Check without AI" and runs the existing deterministic linter (`src/lib/proofread/lint.ts`) plus the keyword check; no new checks written (reversible: yes)
+- The offline result is saved like an AI one, marked by its summary text (`OFFLINE_SUMMARY`) — no schema change (reversible: yes)
+- Without a model an AI review is never replaced: the buttons are disabled with "Your AI review is kept". This also blocks the offline check on a job that only shows the base-profile AI analysis (reversible: yes)
+- Left alone: the drawer's "change" reader link opens the job overview, which has no reader control (found by review, older than this change)
+
+## 2026-12-26 — Profile sidebar and spacing
+
+- The profile sidebar is as tall as its content, capped at the canvas height with its own scroll — asked for by the owner; it needs a page wrapper with a height, see app-surface.md (reversible: yes)
+- The canvas top gap is 24 px on the profile and stays 80 px on job pages, where a toolbar floats over it (reversible: yes)
