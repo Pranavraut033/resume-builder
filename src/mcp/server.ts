@@ -1504,7 +1504,7 @@ export async function listJobsTool(
   } = {}
 ) {
   const query = args.query?.trim().toLowerCase();
-  // createJob's default status is "Draft" while JOB_STATUSES say "DRAFT".
+  // Rows created before the default became "DRAFT" still carry "Draft".
   const status = args.status?.trim().toUpperCase();
   const all = await deps.getAllJob(args.profileId ?? null);
   // Bookmarks are jobs with status BOOKMARKED: left out unless asked for.

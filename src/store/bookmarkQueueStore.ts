@@ -13,6 +13,10 @@ import { create } from "zustand";
 
 import { createJob } from "@/actions/job";
 import { fetchJobDescriptionFromUrl } from "@/actions/urlFetcher";
+import {
+  buildJobDetails,
+  guessTitleAndCompany,
+} from "@/lib/jobs/manualJobDetails";
 import LLMService from "@/lib/llm/llmService";
 import { useNotificationStore } from "@/store/notificationStore";
 import { ProviderType } from "@/types/llm";
@@ -25,7 +29,8 @@ const generateId = (): string =>
     : `${Date.now()}-${Math.random()}`;
 
 export interface BookmarkQueueContext {
-  modelOptions: { model: string; provider: ProviderType };
+  /** Absent when no AI is set up: the bookmark is saved from the page's own title and text. */
+  modelOptions?: { model: string; provider: ProviderType };
   profileId?: number;
   onSaved?: () => void;
 }
@@ -120,17 +125,27 @@ async function runItem(item: BookmarkQueueItem): Promise<void> {
       throw new Error(fetched.error || "Failed to fetch content from URL.");
     }
 
-    const parsed = await LLMService.parseJob(fetched.content, ctx.modelOptions);
+    const guess = guessTitleAndCompany(fetched.content);
+    const jobDetails = ctx.modelOptions
+      ? (await LLMService.parseJob(fetched.content, ctx.modelOptions)).result
+      : buildJobDetails({
+          title: fetched.title || guess.title || "",
+          company:
+            fetched.company ||
+            guess.company ||
+            new URL(item.url).hostname.replace(/^www\./, ""),
+          description: fetched.content,
+        });
 
     const { jobId } = await createJob({
-      jobDetails: parsed.result,
+      jobDetails,
       url: item.url,
       status: "BOOKMARKED",
       profileId: ctx.profileId,
     });
 
-    const companyName = parsed.result.company?.company_name;
-    const jobTitle = parsed.result.job?.job_title;
+    const companyName = jobDetails.company?.company_name;
+    const jobTitle = jobDetails.job?.job_title;
     const title =
       companyName && jobTitle
         ? `${companyName} — ${jobTitle}`

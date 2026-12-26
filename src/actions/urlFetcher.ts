@@ -8,6 +8,7 @@ import {
   htmlToText,
   looksLikeJsShell,
 } from "@/lib/jobs/atsFetch";
+import { extractPostingMeta } from "@/lib/jobs/manualJobDetails";
 
 /**
  * Server action to fetch and extract job description content from a URL
@@ -17,6 +18,9 @@ import {
 interface FetchUrlResult {
   success: boolean;
   content?: string;
+  /** From the job board's API or the page's metadata, when it names them. */
+  title?: string;
+  company?: string;
   error?: string;
 }
 
@@ -176,7 +180,12 @@ export async function fetchJobDescriptionFromUrl(
           .join("\n")
           .trim();
         if (posting.description.length >= 50) {
-          return { success: true, content };
+          return {
+            success: true,
+            content,
+            title: posting.title || undefined,
+            company: posting.company || undefined,
+          };
         }
       } catch {
         // fall back to the HTML path
@@ -305,6 +314,7 @@ export async function fetchJobDescriptionFromUrl(
     return {
       success: true,
       content: textContent,
+      ...extractPostingMeta(html),
     };
   } catch (error) {
     console.error("Error fetching URL:", error);

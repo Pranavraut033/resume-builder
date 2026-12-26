@@ -7,6 +7,7 @@ import { deleteBookmarksOlderThan, getAllJob } from "@/actions/job";
 import BookmarkCard from "@/components/bookmarks/BookmarkCard";
 import BookmarkQueueStrip from "@/components/bookmarks/BookmarkQueueStrip";
 import BookmarkToolbar from "@/components/bookmarks/BookmarkToolbar";
+import { ModelSelector } from "@/components/ModelSelector";
 import { PageHeader, Skeleton } from "@/components/ui";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { Icon } from "@/components/ui/Icon";
@@ -90,15 +91,6 @@ export default function BookmarksPage() {
   ).length;
 
   const handleAdd = () => {
-    if (!currentModel || !currentProvider) {
-      pushToast({
-        title: "Model required",
-        description: "Connect your AI first: Settings → Connect your AI.",
-        variant: "error",
-      });
-      return;
-    }
-
     if (!profile) {
       pushToast({
         title: "Profile unavailable",
@@ -115,7 +107,10 @@ export default function BookmarksPage() {
 
     if (urls.length === 0) return;
 
-    const modelOptions = { model: currentModel, provider: currentProvider };
+    const modelOptions =
+      currentModel && currentProvider
+        ? { model: currentModel, provider: currentProvider }
+        : undefined;
 
     for (const url of urls) {
       useBookmarkQueueStore.getState().enqueue(url, {
@@ -178,11 +173,17 @@ export default function BookmarksPage() {
     <div className="space-y-6">
       <PageHeader
         title="Bookmarks"
-        className="mb-0"
         description={`${bookmarks.length} saved${inFlight.length > 0 ? ` · ${inFlight.length} parsing` : ""}`}
       />
 
       <BookmarkQueueStrip items={inFlight} />
+
+      {!currentModel && (
+        <ModelSelector
+          needsAiLabel="Check fit needs AI."
+          askAssistant="Run a fit check on my bookmarked jobs in Udaan"
+        />
+      )}
 
       <BookmarkToolbar
         urlInput={urlInput}

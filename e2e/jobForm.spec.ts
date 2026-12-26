@@ -14,18 +14,18 @@ test.describe("new job form", () => {
   test("submit is disabled until a job description is entered", async ({
     page,
   }) => {
-    const submit = page.getByRole("button", { name: /Analyze & Start/ });
+    // "Save job" with no AI model set up, "Analyze & Start" with one.
+    const submit = page.getByRole("button", {
+      name: /Analyze & Start|Save job/,
+    });
     await expect(submit).toBeDisabled();
 
     await page
       .locator("#description")
       .fill("We are hiring a backend engineer.");
 
-    // Still disabled if no LLM model/provider is selected yet (env-dependent),
-    // but the description field itself must register the input either way.
-    await expect(page.locator("#description")).toHaveValue(
-      "We are hiring a backend engineer."
-    );
+    // No model is needed any more: the description alone enables the button.
+    await expect(submit).toBeEnabled();
   });
 
   test("toggling to 'Fetch from URL' swaps the input for a URL field", async ({

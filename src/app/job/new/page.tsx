@@ -4,7 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
-import { getJobById } from "@/actions/job";
+import {
+  attachGeneratedMaterials,
+  createJob,
+  getJobById,
+  updateJobTitleAndCompany,
+} from "@/actions/job";
 import { getAllProfiles } from "@/actions/profile";
 import { fetchJobDescriptionFromUrl } from "@/actions/urlFetcher";
 import FirstRunChoices from "@/components/home/FirstRunChoices";
@@ -18,6 +23,10 @@ import {
 import { useToast } from "@/components/ui/ToastProvider";
 import { useProfileQuery } from "@/hooks/useProfileQuery";
 import { useProfileSelection } from "@/hooks/useProfileSelection";
+import {
+  buildJobDetails,
+  guessTitleAndCompany,
+} from "@/lib/jobs/manualJobDetails";
 import { startJobCreation } from "@/lib/jobs/runJobCreation";
 import {
   COVER_LETTER_STYLES,
@@ -33,6 +42,9 @@ const logger = createLogger("NewJobPage");
 function NewJobPageInner() {
   const [description, setDescription] = useState("");
   const [url, setUrl] = useState("");
+  const [jobTitle, setJobTitle] = useState("");
+  const [company, setCompany] = useState("");
+  const [saving, setSaving] = useState(false);
   const [inputMode, setInputMode] = useState<"text" | "url">("text");
   const [skipTailoring, setSkipTailoring] = useState(false);
   const [fetchingUrl, setFetchingUrl] = useState(false);
@@ -63,6 +75,14 @@ function NewJobPageInner() {
   useEffect(() => {
     if (bookmarkJob?.description && !description) {
       setDescription(bookmarkJob.description);
+      setJobTitle((prev) => prev || bookmarkJob.role || "");
+      try {
+        const name = JSON.parse(bookmarkJob.jobDetailsJson)?.company
+          ?.company_name;
+        if (name) setCompany((prev) => prev || name);
+      } catch {
+        // No readable details: leave the company field empty.
+      }
     }
     // Once per bookmark: a refetch (every return to the window) must not refill
     // a description the user has just cleared.
@@ -73,6 +93,60 @@ function NewJobPageInner() {
   const [currentSelectedProvider, currentSelectedModel] = selectedModel ?? [];
   const { pushToast } = useToast();
 
+  const hasModel = !!currentSelectedModel && !!currentSelectedProvider;
+
+  // Fill the two fields only where the user has typed nothing.
+  // With a model the parse fills them in, so a guess must not override it:
+  // whatever sits in the fields then was typed by the user.
+  const prefill = (title?: string, companyName?: string) => {
+    if (hasModel) return;
+    if (title) setJobTitle((prev) => prev || title);
+    if (companyName) setCompany((prev) => prev || companyName);
+  };
+  const guessOrder = (text: string) => {
+    const guess = guessTitleAndCompany(text);
+    return { title: guess.title, company: guess.company };
+  };
+
+  // No AI: save the job as typed, with a copy of the base resume to edit.
+  const saveWithoutAi = async () => {
+    if (!profile) return;
+    setSaving(true);
+    try {
+      const { label: _label, ...baseResume } = profile;
+      let jobId: number;
+      if (bookmarkId) {
+        jobId = Number(bookmarkId);
+        await updateJobTitleAndCompany(
+          jobId,
+          jobTitle.trim() || "Untitled role",
+          company.trim() || "Unknown company"
+        );
+        await attachGeneratedMaterials(jobId, {
+          tailoredResume: baseResume,
+          status: "DRAFT",
+        });
+      } else {
+        ({ jobId } = await createJob({
+          jobDetails: buildJobDetails({
+            title: jobTitle,
+            company,
+            description,
+          }),
+          tailoredResume: baseResume,
+          url: url.trim() || undefined,
+          profileId: selectedProfileId ?? undefined,
+          status: "DRAFT",
+        }));
+      }
+      router.push(`/job/${jobId}`);
+    } catch (error) {
+      logger.error("Error saving job", { error });
+      pushToast({ title: "Couldn't save the job", variant: "error" });
+      setSaving(false);
+    }
+  };
+
   const handleFetchFromUrl = async () => {
     if (!url.trim()) return;
     setFetchingUrl(true);
@@ -80,6 +154,9 @@ function NewJobPageInner() {
       const result = await fetchJobDescriptionFromUrl(url);
       if (result.success && result.content) {
         setDescription(result.content);
+        prefill(result.title, result.company);
+        const guess = guessOrder(result.content);
+        prefill(guess.title, guess.company);
       } else {
         pushToast({
           title: "Failed to fetch content",
@@ -102,15 +179,6 @@ function NewJobPageInner() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!currentSelectedModel || !currentSelectedProvider) {
-      pushToast({
-        title: "Model required",
-        description: "Connect your AI first: Settings → Connect your AI.",
-        variant: "error",
-      });
-      return;
-    }
-
     if (!profile) {
       pushToast({
         title: "Profile unavailable",
@@ -129,6 +197,11 @@ function NewJobPageInner() {
       return;
     }
 
+    if (!currentSelectedModel || !currentSelectedProvider) {
+      void saveWithoutAi();
+      return;
+    }
+
     // Runs in the background and reports progress via the notification bell
     // (runJobCreation.ts) — navigate away immediately instead of blocking
     // the page for the whole pipeline.
@@ -139,6 +212,8 @@ function NewJobPageInner() {
         model: currentSelectedModel,
         provider: currentSelectedProvider,
       },
+      titleOverride: (!bookmarkId && jobTitle.trim()) || undefined,
+      companyOverride: (!bookmarkId && company.trim()) || undefined,
       bookmarkJob,
       bookmarkId: bookmarkId ? Number(bookmarkId) : undefined,
       // `url` is only ever populated by the URL tab, so keep it even after
@@ -224,19 +299,48 @@ function NewJobPageInner() {
               </div>
             )}
 
+            {/* ── Title and company: pre-filled where possible, always editable ── */}
+            {(!bookmarkId || !hasModel) && (
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input
+                  type="text"
+                  value={jobTitle}
+                  onChange={(e) => setJobTitle(e.target.value)}
+                  required={!hasModel}
+                  aria-label="Job title"
+                  placeholder={hasModel ? "Job title (optional)" : "Job title"}
+                  className="border-agent-outline-variant placeholder:text-agent-on-surface-variant focus:border-agent-primary focus:ring-agent-primary bg-agent-surface-lowest text-agent-on-surface w-full rounded-lg border px-4 py-3 text-sm focus:ring-1 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                  aria-label="Company"
+                  placeholder={hasModel ? "Company (optional)" : "Company"}
+                  className="border-agent-outline-variant placeholder:text-agent-on-surface-variant focus:border-agent-primary focus:ring-agent-primary bg-agent-surface-lowest text-agent-on-surface w-full rounded-lg border px-4 py-3 text-sm focus:ring-1 focus:outline-none"
+                />
+              </div>
+            )}
+
             {/* ── Textarea ── */}
             <textarea
               id="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
+              onBlur={() => {
+                const guess = guessTitleAndCompany(description);
+                prefill(guess.title, guess.company);
+              }}
               required
               rows={9}
               className="border-agent-outline-variant placeholder:text-agent-on-surface-variant focus:border-agent-primary focus:ring-agent-primary bg-agent-surface-lowest text-agent-on-surface w-full resize-none rounded-lg border px-4 py-3 text-sm focus:ring-1 focus:outline-none"
               placeholder="Paste the full job description here…"
             />
 
-            {/* ── Advanced options ── */}
-            <div className="border-agent-outline-variant rounded-xl border">
+            {/* ── Advanced options (all AI settings) ── */}
+            <div
+              className={`border-agent-outline-variant rounded-xl border ${hasModel ? "" : "hidden"}`}
+            >
               <button
                 type="button"
                 onClick={() => setShowAdvanced((prev) => !prev)}
@@ -330,10 +434,10 @@ function NewJobPageInner() {
             <Button
               type="submit"
               size="lg"
-              disabled={!description.trim() || !currentSelectedModel}
+              disabled={!description.trim() || saving}
               className="w-full"
             >
-              Analyze &amp; Start
+              {hasModel ? "Analyze & Start" : saving ? "Saving…" : "Save job"}
               <svg
                 className="h-4 w-4"
                 fill="none"
@@ -348,13 +452,27 @@ function NewJobPageInner() {
                 />
               </svg>
             </Button>
+            {!hasModel && (
+              <div className="space-y-1">
+                <p className="text-agent-on-surface-variant text-xs">
+                  Saved with a copy of your base resume, which you can edit by
+                  hand. Tailoring it to this job needs AI.
+                </p>
+                <ModelSelector
+                  needsAiLabel="Or let your assistant do both."
+                  askAssistant="Add this job posting to Udaan and tailor my resume for it"
+                />
+              </div>
+            )}
           </form>
         </div>
 
         {/* ── Right column: model ── */}
-        <div className="hidden w-72 shrink-0 space-y-4 lg:block">
-          <ModelSelector />
-        </div>
+        {hasModel && (
+          <div className="hidden w-72 shrink-0 space-y-4 lg:block">
+            <ModelSelector />
+          </div>
+        )}
       </main>
     </div>
   );

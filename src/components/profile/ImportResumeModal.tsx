@@ -82,14 +82,16 @@ export function ImportResumeModal({
       title="Import Resume"
       primaryAction={handleImport}
       primaryActionLabel={importing ? "Importing..." : "Import"}
+      primaryActionDisabled={!selectedModel || importing}
     >
       <div className="space-y-4">
         <p className="text-agent-on-surface-variant text-sm">
           Paste your resume text below. The AI will extract structured
-          information to populate your profile.
+          information to populate your profile. Without AI, fill in the profile
+          sections by hand instead.
         </p>
 
-        <ModelSelector />
+        <ModelSelector askAssistant="Create my Udaan profile from this resume" />
 
         <div>
           <label

@@ -102,6 +102,17 @@ export async function updateJobStatus(id: number, status: JobStatus) {
 /**
  * Update a job's free-text notes (empty clears them).
  */
+export async function updateJobTitleAndCompany(
+  id: number,
+  title: string,
+  company: string
+) {
+  const result = await dbJob.updateJobTitleAndCompany(id, title, company);
+  revalidatePath("/");
+  revalidatePath("/bookmarks");
+  return result;
+}
+
 export async function updateJobNotes(id: number, notes: string | null) {
   const result = await dbJob.updateJobNotes(id, notes);
   revalidatePath(`/job/${id}`);

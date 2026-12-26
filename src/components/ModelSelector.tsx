@@ -23,6 +23,7 @@ import { Icon } from "@/components/ui";
 import { Modal } from "@/components/ui/Modal";
 import cn from "@/lib/cn";
 import { PROVIDER_INFO, PROVIDER_ICONS } from "@/lib/llm/providerMetaInfo";
+import { useMcpServerStore } from "@/store/mcpServerStore";
 import {
   getVisibleModels,
   type ModelProviderPair,
@@ -49,6 +50,13 @@ interface ModelSelectorProps {
   className?: string;
   /** "compact" = the one header button; "note" = one-line "Using X · Change". */
   variant?: "note" | "compact";
+  /**
+   * Note variant only, shown when no model is set: marks the spot as needing
+   * AI and offers this ready-made request for a connected assistant.
+   */
+  askAssistant?: string;
+  /** Lead-in for that note where the control is not right beside it. */
+  needsAiLabel?: string;
 }
 
 export function ModelSelector({
@@ -56,6 +64,8 @@ export function ModelSelector({
   label = "Select Model",
   className = "",
   variant = "note",
+  askAssistant,
+  needsAiLabel = "Needs AI.",
 }: ModelSelectorProps) {
   const {
     modelsByProvider,
@@ -69,7 +79,11 @@ export function ModelSelector({
     getTopP,
     setTopP,
   } = useModelStore();
+  const assistantConnected = useMcpServerStore(
+    (s) => s.connectedApps.length > 0
+  );
 
+  const [copied, setCopied] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -127,6 +141,9 @@ export function ModelSelector({
     // hide them before the user can see or adjust them.
   };
 
+  // The "needs AI" lead-in belongs only where no model is picked.
+  const needsAi = Boolean(askAssistant) && !activeModelPair;
+
   // No AI set up yet is a normal first-run state, not an error: stay quiet.
   if (visibleByProvider.length === 0) {
     return variant === "compact" ? (
@@ -135,16 +152,36 @@ export function ModelSelector({
         title="Use your own AI assistant (Claude, Codex, ChatGPT). No API key needed."
         className={`border-agent-outline-variant bg-agent-surface-container text-agent-on-surface inline-flex items-center gap-1.5 rounded-lg border px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-colors duration-150 ease-out hover:shadow-md active:scale-95 ${className}`}
       >
-        <Icon name="slidersHorizontal" className="h-4 w-4" />
-        Connect your assistant
+        <Icon
+          name={assistantConnected ? "check" : "slidersHorizontal"}
+          className="h-4 w-4"
+        />
+        {assistantConnected ? "Assistant connected" : "Connect your assistant"}
       </Link>
+    ) : needsAi && assistantConnected ? (
+      <p className={`text-agent-on-surface-variant text-xs ${className}`}>
+        {needsAiLabel} Ask your assistant: &ldquo;{askAssistant}&rdquo;{" "}
+        <button
+          type="button"
+          onClick={() => {
+            void navigator.clipboard?.writeText(askAssistant ?? "");
+            setCopied(true);
+          }}
+          className="text-agent-primary font-semibold hover:underline"
+        >
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </p>
     ) : (
       <p className={`text-agent-on-surface-variant text-xs ${className}`}>
+        {needsAi && `${needsAiLabel} `}
         <Link
           href="/settings#assistant"
           className="text-agent-primary font-semibold hover:underline"
         >
-          Connect your assistant
+          {assistantConnected
+            ? "Assistant connected"
+            : "Connect your assistant"}
         </Link>
       </p>
     );
@@ -184,6 +221,7 @@ export function ModelSelector({
           className={`text-agent-on-surface-variant flex flex-wrap items-center gap-1.5 text-xs ${className}`}
         >
           {ActiveIcon && <ActiveIcon className="size-3.5" />}
+          {needsAi && <span>{needsAiLabel}</span>}
           <span>
             Using{" "}
             <span className="text-agent-on-surface font-medium">

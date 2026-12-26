@@ -14,6 +14,7 @@ import useFitCheck from "@/hooks/useFitCheck";
 import { useProfileSelection } from "@/hooks/useProfileSelection";
 import { formatTimestamp } from "@/lib";
 import { createLogger } from "@/lib/logger";
+import { useModelStore } from "@/store/modelStore";
 import { FitCheckSchema } from "@/types/fitCheck";
 import { JobDetailsSchema, ResumeJSON } from "@/types/resume";
 
@@ -64,6 +65,7 @@ export default function BookmarkCard({
   const { selectedProfileId } = useProfileSelection();
   const { pushToast } = useToast();
   const [expanded, setExpanded] = useState(false);
+  const hasModel = useModelStore((s) => !!s.activeModelPair);
 
   const details = parseBookmarkDetails(job);
   const fitCheck = parseBookmarkFitCheck(job);
@@ -169,7 +171,8 @@ export default function BookmarkCard({
           <button
             type="button"
             onClick={handleCheckFit}
-            disabled={isChecking || !profile}
+            disabled={isChecking || !profile || !hasModel}
+            title={hasModel ? undefined : "Needs AI"}
             className="text-agent-on-surface-variant hover:text-agent-primary flex items-center gap-1.5 text-xs font-medium disabled:opacity-40"
           >
             <Icon
@@ -200,10 +203,21 @@ export default function BookmarkCard({
         </div>
       )}
 
-      {job.description && !fitCheck && (
-        <p className="text-agent-on-surface-variant border-agent-outline-variant line-clamp-2 border-t px-4 py-2.5 text-xs">
-          {job.description}
-        </p>
+      {/* ponytail: native <details>, closed by default; no animation. */}
+      {job.description && (
+        <details className="group border-agent-outline-variant border-t">
+          <summary className="text-agent-on-surface-variant hover:text-agent-primary flex cursor-pointer list-none items-center gap-1.5 px-4 py-2.5 text-xs font-medium transition-colors duration-150 ease-out [&::-webkit-details-marker]:hidden">
+            <Icon
+              name="chevronDown"
+              size={14}
+              className="shrink-0 -rotate-90 transition-transform duration-150 ease-out group-open:rotate-0"
+            />
+            Job description
+          </summary>
+          <p className="text-agent-on-surface-variant max-h-80 overflow-y-auto px-4 pb-4 text-sm leading-relaxed whitespace-pre-line">
+            {job.description}
+          </p>
+        </details>
       )}
     </div>
   );

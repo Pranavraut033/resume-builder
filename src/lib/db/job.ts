@@ -265,6 +265,41 @@ export async function updateJobStatus(id: number, status: JobStatus) {
   return { success: true };
 }
 
+/**
+ * Rename a job by hand (jobs saved without AI start with guessed names).
+ * Keeps the three places a name lives in step: role, company row, details JSON.
+ */
+export async function updateJobTitleAndCompany(
+  id: number,
+  title: string,
+  company: string
+) {
+  const job = await prisma.job.findUniqueOrThrow({
+    where: { id },
+    select: { jobDetailsJson: true, companyId: true },
+  });
+  let jobDetailsJson = job.jobDetailsJson;
+  try {
+    const details = JSON.parse(job.jobDetailsJson ?? "");
+    details.job.job_title = title;
+    details.company.company_name = company;
+    jobDetailsJson = JSON.stringify(details);
+  } catch {
+    // No readable details: the role and company columns still carry the names.
+  }
+  await prisma.job.update({
+    where: { id },
+    data: {
+      role: title,
+      jobDetailsJson,
+      ...(job.companyId
+        ? { company: { update: { name: company } } }
+        : { company: { create: { name: company } } }),
+    },
+  });
+  return { success: true };
+}
+
 /** Next-free notes write; null or empty clears the notes. */
 export async function updateJobNotes(id: number, notes: string | null) {
   await prisma.job.update({ where: { id }, data: { notes: notes || null } });
@@ -360,8 +395,7 @@ export async function createJob(input: {
   const data: Parameters<typeof prisma.job.create>[0]["data"] = {
     role: jobDetails.job.job_title,
     description: jobDetails.raw_description,
-    // Use human-friendly Title Case default status expected by tests
-    status: status ?? "Draft",
+    status: status ?? "DRAFT",
     jobDetailsJson: JSON.stringify(jobDetails),
     url: url || null,
     ...(profileId ? { profile: { connect: { id: profileId } } } : {}),

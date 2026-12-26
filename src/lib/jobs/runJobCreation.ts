@@ -40,6 +40,9 @@ export interface JobCreationInput {
   profile: ResumeJSON & { label: string };
   description: string;
   modelOptions: { model: string; provider: ProviderType };
+  /** Typed by the user on the form; win over what the model parsed. */
+  titleOverride?: string;
+  companyOverride?: string;
   bookmarkJob?: Awaited<ReturnType<typeof getJobById>> | null;
   bookmarkId?: number;
   url?: string;
@@ -58,6 +61,8 @@ async function runJobCreation({
   profile,
   description,
   modelOptions,
+  titleOverride,
+  companyOverride,
   bookmarkJob,
   bookmarkId,
   url,
@@ -92,6 +97,10 @@ async function runJobCreation({
     } else {
       const jobDetails = await LLMService.parseJob(description, modelOptions);
       jobDetailsResult = jobDetails.result;
+      if (titleOverride) jobDetailsResult.job.job_title = titleOverride;
+      if (companyOverride) {
+        jobDetailsResult.company.company_name = companyOverride;
+      }
     }
 
     const company = jobDetailsResult.company?.company_name;

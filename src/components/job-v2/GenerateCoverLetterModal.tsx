@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 
 import { ModelSelector } from "@/components/ModelSelector";
+import { Button } from "@/components/ui";
 import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
 import { ProgressFill } from "@/components/ui/ProgressFill";
@@ -16,6 +17,7 @@ import {
   CoverLetterStyleId,
   resolveDefaultCoverLetterStyle,
 } from "@/lib/llm/prompts/coverLetterStyles";
+import { useModelStore } from "@/store/modelStore";
 
 const INSTRUCTION_SUGGESTIONS = [
   "Keep it under 250 words",
@@ -42,6 +44,7 @@ export function GenerateCoverLetterModal({
     resume,
     job,
     customization,
+    coverLetter,
     updateCoverLetterState,
     saveToDb,
     refetch,
@@ -72,13 +75,26 @@ export function GenerateCoverLetterModal({
     },
   });
 
+  const hasModel = useModelStore((s) => !!s.activeModelPair);
+
+  // No AI needed: start from a greeting and a sign-off, write the rest by hand.
+  const writeItMyself = () => {
+    const name = resume?.header?.name ?? "";
+    const blank = `Dear Hiring Team,\n\n\n\nKind regards,\n${name}`.trimEnd();
+    updateCoverLetterState(blank);
+    saveToDb("coverLetter", blank, customization);
+    onClose();
+  };
+
   const isGenerating = status === "pending";
   const generatePercent = useFakeProgress(isGenerating);
 
   return (
     <Modal isOpen={open} onClose={onClose} title="Generate cover letter">
       <div className="flex flex-col gap-3">
-        <ModelSelector />
+        <ModelSelector
+          askAssistant={`Write a cover letter for ${job?.details?.job?.job_title ?? "this job"} in Udaan`}
+        />
 
         <div>
           <label className="text-agent-on-surface-variant mb-1 block text-xs font-medium">
@@ -155,12 +171,12 @@ export function GenerateCoverLetterModal({
               styleId,
             })
           }
-          disabled={isGenerating}
+          disabled={isGenerating || !hasModel}
           className={cn(
             "relative flex items-center justify-center gap-1.5 overflow-hidden rounded-lg px-3 py-2 text-sm font-semibold transition-all",
             "from-agent-primary to-agent-primary-container bg-linear-to-r text-white",
             "hover:-translate-y-px hover:opacity-90",
-            "disabled:cursor-not-allowed disabled:opacity-90"
+            "disabled:cursor-not-allowed disabled:opacity-50"
           )}
         >
           <ProgressFill percent={generatePercent} />
@@ -175,6 +191,15 @@ export function GenerateCoverLetterModal({
             {isGenerating ? "Generating…" : "Generate"}
           </span>
         </button>
+        {/* Only for an empty letter: this must never replace written text. */}
+        {!coverLetter?.trim() && (
+          <Button
+            variant={hasModel ? "secondary" : "primary"}
+            onClick={writeItMyself}
+          >
+            Write it myself
+          </Button>
+        )}
       </div>
     </Modal>
   );

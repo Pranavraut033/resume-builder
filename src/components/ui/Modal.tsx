@@ -14,6 +14,7 @@ interface ModalProps {
   children: ReactNode;
   primaryAction?: () => void;
   primaryActionLabel?: string;
+  primaryActionDisabled?: boolean;
   primaryActionButtonType?: ButtonProps["variant"];
   cancelLabel?: string;
   size?: "sm" | "md" | "lg" | "xl";
@@ -26,6 +27,7 @@ export function Modal({
   children,
   primaryAction,
   primaryActionLabel = "Save Changes",
+  primaryActionDisabled,
   primaryActionButtonType = "primary",
   cancelLabel = "Cancel",
   size = "md",
@@ -91,6 +93,7 @@ export function Modal({
                     <Button
                       variant={primaryActionButtonType}
                       onClick={primaryAction}
+                      disabled={primaryActionDisabled}
                     >
                       {primaryActionLabel}
                     </Button>
