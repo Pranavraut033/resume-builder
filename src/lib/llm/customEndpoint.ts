@@ -62,3 +62,26 @@ export function clearCustomBaseUrl(): void {
     // See setCustomBaseUrl.
   }
 }
+
+// The Ollama host is a URL, not a secret, so it lives in localStorage too:
+// keeping it in the encrypted store made the OS keychain prompt appear just
+// for pointing at a local server.
+const OLLAMA_HOST_KEY = "udaan.ollama.host";
+
+export function getOllamaHost(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(OLLAMA_HOST_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function setOllamaHost(host: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(OLLAMA_HOST_KEY, host.trim());
+  } catch {
+    // See setCustomBaseUrl: the provider falls back to its default host.
+  }
+}

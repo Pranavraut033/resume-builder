@@ -41,7 +41,11 @@ The in-app AI is a small optional fallback with exactly two providers, `Provider
   URL rather than a secret (the paired API key still goes through `keyStorage` like every other provider's).
   `validateCustomBaseUrl` requires `https://`, except `http://` to loopback for self-hosted runtimes (vLLM, LM
   Studio, llama.cpp). The Settings "Built-in AI (optional)" section (`src/components/settings/BuiltInAiSection.tsx`)
-  holds its base URL + key fields, next to the Ollama host.
+  holds its base URL + key fields, next to the Ollama host. The Ollama host is also a plain URL in
+  `localStorage` (`getOllamaHost`/`setOllamaHost` in `customEndpoint.ts`); `providers/factory.ts`'s
+  `keyResolver` returns it for `ollama` and never calls `keyStorage`, so Ollama alone never raises the
+  keychain prompt. `tests/lib/ollamaCoverLetter.live.test.ts` is skipped only when Ollama is not running; with
+  Ollama up but its hard-coded `MODEL` not pulled, its 5 tests fail with a 404, which is not a regression.
 
 Known provider ids: `ollama`, `custom`. Display metadata lives in `src/lib/llm/providerMetaInfo.ts`.
 

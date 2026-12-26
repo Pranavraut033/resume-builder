@@ -77,7 +77,8 @@ export async function validateProviderConnection(
     if (!provider) {
       return {
         success: false,
-        message: `Provider ${providerType} is not available`,
+        message:
+          "Not set up yet. Enter the address and API key, save, then test again.",
       };
     }
 

@@ -13,6 +13,7 @@ import {
 } from "@pranavraut033/llm-core";
 
 import { getApiKey } from "@/lib/keyStorage";
+import { getOllamaHost } from "@/lib/llm/customEndpoint";
 import { ProviderType } from "@/types/llm";
 
 // Side-effect import: registers llm-core's built-in providers with the shared
@@ -29,7 +30,13 @@ import "./customProvider";
 export async function getProviderInstance(
   type: ProviderType
 ): Promise<LLMProvider> {
-  return coreGetProviderInstance(type, { keyResolver: getApiKey });
+  return coreGetProviderInstance(type, {
+    // Ollama's "key" is its host URL, kept in localStorage (no keychain).
+    keyResolver: async (provider) =>
+      provider === ProviderType.OLLAMA
+        ? getOllamaHost() || null
+        : getApiKey(provider),
+  });
 }
 
 /**

@@ -9,7 +9,9 @@ import { validateProviderConnection } from "@/lib/llm/clientLLM";
 import {
   clearCustomBaseUrl,
   getCustomBaseUrl,
+  getOllamaHost,
   setCustomBaseUrl,
+  setOllamaHost as storeOllamaHost,
   validateCustomBaseUrl,
 } from "@/lib/llm/customEndpoint";
 import { ProviderFactory } from "@/lib/llm/providers";
@@ -71,14 +73,11 @@ export function BuiltInAiSection() {
     (async () => {
       try {
         await loadModels();
-        const [key, host] = await Promise.all([
-          getApiKey(ProviderType.CUSTOM),
-          getApiKey(ProviderType.OLLAMA),
-        ]);
+        const key = await getApiKey(ProviderType.CUSTOM);
         if (cancelled) return;
         setCustomKey(key ?? "");
         setCustomUrl(getCustomBaseUrl());
-        setOllamaHost(host || DEFAULT_OLLAMA_HOST);
+        setOllamaHost(getOllamaHost() || DEFAULT_OLLAMA_HOST);
       } catch (err) {
         logger.error("Error loading built-in AI settings", { err });
       }
@@ -92,7 +91,7 @@ export function BuiltInAiSection() {
   const customConnected = (modelsByProvider.custom?.length ?? 0) > 0;
   const ollamaConnected = (modelsByProvider.ollama?.length ?? 0) > 0;
 
-  const saveCustom = async () => {
+  const saveCustom = async (): Promise<boolean> => {
     setSavingCustom(true);
     try {
       setCustomBaseUrl(customUrl);
@@ -100,6 +99,7 @@ export function BuiltInAiSection() {
       // The provider instance holds the old URL and key; drop it first.
       ProviderFactory.clearCache();
       await refreshModels(ProviderType.CUSTOM);
+      return true;
     } catch (err) {
       logger.error("Error saving API key", { err });
       pushToast({
@@ -108,6 +108,7 @@ export function BuiltInAiSection() {
           "Udaan needs access to your OS keychain to store this securely. If a permission prompt appeared, choose Allow and try again.",
         variant: "error",
       });
+      return false;
     } finally {
       setSavingCustom(false);
     }
@@ -139,6 +140,10 @@ export function BuiltInAiSection() {
   const testCustom = async () => {
     setValidating(true);
     try {
+      // Test what is typed, not what was last saved: save first.
+      if (customUrl && customKey && !urlError && !(await saveCustom())) {
+        return;
+      }
       setValidation(await validateProviderConnection(ProviderType.CUSTOM));
     } catch (err) {
       logger.error("Validation error", { err });
@@ -156,7 +161,7 @@ export function BuiltInAiSection() {
     setOllamaHost(host);
     setSavingOllama(true);
     try {
-      await setApiKey(ProviderType.OLLAMA, host);
+      storeOllamaHost(host);
       await refreshModels(ProviderType.OLLAMA);
     } catch (err) {
       logger.error("Error saving Ollama host", { err });
