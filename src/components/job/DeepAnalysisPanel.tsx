@@ -10,7 +10,9 @@ import useDeepAnalysis from "@/hooks/useDeepAnalysis";
 import { useFakeProgress } from "@/hooks/useFakeProgress";
 import cn from "@/lib/cn";
 import { RenderedView } from "@/lib/pdf/renderedView";
+import { lintResume } from "@/lib/proofread/lint";
 import { resumeToText } from "@/lib/resumeToText";
+import { useModelStore } from "@/store/modelStore";
 import {
   DocumentAnalysisJSON,
   DocumentAnalysisSchema,
@@ -84,6 +86,20 @@ const SEVERITY_META: Record<
 // not a bug in what got stored, so filtering happens only at render time
 // (never touches what's persisted) — a defensive belt on top of the prompt
 // instruction, not a replacement for it.
+const OFFLINE_SUMMARY =
+  "Checked without AI: formatting, duplicate lines and layout. Typos, grammar and wording need AI.";
+
+/**
+ * Whether a stored analysis was written by a model (in the app or by an
+ * assistant over MCP). Told by its summary, not its findings: an AI run on a
+ * clean resume has a real summary and only lint findings, or none.
+ */
+export function isAiAnalysis(
+  analysis: DocumentAnalysisJSON | null | undefined
+): boolean {
+  return analysis?.v === 2 && analysis.summary !== OFFLINE_SUMMARY;
+}
+
 function isNoOpFinding(finding: DocumentFinding): boolean {
   return (
     !isAdviceOnly(finding) &&
@@ -237,6 +253,7 @@ export function DeepAnalysisPanel({
     atsAnalysis: stateAtsAnalysis,
   } = useJobPageContext();
 
+  const hasModel = useModelStore((s) => !!s.activeModelPair);
   const [view, setView] = useState<View>("summary");
   const [quickRefreshNonce, setQuickRefreshNonce] = useState(0);
 
@@ -284,17 +301,36 @@ export function DeepAnalysisPanel({
 
   const runPercent = useFakeProgress(isPending);
 
+  const rawAnalysis: DocumentAnalysisJSON | null = stateAtsAnalysis;
+
+  // Without a model an AI analysis can't be redone, so the check without AI
+  // must never replace it.
+  const canRun = hasModel || !isAiAnalysis(rawAnalysis);
+
   const onGenerate = async () => {
+    if (!canRun) return;
     const rendered = (await getRendered?.().catch(() => null)) ?? null;
-    generateDeepAnalysis({ resume, jobDetails: job?.details, rendered });
+    if (hasModel) {
+      generateDeepAnalysis({ resume, jobDetails: job?.details, rendered });
+      return;
+    }
+    // No AI: the same deterministic checks the AI run merges in
+    // (src/lib/proofread/lint.ts), on their own.
+    const findings = lintResume(resume, { jobDetails: job?.details, rendered });
+    const result: DocumentAnalysisJSON = {
+      v: 2,
+      findings,
+      summary: OFFLINE_SUMMARY,
+    };
+    saveToDb("ats", result);
+    setAtsAnalysis(result);
+    setView("summary");
   };
 
   useEffect(() => {
     if (runSignal > 0) void onGenerate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runSignal]);
-
-  const rawAnalysis: DocumentAnalysisJSON | null = stateAtsAnalysis;
 
   // Defense-in-depth: `rawAnalysis` is typed DocumentAnalysisJSON, but the
   // persisted-blob read path (src/lib/db/job.ts::getResumeByJobId) isn't
@@ -359,7 +395,7 @@ export function DeepAnalysisPanel({
         </article>
         <Button
           onClick={onGenerate}
-          disabled={isPending}
+          disabled={isPending || !canRun}
           variant="gradient"
           className="relative w-full overflow-hidden rounded-lg"
         >
@@ -562,7 +598,10 @@ export function DeepAnalysisPanel({
 
         <div className="flex flex-col gap-2">
           <span className="text-agent-on-surface-variant text-xs">
-            <ModelSelector />
+            <ModelSelector
+              needsAiLabel="Typos, grammar and wording need AI."
+              askAssistant="Run a Deep Analysis of my resume for this job in Udaan"
+            />
           </span>
           <Button
             onClick={onGenerate}
@@ -578,7 +617,11 @@ export function DeepAnalysisPanel({
                 className={cn(isPending && "animate-pulse")}
                 aria-hidden
               />
-              {isPending ? "Running Deep Analysis..." : "Run Deep Analysis"}
+              {isPending
+                ? "Running Deep Analysis..."
+                : hasModel
+                  ? "Run Deep Analysis"
+                  : "Check without AI"}
             </span>
           </Button>
         </div>
@@ -668,11 +711,18 @@ export function DeepAnalysisPanel({
         </p>
       ) : null}
 
+      {!hasModel && (
+        <ModelSelector
+          needsAiLabel="Typos, grammar and wording need AI."
+          askAssistant="Run a Deep Analysis of my resume for this job in Udaan"
+        />
+      )}
+
       <Button
         size="sm"
         variant="secondary"
         onClick={onGenerate}
-        disabled={isPending}
+        disabled={isPending || !canRun}
         className="inline-flex items-center gap-1.5 self-start rounded-lg"
       >
         <Icon

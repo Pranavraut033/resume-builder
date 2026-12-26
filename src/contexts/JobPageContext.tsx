@@ -642,6 +642,14 @@ export function JobPageProvider({
     });
   }, [data?.resume?.contentJson]);
 
+  // The analysis has no local edits to protect: adopt whatever a refetch
+  // brings, so one saved by an assistant is seen (and never overwritten by
+  // the check without AI, which looks at this state).
+  useEffect(() => {
+    const incoming = data?.resume?.atsAnalysis;
+    if (incoming) setAtsAnalysis(incoming);
+  }, [data?.resume?.atsAnalysis]);
+
   useEffect(() => {
     const incoming = data?.coverLetter?.contentText;
     if (incoming === undefined || incoming === lastSyncedCoverLetterRef.current)

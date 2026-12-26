@@ -3,7 +3,10 @@
 import { useEffect, useState } from "react";
 
 import { updateJobReaderPersona } from "@/actions/job";
-import { DeepAnalysisPanel } from "@/components/job/DeepAnalysisPanel";
+import {
+  DeepAnalysisPanel,
+  isAiAnalysis,
+} from "@/components/job/DeepAnalysisPanel";
 import { ModelSelector } from "@/components/ModelSelector";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
@@ -170,8 +173,17 @@ export function ReviewDrawer({
   onChangeReader,
 }: ReviewDrawerProps) {
   const activeModelPair = useModelStore((s) => s.activeModelPair);
-  const { resume, customization, job, fitCheck, setFitCheck, saveToDb } =
-    useJobPageContext();
+  const {
+    resume,
+    customization,
+    job,
+    fitCheck,
+    setFitCheck,
+    saveToDb,
+    atsAnalysis,
+  } = useJobPageContext();
+  // Without a model an AI review can't be redone, so it is kept as it is.
+  const keepsAiReview = !activeModelPair && isAiAnalysis(atsAnalysis);
   const [fitResult, setFitResult] = useState<FitCheckJSON | null>(null);
   // Each increase starts the document check (see DeepAnalysisPanel).
   const [documentRun, setDocumentRun] = useState(0);
@@ -208,6 +220,12 @@ export function ReviewDrawer({
   };
 
   const runReview = async () => {
+    // No AI: only the offline document check runs; the first impression
+    // (and any earlier one) stays as it is.
+    if (!activeModelPair) {
+      setDocumentRun((n) => n + 1);
+      return;
+    }
     setFitResult(null);
     const rendered = await getRendered();
     analyzeFit(
@@ -255,15 +273,22 @@ export function ReviewDrawer({
           {editingReader && (
             <ReaderEditor onDone={() => setEditingReader(false)} />
           )}
-          <ModelSelector />
+          <ModelSelector
+            needsAiLabel={
+              keepsAiReview
+                ? "Your AI review is kept. Running it again needs AI."
+                : "The first impression needs AI."
+            }
+            askAssistant={`Review my resume for ${job?.details?.job?.job_title ?? "this job"} in Udaan`}
+          />
           <button
             type="button"
             onClick={() => void runReview()}
-            disabled={!activeModelPair || fitLoading}
+            disabled={fitLoading || keepsAiReview}
             className={buttonClass}
           >
             <Icon name="target" className="h-4 w-4" />
-            Run review
+            {activeModelPair ? "Run review" : "Check without AI"}
           </button>
         </div>
 
