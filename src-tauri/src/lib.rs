@@ -8,12 +8,83 @@ use std::{
     time::{Duration, Instant},
 };
 
-use tauri::{Manager, WebviewUrl};
+use tauri::{Manager, Runtime, WebviewUrl};
 
 mod keychain;
 mod mcp_server;
 
 struct NextServerState(Mutex<Option<Child>>);
+
+/// Kills every server this app started and waits until each is gone. The next
+/// instance (a restart, an update) needs port 3009 free, or its bind races a
+/// still-open socket and the app exits before its window ever appears; and
+/// Windows can't replace the files of a program that is still running.
+fn stop_servers<R: Runtime>(app: &tauri::AppHandle<R>) {
+    if let Some(state) = app.try_state::<NextServerState>() {
+        if let Ok(mut guard) = state.0.lock() {
+            if let Some(mut child) = guard.take() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+    }
+    if let Some(state) = app.try_state::<mcp_server::McpTunnelState>() {
+        if let Ok(mut guard) = state.0.lock() {
+            if let Some(tunnel) = guard.take() {
+                tunnel.kill();
+            }
+        }
+    }
+    if let Some(state) = app.try_state::<mcp_server::McpServerState>() {
+        if let Ok(mut guard) = state.0.lock() {
+            if let Some(mut child) = guard.take() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+    }
+}
+
+/// Stops the servers when Tauri drops it, see `stop_servers_on_cleanup`.
+struct StopServersOnDrop<R: Runtime>(tauri::AppHandle<R>);
+
+impl<R: Runtime> tauri::Resource for StopServersOnDrop<R> {}
+
+impl<R: Runtime> Drop for StopServersOnDrop<R> {
+    fn drop(&mut self) {
+        stop_servers(&self.0);
+    }
+}
+
+/// On Windows the updater starts the installer and calls `process::exit`, so
+/// `RunEvent::Exit` never fires. Right before that it runs
+/// `cleanup_before_exit`, which drops the app's resources, this one included.
+fn stop_servers_on_cleanup<R: Runtime>(app: &tauri::AppHandle<R>) {
+    app.resources_table().add(StopServersOnDrop(app.clone()));
+}
+
+/// Name of the bundled Node binary: `node.exe` on Windows, `node` elsewhere.
+pub(crate) const NODE_EXE: &str = if cfg!(windows) { "node.exe" } else { "node" };
+
+/// On Windows, Tauri returns this path with a `\\?\` prefix, and Node cannot
+/// run a script from such a path. A no-op on other systems.
+pub(crate) fn bundled_resource_dir(app: &tauri::AppHandle) -> tauri::Result<PathBuf> {
+    Ok(dunce::simplified(&app.path().resource_dir()?).to_path_buf())
+}
+
+/// A `Command` that opens no console window on Windows. Closing that window
+/// would kill the server running in it.
+pub(crate) fn hidden_command(bin: &Path) -> Command {
+    #[allow(unused_mut)]
+    let mut command = Command::new(bin);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
 
 pub(crate) fn wait_for_local_server(host: &str, port: u16, timeout: Duration) -> bool {
     let address = format!("{host}:{port}");
@@ -61,7 +132,7 @@ fn spawn_bundled_next_server(
     // (better-sqlite3) a footgun — see docs/DEBUGGING.md). Instead
     // scripts/prepareTauriServer.mjs bundles the exact Node binary its own
     // build ran under, guaranteeing an ABI match by construction.
-    let node_bin = server_dir.join("node-bin").join("node");
+    let node_bin = server_dir.join("node-bin").join(NODE_EXE);
     if !node_bin.exists() {
         return Err(format!(
             "Bundled Node runtime not found at {}. Run `npm run tauri build` (which runs scripts/prepareTauriServer.mjs) rather than invoking cargo/tauri directly.",
@@ -77,7 +148,7 @@ fn spawn_bundled_next_server(
     let stdout_file = fs::File::create(log_file).map_err(|e| e.to_string())?;
     let stderr_file = stdout_file.try_clone().map_err(|e| e.to_string())?;
 
-    Command::new(&node_bin)
+    hidden_command(&node_bin)
         .arg("server.js")
         .current_dir(&server_dir)
         .env("HOSTNAME", "127.0.0.1")
@@ -157,10 +228,10 @@ fn sync_database_schema(resource_dir: &Path, db_path: &Path) -> Result<(), Strin
             )
         })?;
 
-    let node_bin = server_dir.join("node-bin").join("node");
+    let node_bin = server_dir.join("node-bin").join(NODE_EXE);
     let template_path = server_dir.join("app-template.db");
 
-    let output = Command::new(&node_bin)
+    let output = hidden_command(&node_bin)
         .arg("migrate-app-db.mjs")
         .arg(&template_path)
         .arg(db_path)
@@ -331,7 +402,7 @@ pub fn run() {
                     eprintln!("could not clear quarantine on own bundle: {e}");
                 }
 
-                let resource_dir = app.path().resource_dir().map_err(|_| {
+                let resource_dir = bundled_resource_dir(app.handle()).map_err(|_| {
                     io::Error::new(
                         io::ErrorKind::NotFound,
                         "could not resolve resource directory",
@@ -378,6 +449,7 @@ pub fn run() {
             // (mcp_server::mcp_server_start), in both dev and release.
             app.manage(mcp_server::McpServerState(Mutex::new(None)));
             app.manage(mcp_server::McpTunnelState(Mutex::new(None)));
+            stop_servers_on_cleanup(app.handle());
 
             let mut window_config = app
                 .config()
@@ -426,34 +498,43 @@ pub fn run() {
 
     app.run(|app_handle, event| {
         if let tauri::RunEvent::Exit = event {
-            if let Some(state) = app_handle.try_state::<NextServerState>() {
-                if let Ok(mut guard) = state.0.lock() {
-                    if let Some(mut child) = guard.take() {
-                        let _ = child.kill();
-                        // On restart (e.g. after an update install), a new process
-                        // spawns immediately and rebinds port 3009 — wait for the
-                        // old server to actually release it first, or the new
-                        // instance's bind can race a still-open socket and the
-                        // app exits before its window ever appears.
-                        let _ = child.wait();
-                    }
-                }
-            }
-            if let Some(state) = app_handle.try_state::<mcp_server::McpTunnelState>() {
-                if let Ok(mut guard) = state.0.lock() {
-                    if let Some(tunnel) = guard.take() {
-                        tunnel.kill();
-                    }
-                }
-            }
-            if let Some(state) = app_handle.try_state::<mcp_server::McpServerState>() {
-                if let Ok(mut guard) = state.0.lock() {
-                    if let Some(mut child) = guard.take() {
-                        let _ = child.kill();
-                        let _ = child.wait();
-                    }
-                }
-            }
+            stop_servers(app_handle);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The Windows updater's only call into the app before `process::exit` is
+    /// `cleanup_before_exit`, so that alone has to stop the servers.
+    #[test]
+    fn cleanup_before_exit_stops_the_servers() {
+        let (bin, args): (&str, &[&str]) = if cfg!(windows) {
+            ("ping", &["-n", "60", "127.0.0.1"])
+        } else {
+            ("sleep", &["60"])
+        };
+        let spawn = || {
+            Command::new(bin)
+                .args(args)
+                .stdout(Stdio::null())
+                .spawn()
+                .unwrap()
+        };
+        let app = tauri::test::mock_app();
+        app.manage(NextServerState(Mutex::new(Some(spawn()))));
+        app.manage(mcp_server::McpServerState(Mutex::new(Some(spawn()))));
+        app.manage(mcp_server::McpTunnelState(Mutex::new(None)));
+        stop_servers_on_cleanup(app.handle());
+        assert!(app.state::<NextServerState>().0.lock().unwrap().is_some());
+
+        app.handle().cleanup_before_exit();
+
+        // Taken out of the state only to be killed and waited for.
+        assert!(app.state::<NextServerState>().0.lock().unwrap().is_none());
+        let mcp = app.state::<mcp_server::McpServerState>();
+        assert!(mcp.0.lock().unwrap().is_none());
+    }
 }

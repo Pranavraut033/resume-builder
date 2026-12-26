@@ -64,18 +64,16 @@ function flush() {
   } catch {}
 }
 process.on("exit", flush);
-process.on("SIGTERM", () => {
-  flush();
-  process.exit(0);
-});
+// Not on SIGTERM: Windows ends the process without running any handler, and
+// everything only http.js needs would be missing from the bundle.
+setTimeout(() => process.exit(0), 1200).unref();
 `;
 
 // Loading src/mcp/http.ts's built output runs its top-level main() (opens
 // the DB, starts listening) as a side effect of require()ing it — that's
 // the whole point of the trace (it has to actually load the real require
-// graph), but it means this needs a scratch DB/port, and a deliberate kill
-// once the (synchronous, require-time) graph has settled rather than a
-// signal that the process would otherwise never send on its own.
+// graph), but it means this needs a scratch DB/port, and a deliberate exit
+// (the preload's timer) once the synchronous, require-time graph has settled.
 async function traceRuntimeDependencies(entryFiles, traceDir) {
   const preloadPath = path.join(traceDir, "trace-preload.cjs");
   await writeFile(preloadPath, TRACE_PRELOAD);
@@ -99,18 +97,9 @@ async function traceRuntimeDependencies(entryFiles, traceDir) {
       }
     );
 
-    // Give the (synchronous) require graph time to fully resolve before
-    // killing — this is trace-time settle, not a health check; http.js
-    // never exits on its own once its server is listening, but stdio.js
-    // DOES (stdin is /dev/null here, so its transport sees immediate EOF
-    // and exits cleanly well before this timeout) — `exit` only fires once
-    // and isn't replayed, so attaching the listener after an early exit
-    // already happened would hang this await forever. Check first.
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    if (child.exitCode === null && child.signalCode === null) {
-      child.kill("SIGTERM");
-      await new Promise((resolve) => child.once("exit", resolve));
-    }
+    // Both exit on their own: http.js through the preload's timer, stdio.js
+    // sooner (stdin is /dev/null, so its transport sees EOF).
+    await new Promise((resolve) => child.once("exit", resolve));
 
     if (existsSync(outputPath)) {
       for (const p of JSON.parse(await readFile(outputPath, "utf8"))) {
@@ -173,7 +162,7 @@ function packageRelativePathFor(resolvedFile) {
     }
     break;
   }
-  return segments.join("/");
+  return segments.join(path.sep); // matched against real paths below
 }
 
 // The end user isn't expected to have Node installed — Tauri's Rust side
@@ -189,9 +178,8 @@ function packageRelativePathFor(resolvedFile) {
 // strings ("arm64"/"x64") are the same across all three, so os.arch() needs
 // no translation. GitHub's windows-latest runner's bundled `tar` is bsdtar,
 // which reads .zip too, so this stays a single `tar` invocation either way.
-// Windows itself resolves an extension-less child-process path by trying
-// "<name>.exe" (see src-tauri/src/lib.rs's node_bin path, which is not
-// platform-branched) — untested on an actual Windows runner as of writing.
+// The Rust side starts it by its full name on each platform (NODE_EXE in
+// src-tauri/src/lib.rs).
 const NODE_DIST_PLATFORM = { darwin: "darwin", linux: "linux", win32: "win" };
 
 // Tauri's target arch (TAURI_ENV_ARCH, set for beforeBuildCommand) → Node's.

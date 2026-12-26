@@ -80,6 +80,7 @@ name = "app"
 version = "2.1.0"
 dependencies = [
  "base64 0.22.1",
+ "dunce",
  "keyring",
  "log",
  "rand 0.9.4",

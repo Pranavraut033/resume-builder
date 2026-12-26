@@ -2,7 +2,7 @@ use std::{
     fs,
     io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
-    process::{Child, Command, Stdio},
+    process::{Child, Stdio},
     sync::{mpsc, Mutex},
     thread,
     time::Duration,
@@ -10,7 +10,7 @@ use std::{
 
 use tauri::Manager;
 
-use crate::wait_for_local_server;
+use crate::{bundled_resource_dir, hidden_command, wait_for_local_server, NODE_EXE};
 
 /// Local port the bundled MCP HTTP transport (`src/mcp/http.ts`) listens on
 /// — matches that file's own `PORT` env fallback
@@ -119,7 +119,7 @@ fn find_bundled_node_bin(mcp_dir: &Path) -> Result<PathBuf, String> {
         .parent()
         .ok_or_else(|| "Could not resolve the MCP server's parent directory".to_string())?
         .join("node-bin")
-        .join("node");
+        .join(NODE_EXE);
     if !node_bin.exists() {
         return Err(format!(
             "Bundled Node runtime not found at {}. Run `npm run tauri build` (which runs scripts/prepareTauriServer.mjs) rather than invoking cargo/tauri directly.",
@@ -148,7 +148,7 @@ fn spawn_mcp_server(
     let stdout_file = fs::File::create(log_file).map_err(|e| e.to_string())?;
     let stderr_file = stdout_file.try_clone().map_err(|e| e.to_string())?;
 
-    let mut command = Command::new(&node_bin);
+    let mut command = hidden_command(&node_bin);
     command
         .arg(mcp_dir.join("http.js"))
         .env("PORT", port.to_string())
@@ -215,7 +215,7 @@ pub fn mcp_server_start(app: tauri::AppHandle) -> Result<u16, String> {
         ));
     }
 
-    let resource_dir = app.path().resource_dir().map_err(|e| e.to_string())?;
+    let resource_dir = bundled_resource_dir(&app).map_err(|e| e.to_string())?;
     let app_data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     fs::create_dir_all(&app_data_dir).map_err(|e| e.to_string())?;
     let logs_dir = app_data_dir.join("logs");
@@ -340,7 +340,7 @@ fn parse_tunnel_url(line: &str) -> Option<String> {
 /// would fill and block cloudflared.
 fn spawn_cloudflared(bin: &Path, log_path: &Path) -> Result<(Child, String), String> {
     let mut log = fs::File::create(log_path).map_err(|e| e.to_string())?;
-    let mut child = Command::new(bin)
+    let mut child = hidden_command(bin)
         .args(["tunnel", "--no-autoupdate", "--url"])
         .arg(format!("http://127.0.0.1:{MCP_TUNNEL_PORT}"))
         .stdout(Stdio::null())
@@ -389,7 +389,7 @@ pub fn mcp_tunnel_start(app: tauri::AppHandle) -> Result<String, String> {
         dead.kill();
     }
 
-    let resource_dir = app.path().resource_dir().map_err(|e| e.to_string())?;
+    let resource_dir = bundled_resource_dir(&app).map_err(|e| e.to_string())?;
     let app_data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     let logs_dir = app_data_dir.join("logs");
     fs::create_dir_all(&logs_dir).map_err(|e| e.to_string())?;
@@ -515,7 +515,7 @@ pub fn mcp_server_stdio_command(app: tauri::AppHandle) -> Result<McpStdioCommand
 }
 
 fn resolve_stdio_command(app: &tauri::AppHandle) -> Result<McpStdioCommand, String> {
-    let resource_dir = app.path().resource_dir().map_err(|e| e.to_string())?;
+    let resource_dir = bundled_resource_dir(app).map_err(|e| e.to_string())?;
     let mcp_dir = find_bundled_mcp_dir(&resource_dir)?;
     let node_bin = find_bundled_node_bin(&mcp_dir)?;
     let app_data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
@@ -559,7 +559,7 @@ pub fn install_mcp_launcher(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     let (path, content) = (
         dir.join("udaan-mcp.cmd"),
         format!(
-            "@echo off\r\nrem Written by Udaan on every launch - edits are overwritten.\r\nset \"DATABASE_URL={}\"\r\n\"{}\" \"{}\" %*\r\n",
+            "@echo off\r\nchcp 65001 >nul\r\nrem Written by Udaan on every launch - edits are overwritten.\r\nset \"DATABASE_URL={}\"\r\n\"{}\" \"{}\" %*\r\n",
             cmd.database_url, cmd.node_path, cmd.stdio_path
         ),
     );

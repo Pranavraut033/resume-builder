@@ -55,6 +55,11 @@
     "category": "Productivity",
     "shortDescription": "Local-first, AI-powered resume builder",
     "longDescription": "A privacy-focused desktop application for creating tailored resumes and cover letters using AI. All data stays local.",
+    "windows": {
+      "nsis": {
+        "installerHooks": "installer-hooks.nsh"
+      }
+    },
     "macOS": {
       "minimumSystemVersion": "12.0",
       "signingIdentity": "-",
