@@ -4,6 +4,10 @@ import { Prisma, Profile } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import {
+  SAMPLE_BASE_PROFILE,
+  SAMPLE_PROFILE_LABEL,
+} from "@/lib/sample/fixtures";
+import {
   normalizeEducation,
   normalizeSkills,
   ResumeJSON,
@@ -110,6 +114,23 @@ export async function updateProfile(
     updatedAt: new Date().toISOString(),
   };
   if (label !== undefined) data.label = label.trim() || "Profile";
+
+  // Someone wrote their own name into the sample profile: it is theirs now, so
+  // it must lose the label that "Remove sample" deletes by. Not named after
+  // them, because an autosave can land halfway through typing the name.
+  const name = resumeJson.header.name.trim();
+  if (name && name !== SAMPLE_BASE_PROFILE.header.name) {
+    const current =
+      data.label ??
+      (
+        await prisma.profile.findUnique({
+          where: { id },
+          select: { label: true },
+        })
+      )?.label;
+    if (current === SAMPLE_PROFILE_LABEL) data.label = "My profile";
+  }
+
   await prisma.profile.update({ where: { id }, data });
   return { success: true };
 }

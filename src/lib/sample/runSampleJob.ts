@@ -9,9 +9,9 @@
 
 import { useSyncExternalStore } from "react";
 
-import { getAllJobs, createJob, deleteJob, saveFitCheck } from "@/actions/job";
+import { getAllJobs, createJob, saveFitCheck } from "@/actions/job";
 import { createProfile, getAllProfiles } from "@/actions/profile";
-import { deleteSampleProfile } from "@/actions/sampleProfile";
+import { deleteSample } from "@/actions/sampleProfile";
 import { queryClient } from "@/components/AppShell";
 import { clearProfileSelection } from "@/hooks/useProfileSelection";
 
@@ -87,7 +87,9 @@ async function findSample(): Promise<SampleRef | null> {
     (p) => p.label === SAMPLE_PROFILE_LABEL
   );
   if (!profile) return null;
-  const [job] = await getAllJobs(profile.id);
+  const job = (await getAllJobs(profile.id)).find(
+    (j) => j.url === SAMPLE_JOB_URL
+  );
   return job ? { profileId: profile.id, jobId: job.id } : null;
 }
 
@@ -119,17 +121,29 @@ export async function runSampleJob(): Promise<number> {
   return jobId;
 }
 
-/** Deletes the sample job and profile and forgets the stored ids. */
-export async function removeSample(): Promise<void> {
+/** Looks the sample up again: after a restore the stored ids mean nothing. */
+export async function resyncSample(): Promise<void> {
+  writeRef(await findSample().catch(() => null));
+}
+
+/**
+ * Deletes the sample job and profile and forgets the stored ids. Returns true
+ * when the profile was kept because the user has made it their own.
+ */
+export async function removeSample(): Promise<boolean> {
+  let kept = false;
   const ref = readRef() ?? (await findSample());
   if (ref) {
-    // The job may already be gone (deleted by hand); the profile still has to go.
-    await deleteJob(ref.jobId).catch(() => undefined);
-    await deleteSampleProfile(ref.profileId);
-    if (localStorage.getItem("selected-profile-id") === String(ref.profileId)) {
+    const { profile } = await deleteSample(ref);
+    kept = profile === "kept";
+    if (
+      profile === "deleted" &&
+      localStorage.getItem("selected-profile-id") === String(ref.profileId)
+    ) {
       clearProfileSelection();
     }
   }
   writeRef(null);
   refreshQueries();
+  return kept;
 }

@@ -24,11 +24,13 @@ import { useToast } from "@/components/ui/ToastProvider";
 import { WhatsNewModal } from "@/components/WhatsNewModal";
 import { useAppUpdaterContext } from "@/contexts/AppUpdaterContext";
 import { useTheme } from "@/contexts/ThemeContext";
+import { clearProfileSelection } from "@/hooks/useProfileSelection";
 import { downloadFile } from "@/lib/download";
 import { openExternalUrl, SUPPORT_URL } from "@/lib/externalLink";
 import { isTauriContext } from "@/lib/keyStorage";
 import { createLogger } from "@/lib/logger";
 import { RELEASE_NOTES } from "@/lib/releaseNotes.generated";
+import { resyncSample } from "@/lib/sample/runSampleJob";
 import { useModelStore } from "@/store/modelStore";
 
 import packageJson from "../../../package.json";
@@ -137,6 +139,9 @@ export default function SettingsPage() {
       const result = await importAppData(parsed);
       if (result.success) {
         pushToast({ title: "Backup restored", variant: "success" });
+        // Row ids from before the restore can now belong to other rows.
+        await resyncSample();
+        clearProfileSelection();
         window.location.reload();
       } else {
         setBackupError(result.error || "Failed to restore backup.");

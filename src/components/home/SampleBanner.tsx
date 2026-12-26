@@ -29,7 +29,13 @@ export default function SampleBanner({
   const onRemove = async () => {
     setRemoving(true);
     try {
-      await removeSample();
+      if (await removeSample()) {
+        pushToast({
+          title: "Sample job removed, profile kept",
+          description:
+            "The sample profile was edited or used for another job. You can delete it on the Profile page.",
+        });
+      }
       router.push("/");
     } catch {
       setRemoving(false);
