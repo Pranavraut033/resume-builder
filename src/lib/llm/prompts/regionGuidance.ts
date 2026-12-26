@@ -7,7 +7,7 @@
  * gapless chronology, so the fragment states where it overrides rather than
  * leaving the model to pick silently.
  *
- * Content is condensed from ../../../../../interview-kb/playbooks/resume-playbook.md
+ * Content is condensed from ../../../../../_archived/interview-kb/playbooks/resume-playbook.md
  * (Part II — the German Lebenslauf). Firsthand hiring-manager claims are kept;
  * vendor-only and undated disagreements (photo, date of birth, signature block,
  * profile summary) are deliberately left out — the job ad decides those, and the
