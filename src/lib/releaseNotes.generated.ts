@@ -12,6 +12,22 @@ export interface ReleaseNoteEntry {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    "version": "2.2.0",
+    "date": "2026-12-27",
+    "summary": "Udaan now works without any AI, and your edits, sample and backups are safer.",
+    "bullets": [
+      "**New: use Udaan without AI.** Add jobs, save bookmarks, write your own cover letter and export the PDF. Anything that needs AI says so.",
+      "**New: check your resume without AI.** Review now finds formatting problems and repeated lines, and compares keywords, with nothing connected.",
+      "**New: see if your assistant is connected.** Udaan shows it for Claude Desktop and Codex, and gives you ready-made requests to copy.",
+      "**Changed: enter your Ollama address again** if you use a custom one. The standard address needs nothing.",
+      "**Fixed: changes your assistant makes are kept.** An open resume or profile now picks them up instead of saving over them. The same goes for a second Udaan window.",
+      "**Fixed: removing the sample** can no longer delete your own jobs or profile.",
+      "**Fixed: large backups** can be restored, up to 500 MB.",
+      "**Fixed: starting and updating on Windows.** If your current version doesn't open, download and run the new installer yourself.",
+      "**Security: websites can't reach Udaan's local server** by pretending to be your own computer."
+    ]
+  },
+  {
     "version": "2.1.0",
     "date": "2026-12-22",
     "summary": "A tidier app: less clutter, the same look on every screen, and smoother loading.",

@@ -2,6 +2,36 @@
 
 All notable changes to this project are documented in this file.
 
+## [2.2.0] - 2026-12-27
+
+### Added
+
+- Jobs, bookmarks and cover letters work with no AI set up: a job is saved with a typed title and company and a copy of the base resume, bookmarks use the page's own title and text, and "Write it myself" starts an empty cover letter ([efa4a06])
+- Editable job title and company fields on the Add job page; typed values win over what the model parses ([efa4a06])
+- "Check without AI" in the Review drawer runs the offline document checks. An existing AI review is never overwritten without a model ([5ba1130])
+- The header and Settings show whether Claude Desktop or Codex is connected, and spots that need AI offer a ready-made request to copy ([7590964], [efa4a06])
+
+### Changed
+
+- "Use for new jobs" in the customization panel is now "Use as default" ([e405778])
+- The Ollama address is stored outside the OS keychain. A custom address saved by an earlier version is not carried over and must be entered again ([db5cd48])
+- Bookmark cards show the full job description in a section that opens on click ([efa4a06])
+- Upgraded Next.js to 16.5.3 ([3e23f4a])
+
+### Fixed
+
+- Windows: the bundled servers are started by the right file name and path and without a console window, and are stopped before an update replaces their files ([d7b372e])
+- Edits made by a connected assistant or in another window are picked up by an open editor instead of being overwritten by its next save ([8945c46])
+- Removing the sample could delete real data; it now deletes only the untouched sample job and profile ([7edbcb8])
+- Restoring large backups failed; files up to 500 MB now work ([5505138])
+- "Test connection" saves the typed address and key first, so it no longer tests the old ones ([db5cd48])
+- Missing gaps below page headers, the profile sidebar scrolling out of view, and old drafts counted as applied on the Jobs page ([858dc2c])
+- Landing site: new contact email, and the postal address moved to an imprint page ([88f52c9])
+
+### Security
+
+- The local server refuses requests with an unknown `Host` header, which closes a DNS-rebinding hole that let a website call it ([418ef8e])
+
 ## [2.1.0] - 2026-12-22
 
 ### Added
