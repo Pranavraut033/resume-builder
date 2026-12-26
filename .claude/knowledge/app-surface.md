@@ -130,9 +130,13 @@ tailored resume, cover letter, Fit Check, Deep Analysis; all parsed by their zod
   `{ profileId, jobId }` (read with `useSampleRef()`); the DB, not the key, decides whether a sample exists.
 - "Try a sample" shows a 4-step list (Read the job, Tailor the resume, Write the cover letter, Check it) for
   about 2 seconds, then routes to `/job/<id>`. It does not change the selected profile.
-- `removeSample()` deletes the job (`deleteJob`) and the profile, clears `udaan.sample` and the stored profile
-  selection if it pointed at the sample. The profile goes through `deleteSampleProfile` (a server action that
-  only matches the sample label) because `deleteProfile` refuses to delete the last profile.
+- `removeSample()` calls `deleteSample({ profileId, jobId })`, then clears `udaan.sample` and, only if the profile
+  was really deleted, the stored profile selection. The ids can point at real rows, so the action deletes the job
+  only with `SAMPLE_JOB_URL`, and the profile only with the sample label, `updatedAt` = `createdAt` (never edited), no resume rules
+  and no other job. A kept profile is relabelled "My profile" and the banner says so in a toast.
+  (`deleteProfile` can't be used: it refuses to delete the last profile.)
+- `updateProfile` relabels a sample profile to "My profile" once its name is someone else's, so it stops being the
+  sample. A successful restore calls `resyncSample()` and `clearProfileSelection()`: old ids mean nothing after it.
 - `home/SampleBanner.tsx` ("This is sample data." + Remove sample) shows on the dashboard and on the sample
   job page while the key exists.
 
@@ -171,6 +175,14 @@ mid-generation loses it silently. Fine for one job in flight at a time on a loca
 - **TanStack Query** wraps Server Action calls — `useQuery`/`useMutation`, `QueryClientProvider` in
   `AppShell.tsx`. `@tanstack/react-table` (`useReactTable`) drives list views (`ui/Table.tsx`,
   `JobTableClient.tsx`).
+- **Changes made elsewhere** (MCP, a second window): queries refetch on window `focus` as well as
+  `visibilitychange` (`focusManager` in `AppShell.tsx`). An editor that copies query data into its own state must
+  adopt newer data when nothing is waiting to be saved, or its next save writes the old copy back. `/profile`
+  remounts its provider (Undo is cleared); `JobPageContext` adopts resume text (as a history entry), cover letter
+  and look. After an own save, bring the query cache up to date too, or that stale copy is adopted as "newer", and
+  ignore `updatedAt` when comparing. A field that commits on blur must not commit an unchanged value.
+  Known gap: a change made elsewhere while this window stays focused is not seen until the next focus or save, so an
+  edit in between still overwrites it (no polling, no `updatedAt` check on write).
 - **Zustand** (`src/store/`): `modelStore.ts` (selected provider/model + per-model reasoning-effort,
   temperature, top-p), `notificationStore.ts`, `bookmarkQueueStore.ts`, `mcpServerStore.ts`.
 - **React context** (`src/contexts/`): `JobPageContext.tsx`, `ResumeEditorContext.tsx`, `ProfileCanvasProvider.tsx`, `ThemeContext.tsx`, `AppUpdaterContext.tsx`. `ResumeEditorContext` (`useResumeEditor()`) is the slice the canvas, engine, inline fields and `SectionOutlinePanel` read: `resume`, `customization`, `contentType`, `historyRef`, `updateResumeState`, `updateCustomizationState`, `undoResume`, `redoResume`. `JobPageProvider` and `ProfileCanvasProvider` both provide it; job-only state stays in `useJobPageContext()`, and `useJobPageContextOptional()` is null outside a job page (`DocumentCanvas` skips the cover letter, `PageFillHint` renders nothing). Resume edits on both pages go through `InlineEditProvider` → `updateResumeState`.

@@ -15,7 +15,8 @@
  *
  * Runs the app's real prompt templates and domain ops against a real local
  * Ollama server, using real profile/resume/job data pulled from dev.db —
- * no mocking. Skips automatically when Ollama isn't reachable (e.g. CI).
+ * no mocking. Skips automatically when Ollama isn't reachable (e.g. CI),
+ * but fails 5 tests when Ollama runs without the MODEL below: pull the model, it's not a bug.
  */
 import Database from "better-sqlite3";
 import path from "path";

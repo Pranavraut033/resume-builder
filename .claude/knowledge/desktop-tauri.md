@@ -172,7 +172,31 @@ via `$GITHUB_ENV` when non-empty: a blank-but-set `APPLE_ID` would make Tauri at
 Secret names and setup: `docs/DISTRIBUTION.md`.
 `npm run tauri` wraps the Tauri CLI with `dotenv-cli -e .env`, so Tauri commands get repo env vars.
 
-## Content Security Policy
+**Windows paths.** Start the bundled Node through `NODE_EXE`, `bundled_resource_dir()` and `hidden_command()` in
+`lib.rs`: the file is `node.exe` there, Tauri's resource path carries a `\\?\` prefix that Node can't run a script
+from, and a plain `Command` opens a console window that kills the server when closed. Not yet tried on a real
+Windows PC (2026-12).
+
+**Stopping the servers.** `stop_servers()` in `lib.rs` kills and waits for the Next, MCP and tunnel processes. It runs on
+`RunEvent::Exit` and, through a resource dropped by Tauri's `cleanup_before_exit()`, right before the Windows updater
+starts the installer: the updater calls `process::exit` there, so `RunEvent::Exit` never fires. A new child process
+must be added to it, or it keeps its files locked and its port taken during an update.
+`node.exe` started by a connected assistant (`udaan-mcp.cmd`) or left by a second Udaan window is not our child, so
+`src-tauri/installer-hooks.nsh` (`NSIS_HOOK_PREINSTALL`) stops everything running from the install's `resources`
+folder before files are copied (it first runs the template's own "Udaan is running" check, so Cancel stops nothing).
+The hook ships in the new installer, so it also helps updates started from older versions. The assistant loses its
+Udaan tools until it reconnects. Not yet compiled or run on Windows (2026-12): run `build.yml` by hand to compile it
+and get a test installer, because `canary.yml` builds macOS only.
+
+**Windows users on v2.1.0 or older** probably need a manual download: read from the code (not tried on a PC), those
+versions don't start far enough to update themselves.
+
+## Content Security Policy and Host check
+
+`src/proxy.ts` also refuses (403) any `Host` other than `127.0.0.1` or `localhost`: without it a website can point
+its own domain at this machine (DNS rebinding) and call every Server Action. Its `matcher` must stay anchored, since a
+path the matcher skips skips the check. A missing `Host` is allowed: `next/image` fetches `/logo.png` through the
+proxy with no headers, and browsers always send one.
 
 `src/proxy.ts` — **not** `next.config.ts`'s `headers()` — sets a per-request CSP with a fresh nonce. The App
 Router needs `script-src` to allow its own inline RSC/hydration scripts, and a nonce permits that without
