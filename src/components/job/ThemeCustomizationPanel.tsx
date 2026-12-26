@@ -757,7 +757,7 @@ const ThemeCustomizationPanel: React.FC = () => {
           className="flex-1"
           onClick={setAsDefault}
         >
-          Use for new jobs
+          Use as default
         </Button>
         {hasDivergedFromTemplateDefaults && (
           <Button
