@@ -64,8 +64,10 @@ function NewJobPageInner() {
     if (bookmarkJob?.description && !description) {
       setDescription(bookmarkJob.description);
     }
+    // Once per bookmark: a refetch (every return to the window) must not refill
+    // a description the user has just cleared.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bookmarkJob]);
+  }, [bookmarkJob?.id]);
 
   const { activeModelPair: selectedModel } = useModelStore();
   const [currentSelectedProvider, currentSelectedModel] = selectedModel ?? [];

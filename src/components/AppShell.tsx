@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  focusManager,
   QueryClient,
   QueryClientProvider,
   useQuery,
@@ -29,6 +30,21 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 export const queryClient = new QueryClient();
+
+// TanStack only listens to visibilitychange, which never fires when the user
+// comes back from another window (an assistant, a second app window) that did
+// not fully cover this one.
+if (typeof window !== "undefined") {
+  focusManager.setEventListener((onFocus) => {
+    const listener = () => onFocus();
+    window.addEventListener("visibilitychange", listener);
+    window.addEventListener("focus", listener);
+    return () => {
+      window.removeEventListener("visibilitychange", listener);
+      window.removeEventListener("focus", listener);
+    };
+  });
+}
 
 export default function AppShell({ children }: AppShellProps) {
   return (

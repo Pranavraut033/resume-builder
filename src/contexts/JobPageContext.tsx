@@ -1,7 +1,11 @@
 "use client";
 
 import { Customization } from "@prisma/client";
-import { RefetchOptions, useMutation } from "@tanstack/react-query";
+import {
+  RefetchOptions,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { deepClone } from "fast-json-patch";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -127,6 +131,7 @@ export function JobPageProvider({
     jobId,
     serverData
   );
+  const queryClient = useQueryClient();
   const params = useSearchParams();
   const queryContentType = params.get("contentType");
   const router = useRouter();
@@ -236,6 +241,13 @@ export function JobPageProvider({
       await updateCustomizationAction(pending.values);
       lookErrorToastedRef.current = false;
       if (--lookInFlightRef.current === 0) setCustomizationSaveState("saved");
+      // Keep the page's stored copy current, or the adopt effect below would
+      // take the old look for a change made elsewhere.
+      queryClient.setQueryData(
+        [pending.type, jobId],
+        (old: JobPageData[EditorContentType] | undefined) =>
+          old ? { ...old, customizations: pending.values } : old
+      );
     } catch (err) {
       lookInFlightRef.current--;
       // Not saved: forget that we called it saved and keep it queued, so the
@@ -253,7 +265,7 @@ export function JobPageProvider({
         });
       }
     }
-  }, [pushToast]);
+  }, [jobId, pushToast, queryClient]);
 
   useEffect(() => {
     looksRef.current[contentType] = customization;
@@ -262,11 +274,44 @@ export function JobPageProvider({
       savedLooksRef.current[contentType] = customization; // baseline
       return;
     }
-    if (!customization.id || areJsonValuesEqual(customization, saved)) return;
+    if (!customization.id) return;
+    if (areJsonValuesEqual(customization, saved)) {
+      // Changed and changed back before the save: drop the queued save.
+      if (pendingLookRef.current?.type === contentType) {
+        clearTimeout(lookTimerRef.current);
+        pendingLookRef.current = null;
+      }
+      return;
+    }
     pendingLookRef.current = { type: contentType, values: customization };
     clearTimeout(lookTimerRef.current);
     lookTimerRef.current = setTimeout(flushCustomization, 600);
   }, [customization, contentType, flushCustomization]);
+
+  // Adopt a look that changed outside this page (an assistant, another
+  // window), or the next style edit here would save the old look over it.
+  // Declared after the autosave effect, which queues a local edit first.
+  useEffect(() => {
+    if (pendingLookRef.current || lookInFlightRef.current > 0) return;
+    for (const type of ["resume", "coverLetter"] as const) {
+      const incoming = data?.[type]?.customizations;
+      const saved = savedLooksRef.current[type];
+      if (!incoming) continue;
+      // Every save bumps updatedAt, so our own save would look like a change
+      // and remount the cover letter editor under the user's caret.
+      if (
+        saved &&
+        areJsonValuesEqual(
+          { ...incoming, updatedAt: null },
+          { ...saved, updatedAt: null }
+        )
+      )
+        continue;
+      savedLooksRef.current[type] = incoming;
+      looksRef.current[type] = incoming;
+      if (type === contentType) setCustomization(incoming);
+    }
+  }, [data, contentType]);
 
   // Flush a pending save when switching resume/cover letter and on unmount.
   useEffect(
@@ -582,13 +627,18 @@ export function JobPageProvider({
     if (!incoming || areJsonValuesEqual(incoming, lastSyncedResumeRef.current))
       return;
 
+    // Outside the updater, which React's StrictMode runs twice.
+    const lastSynced = lastSyncedResumeRef.current;
+    lastSyncedResumeRef.current = incoming;
     setResumeState((prev) => {
-      const hasLocalEdits = !areJsonValuesEqual(
-        prev,
-        lastSyncedResumeRef.current
-      );
-      lastSyncedResumeRef.current = incoming;
-      return hasLocalEdits ? prev : deepClone(incoming);
+      const hasLocalEdits = !areJsonValuesEqual(prev, lastSynced);
+      if (hasLocalEdits) return prev;
+      // In the history too, or the next Undo would step from the old text and
+      // drop this change. Deferred for the reason given in updateResumeState.
+      queueMicrotask(() => {
+        historyRef.current.addEntry(incoming, "Changed outside this page");
+      });
+      return deepClone(incoming);
     });
   }, [data?.resume?.contentJson]);
 
@@ -597,11 +647,9 @@ export function JobPageProvider({
     if (incoming === undefined || incoming === lastSyncedCoverLetterRef.current)
       return;
 
-    updateCoverLetterState((prev) => {
-      const hasLocalEdits = prev !== lastSyncedCoverLetterRef.current;
-      lastSyncedCoverLetterRef.current = incoming;
-      return hasLocalEdits ? prev : incoming;
-    });
+    const lastSynced = lastSyncedCoverLetterRef.current;
+    lastSyncedCoverLetterRef.current = incoming;
+    updateCoverLetterState((prev) => (prev === lastSynced ? incoming : prev));
   }, [data?.coverLetter?.contentText]);
 
   const isDirtyCoverLetter = useMemo(() => {

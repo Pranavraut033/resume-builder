@@ -46,18 +46,22 @@ export function InlineField({
 }: InlineFieldProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(value);
+  // `value` can be replaced by a refetch while the field is open. Compare with
+  // what editing started from, or an untouched draft would undo that change.
+  const startValue = useRef(value);
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
 
   const startEdit = useCallback(() => {
     if (disabled) return;
     setDraft(value);
+    startValue.current = value;
     setIsEditing(true);
   }, [disabled, value]);
 
   const commit = useCallback(() => {
     setIsEditing(false);
-    if (draft !== value) onChange(draft);
-  }, [draft, onChange, value]);
+    if (draft !== startValue.current) onChange(draft);
+  }, [draft, onChange]);
 
   const cancel = useCallback(() => {
     setIsEditing(false);

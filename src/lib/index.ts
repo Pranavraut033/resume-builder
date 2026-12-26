@@ -1,3 +1,5 @@
+import type { ResumeJSON } from "@/types/resume";
+
 type JsonPrimitive = string | number | boolean | null | Date;
 type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
 
@@ -30,6 +32,27 @@ export function toStableJsonString(value: JsonValue): string {
 
 export function areJsonValuesEqual(a: JsonValue, b: JsonValue): boolean {
   return toStableJsonString(a) === toStableJsonString(b);
+}
+
+/**
+ * What a stored profile and its open editor must agree on. A row reads back
+ * with "" stored as null, no section layout and its label attached; none of
+ * that is a change made elsewhere.
+ */
+export function comparableProfile(resume: ResumeJSON): string {
+  return toStableJsonString(
+    JSON.parse(
+      JSON.stringify(resume, (key, value) =>
+        key === "label" ||
+        key === "sectionLayout" ||
+        value === "" ||
+        value === null ||
+        (Array.isArray(value) && value.length === 0)
+          ? undefined
+          : value
+      )
+    )
+  );
 }
 
 export function simpleI32HashString(input: string): number {

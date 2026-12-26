@@ -30,6 +30,7 @@ import { useToast } from "@/components/ui/ToastProvider";
 import { ProfileCanvasProvider } from "@/contexts/ProfileCanvasProvider";
 import { useProfileQuery } from "@/hooks/useProfileQuery";
 import { useProfileSelection } from "@/hooks/useProfileSelection";
+import { comparableProfile } from "@/lib";
 import { downloadFile } from "@/lib/download";
 import { createLogger } from "@/lib/logger";
 import { generateResumeTXT } from "@/lib/txtExport";
@@ -70,7 +71,8 @@ function ProfileEditor({
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
 
-  // `n` remounts the provider (fresh history) when an import replaces the resume.
+  // `n` remounts the provider (fresh history) when an import or a change made
+  // elsewhere replaces the resume.
   const [seed, setSeed] = useState({ resume: initial, n: 0 });
   const latest = useRef(initial);
   const pending = useRef<ResumeJSON | null>(null);
@@ -103,6 +105,8 @@ function ProfileEditor({
       toasted.current = false;
       setSaveState(pending.current ? "pending" : "saved");
       void queryClient.invalidateQueries({ queryKey: ["profiles"] });
+      // Also drops a refetch that read the row before this save.
+      void queryClient.invalidateQueries({ queryKey: ["profile", profileId] });
     } catch (error) {
       logger.error("Error saving profile", { error });
       pending.current ??= next; // keep it so Retry / the next edit saves it
@@ -131,7 +135,16 @@ function ProfileEditor({
 
   const handleChange = useCallback(
     (next: ResumeJSON) => {
+      const previous = latest.current;
       latest.current = next;
+      // A bullet list commits on every blur. Saving an unchanged copy could
+      // overwrite a newer row whose refetch is still on its way.
+      if (
+        !pending.current &&
+        !saving.current &&
+        comparableProfile(next) === comparableProfile(previous)
+      )
+        return;
       pending.current = next;
       setSaveState("pending");
       // Keep the cache current so coming back to this profile seeds fresh data.
@@ -145,6 +158,16 @@ function ProfileEditor({
     },
     [flush, profileId, queryClient]
   );
+
+  // Adopt a profile that changed elsewhere (an assistant, another window), or
+  // the next edit here would save this page's old copy over it.
+  useEffect(() => {
+    if (pending.current || saving.current) return;
+    if (comparableProfile(initial) === comparableProfile(latest.current))
+      return;
+    latest.current = initial;
+    setSeed((s) => ({ resume: initial, n: s.n + 1 }));
+  }, [initial]);
 
   const handleImport = (imported: ResumeJSON) => {
     setSeed((s) => ({ resume: imported, n: s.n + 1 }));
