@@ -7,7 +7,6 @@ import Ats from '../components/sections/Ats.astro';
 import Regions from '../components/sections/Regions.astro';
 import CoverLetters from '../components/sections/CoverLetters.astro';
 import Mcp from '../components/sections/Mcp.astro';
-import HowItWorks from '../components/sections/HowItWorks.astro';
 import Comparison from '../components/sections/Comparison.astro';
 import Faq from '../components/sections/Faq.astro';
 import FinalCta from '../components/sections/FinalCta.astro';
@@ -51,7 +50,6 @@ const jsonLd = [
   <Regions />
   <CoverLetters />
   <Mcp />
-  <HowItWorks />
   <Comparison />
   <Faq limit={6} />
   <FinalCta />
@@ -59,35 +57,6 @@ const jsonLd = [
 
 <script>
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  // Scroll engine: writes viewport progress (0–1) to --sp on each
-  // [data-scroll] element ("pin" variant scrubs across the pinned stage).
-  // Header elevation + document scroll progress (--dp) live in Base.astro
-  // since every page needs them; this script only drives index-page effects.
-  const tracked = reduced ? [] : [...document.querySelectorAll<HTMLElement>('[data-scroll]')];
-  let ticking = false;
-
-  const update = () => {
-    ticking = false;
-    const vh = window.innerHeight;
-    for (const el of tracked) {
-      const r = el.getBoundingClientRect();
-      const p =
-        el.dataset.scroll === 'pin'
-          ? -r.top / Math.max(1, r.height - vh)
-          : (vh - r.top) / (vh + r.height);
-      el.style.setProperty('--sp', Math.min(1, Math.max(0, p)).toFixed(4));
-    }
-  };
-  const onScroll = () => {
-    if (!ticking) {
-      ticking = true;
-      requestAnimationFrame(update);
-    }
-  };
-  window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', onScroll, { passive: true });
-  update();
 
   // Scroll reveal — only armed when motion is allowed
   if (!reduced) {
@@ -176,78 +145,5 @@ const jsonLd = [
     stage.addEventListener('pointerleave', () => aim(0, 0));
     stage.addEventListener('pointercancel', () => aim(0, 0));
     magnet.addEventListener('focus', () => magnet.matches(':focus-visible') && aim(0, 0));
-  }
-
-  // How-it-works: the step nearest viewport center drives the sticky
-  // visual. Discrete state change, so it runs under reduced motion too
-  // (transitions are disabled there in CSS).
-  const visual = document.getElementById('how-visual');
-  const stepEls = [...document.querySelectorAll('.how-step')];
-  if (stepEls.length) {
-    const stepIO = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          const i = stepEls.indexOf(entry.target);
-          if (visual) visual.dataset.state = String(i);
-          stepEls.forEach((s, j) => s.classList.toggle('active', j === i));
-        }
-      },
-      { rootMargin: '-45% 0px -45% 0px' }
-    );
-    stepEls.forEach((s) => stepIO.observe(s));
-  }
-
-  // Signature interaction: the hero diff types tailored lines, one pair at a time.
-  // The first pair is server-rendered, so no-JS and reduced-motion get a static diff.
-  const pairs = [
-    {
-      del: 'Responsible for various web development tasks.',
-      add: 'Rebuilt the checkout flow in React and TypeScript, halving page-load time.',
-      meta: 'react · typescript · performance',
-    },
-    {
-      del: 'Worked with databases and APIs.',
-      add: 'Designed the PostgreSQL schema and REST APIs behind three customer-facing products.',
-      meta: 'postgresql · rest apis · ownership',
-    },
-    {
-      del: 'Team player with good communication skills.',
-      add: 'Mentored two junior engineers and ran weekly architecture reviews.',
-      meta: 'mentorship · leadership · communication',
-    },
-  ];
-
-  const delEl = document.getElementById('diff-del');
-  const addEl = document.getElementById('diff-add');
-  const metaEl = document.getElementById('diff-meta');
-
-  if (!reduced && delEl && addEl && metaEl) {
-    let pair = 0;
-    let i = 0;
-    const TYPE_MS = 24;
-    const HOLD_MS = 2800;
-
-    const type = () => {
-      const { add } = pairs[pair];
-      if (i <= add.length) {
-        addEl.textContent = add.slice(0, i);
-        i += 1;
-        setTimeout(type, TYPE_MS);
-      } else {
-        setTimeout(next, HOLD_MS);
-      }
-    };
-
-    const next = () => {
-      pair = (pair + 1) % pairs.length;
-      i = 0;
-      delEl.textContent = pairs[pair].del;
-      metaEl.textContent = pairs[pair].meta;
-      type();
-    };
-
-    addEl.textContent = '';
-    type();
   }
 </script>

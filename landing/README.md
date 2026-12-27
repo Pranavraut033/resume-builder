@@ -17,7 +17,7 @@ npm run preview   # preview the production build locally
 
 - Static output only (`output: 'static'` in `astro.config.mjs`) — no SSR, no backend.
 - Pages (`src/pages/`) are composed from section components in `src/components/sections/`
-  (Hero, Features, Ats, CoverLetters, HowItWorks, Comparison, Faq, Stats, Mcp, FinalCta,
+  (Hero, Features, Ats, CoverLetters, Comparison, Faq, Stats, Mcp, FinalCta,
   etc.) — one file per landing-page section, not one monolithic page.
 - `src/content/blog/` is an Astro content collection (`src/content.config.ts`) rendered at
   `/blog` and `/blog/[...slug]`; `/faq` reads `src/data/faqs.ts`.
@@ -27,9 +27,8 @@ npm run preview   # preview the production build locally
   the boundary.
 - Fonts are self-hosted via Fontsource: Instrument Serif (display), Geist Sans (body),
   Geist Mono (diff/code) — Geist matches the app's typography.
-- Scroll interactions (pinned hero, word-by-word hook reveal, sticky how-it-works
-  walkthrough) run off one vanilla-JS rAF handler writing `--sp`/`--dp` custom properties;
-  everything is gated on `.motion-ok`, so no-JS and reduced-motion get a static page.
+- The header progress line runs off one vanilla-JS rAF handler writing `--dp`; section
+  reveals use an IntersectionObserver. Everything is gated on `.motion-ok`, so no-JS and reduced-motion get a static page.
 - `Media.astro` (`src/lib/media.ts`) resolves `name` to a real screenshot/clip under
   `public/screenshots/` at build time; real media now exists for most sections, and the
   dashed-frame placeholder only renders as a fallback when a named file is missing.

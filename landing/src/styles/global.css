@@ -29,6 +29,7 @@
   --del: #a40e26;
   --del-soft: #ffebe9;
   --warn: #9a6700;
+  --flight: #a16207; /* the plane: accent-2 darkened to stay visible on white */
 }
 
 [data-theme="dark"] {
@@ -45,6 +46,7 @@
   --del: #f85149;
   --del-soft: rgba(248, 81, 73, 0.14);
   --warn: #d29922;
+  --flight: #eab308; /* --color-blocky-500 */
 }
 
 @theme inline {
@@ -85,10 +87,13 @@
   --color-term-del: #f85149;
   --color-term-del-soft: rgba(248, 81, 73, 0.12);
 
-  /* Display scale: the headline is the layout. The svh term keeps the pinned
-     hero inside one viewport on short windows. */
+  /* Display scale: the headline is the layout. The svh term keeps it
+     inside one viewport on short windows. */
   --text-display: clamp(2.75rem, min(7.5vw, 17svh), 6.5rem);
   --text-display--line-height: 0.98;
+  /* Home hero: a step below display, so the flight path fits the first screen. */
+  --text-hero: clamp(2.75rem, min(6.4vw, 11.5svh), 5.5rem);
+  --text-hero--line-height: 0.98;
   --text-title: clamp(2rem, 3.6vw, 3.25rem);
   --text-title--line-height: 1.05;
   --container-site: 72rem;
@@ -133,19 +138,8 @@ body {
   box-shadow: 0 0 0 0 var(--accent-deep);
 }
 
-/* Typewriter caret */
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
-}
-.caret {
-  animation: blink 1s step-end infinite;
-}
-
 /* ── Scroll choreography ─────────────────────────────────────────────────
-   A rAF handler writes viewport progress (0–1) into --sp on each
-   [data-scroll] element and document progress into --dp on <html>.
+   A rAF handler in Base.astro writes document progress (0–1) into --dp on <html>.
    Everything motion-related is gated on .motion-ok (absent without JS or
    under prefers-reduced-motion), so the resting page is the final, fully
    readable state. */
@@ -183,80 +177,6 @@ body {
 }
 .reveal-3 {
   transition-delay: 0.2s;
-}
-
-/* Pinned hero (desktop): the terminal card settles from a 3D tilt while
-   the copy drifts, scrubbed by scroll */
-@media (min-width: 64rem) and (min-height: 46rem) {
-  .motion-ok #hero-stage {
-    height: 165svh;
-  }
-  .motion-ok #hero-stage .pin-content {
-    position: sticky;
-    top: 0;
-    display: grid;
-    align-items: center;
-    min-height: 100svh;
-  }
-  .motion-ok .tilt-wrap {
-    perspective: 1400px;
-  }
-  .motion-ok .tilt-card {
-    transform: rotateX(calc((1 - var(--sp, 1)) * 9deg))
-      rotateY(calc((1 - var(--sp, 1)) * -9deg))
-      scale(calc(1 + (1 - var(--sp, 1)) * 0.04));
-    will-change: transform;
-  }
-  .motion-ok .hero-copy {
-    translate: 0 calc(var(--sp, 0) * -16px);
-  }
-}
-
-/* How-it-works walkthrough: sticky visual crossfades between step panes */
-.how-pane {
-  opacity: 0;
-  transform: translateY(12px) scale(0.985);
-  transition:
-    opacity 0.45s ease,
-    transform 0.45s ease;
-}
-#how-visual[data-state="0"] [data-pane="0"],
-#how-visual[data-state="1"] [data-pane="1"],
-#how-visual[data-state="2"] [data-pane="2"],
-#how-visual[data-state="3"] [data-pane="3"] {
-  opacity: 1;
-  transform: none;
-}
-
-.how-step .step-chip {
-  transition:
-    background-color 0.3s ease,
-    border-color 0.3s ease,
-    color 0.3s ease;
-}
-.how-step.active .step-chip {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
-@media (min-width: 64rem) {
-  .motion-ok .how-step {
-    opacity: 0.35;
-    transition: opacity 0.4s ease;
-  }
-  .motion-ok .how-step.active {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .caret {
-    animation: none;
-  }
-  .how-pane,
-  .how-step .step-chip {
-    transition: none;
-  }
 }
 
 /* ── Section eyebrow / icon accent ───────────────────────────────────────
@@ -380,59 +300,6 @@ body {
 .prose th {
   color: var(--fg);
   font-weight: 600;
-}
-
-/* ── Backdrop effects ─────────────────────────────────────────────────────
-   Keyed off the existing --sp/--dp scroll-progress custom properties, both
-   gated behind .motion-ok so the no-JS / reduced-motion resting state is
-   the final, readable page with the backdrop simply static or absent. */
-.backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-}
-/* Every section holding a .backdrop needs to be its positioning context. */
-#how {
-  position: relative;
-}
-
-/* How it works — flight path drawn down the gutter, plane glyph riding
-   the same stroke-dashoffset progress via offset-path. */
-.backdrop-flightpath {
-  display: none;
-}
-@media (min-width: 64rem) {
-  .backdrop-flightpath {
-    display: block;
-    left: -1rem;
-    width: 3rem;
-  }
-  .backdrop-flightpath path {
-    /* pathLength="1" set as an SVG attribute in markup */
-    stroke-dasharray: 1;
-    stroke-dashoffset: 1;
-    fill: none;
-    stroke: var(--line);
-    stroke-width: 1.5;
-  }
-  .motion-ok .backdrop-flightpath path {
-    stroke-dashoffset: calc(1 - var(--dp, 0));
-    transition: stroke-dashoffset 0.1s linear;
-  }
-  .backdrop-flightpath .plane {
-    position: absolute;
-    top: 0;
-    left: 0;
-    opacity: 0;
-  }
-  .motion-ok .backdrop-flightpath .plane {
-    opacity: 1;
-    offset-path: path("M 24 0 C 8 60, 40 140, 12 220 S 36 340, 24 400");
-    offset-distance: calc(var(--dp, 0) * 100%);
-    offset-rotate: auto;
-  }
 }
 
 /* Final CTA — split-flap character reveal. Server-rendered spans stay
@@ -597,5 +464,119 @@ a:focus-visible > .slide-clip > .slide-text {
   a:hover > .slide-clip > .slide-text,
   a:focus-visible > .slide-clip > .slide-text {
     transform: none;
+  }
+}
+
+/* ── Flight path (home hero) ─────────────────────────────────────────────
+   Without JS the five stops are a plain list of cards. The component's script
+   adds .is-flying, which turns the same cards into the scene: one card towed
+   by the plane, moved by a range input lying over the sky. */
+.flight-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+}
+.flight-card {
+  background: #fff;
+  color: #1f2937;
+  border: 1px solid #d5dae3;
+  border-radius: 0.5rem;
+  padding: 0.9rem 1.15rem;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.flight-ui {
+  display: none;
+}
+.is-flying .flight-ui {
+  display: block;
+}
+.is-flying .flight-sky {
+  position: relative;
+  height: 19rem;
+}
+.is-flying .flight-cards {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+  width: 25rem;
+  height: 13.4rem;
+  pointer-events: none;
+  will-change: transform;
+}
+.is-flying .flight-card {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  box-shadow: var(--shadow-block-lg);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.16s ease,
+    visibility 0s 0.16s;
+}
+.is-flying .flight-card.is-here {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.16s ease;
+}
+.flight-route {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.flight-plane {
+  position: absolute;
+  top: -1.375rem;
+  left: -1.375rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0.3rem;
+  border-radius: 50%;
+  color: var(--flight);
+  pointer-events: none;
+  will-change: transform;
+}
+.flight-range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.flight-range:active {
+  cursor: grabbing;
+}
+.flight-range:focus-visible ~ .flight-plane {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.flight-stop[aria-current] {
+  border-color: var(--flight);
+  color: var(--fg);
+}
+@media (max-width: 63.99rem) {
+  .is-flying .flight-sky {
+    height: 22.5rem;
+  }
+  .is-flying .flight-cards {
+    width: min(20rem, 100%);
+    height: 16.5rem;
+  }
+  /* A finger can still scroll past the card: only the plane's strip takes drags. */
+  .flight-range {
+    inset: auto 0 0;
+    height: 5.5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-flying .flight-card {
+    transition: none;
   }
 }

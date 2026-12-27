@@ -34,7 +34,8 @@ Consult these guides before working on related tasks:
 - One left edge: use `max-w-site` when the side padding sits on a parent, `max-w-site-pad` when `px-5 lg:px-10` is on the same element. Mixing them up shifts that block off the shared edge. Both tokens are in `src/styles/global.css`.
 - Keep the scale calm. A first pass with a 96rem container and display type up to 11rem was rejected as "huge and messy"; the current 72rem container and `--text-display` / `--text-title` values are the agreed ceiling.
 - Section headers go through `src/components/SectionHead.astro` (left-aligned stack). Don't hand-roll a header per section.
-- The hero pins only at `min-width: 64rem` and `min-height: 46rem`. Anything added to the hero must still fit one screen at 1440×900, or the pinned content is cut off at the bottom.
+- The hero is Flight path (`src/components/FlightPath.astro`): five sample cards from `src/data/demo.ts`, a draggable plane and one button per stop. Nothing pins or follows the scroll. Without JS the five cards are a plain grid; with reduced motion the plane jumps instead of gliding. The hero down to its facts row must still fit one screen at 1440×900; the intro film sits below it.
+- App screenshots use the in-app sample person (Katja Brennholz) and made-up companies, dark theme, 1440×883 at 2x, saved as palette PNGs. `media.ts` prefers a video over a PNG of the same name.
 - Every animation is gated on the `.motion-ok` class that JS adds. The resting state without it (no JS, reduced motion) must be the finished, readable page.
 - Prettier in this repo has no Astro plugin: `prettier --write` on a `.astro` file fails with "No parser could be inferred". Format `.astro` files by hand.
 

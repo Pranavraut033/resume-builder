@@ -110,3 +110,10 @@ export const demoCoverLetter = {
 };
 
 export const demoPerson = "Katja Brennholz";
+
+// SAMPLE_FIT_CHECK: fit_level, and sentences 2 and 3 of first_impression, verbatim.
+export const demoReview = {
+  verdict: "Strong fit",
+  quote:
+    "I see Next.js and a Playwright suite in the bullets, and German B1 is listed. Docker from the nice-to-have list is not there, but that would not stop me.",
+};
