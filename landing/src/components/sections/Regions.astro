@@ -26,20 +26,21 @@ const conventions: [string, string, string][] = [
       rules.
     </SectionHead>
 
-    <div class="reveal reveal-2 mt-10 overflow-hidden rounded-lg border border-line bg-raised">
-      <div class="grid grid-cols-[minmax(0,4.5rem)_1fr_1fr] sm:grid-cols-[minmax(0,8rem)_1fr_1fr] gap-px border-b border-line bg-line font-mono text-xs">
-        <span class="bg-raised px-4 py-3 text-ink-muted"></span>
+    <!-- Container queries: the label sits above its two cells when narrow, and all three stack at very large text. -->
+    <div class="@container reveal reveal-2 mt-10 overflow-hidden rounded-lg border border-line bg-raised">
+      <div class="grid @min-[14.5rem]:grid-cols-2 @min-[30rem]:grid-cols-[8rem_1fr_1fr] gap-px border-b border-line bg-line font-mono text-xs">
+        <span class="hidden bg-raised px-4 py-3 text-ink-muted @min-[30rem]:block"></span>
         <span class="bg-raised px-4 py-3 font-semibold text-ink-muted">US posting</span>
         <span class="bg-raised px-4 py-3 font-semibold text-add">+ EU posting</span>
       </div>
       {
         conventions.map(([label, us, eu], i) => (
           <div
-            class={`grid grid-cols-[minmax(0,4.5rem)_1fr_1fr] sm:grid-cols-[minmax(0,8rem)_1fr_1fr] gap-px bg-line font-mono text-xs sm:text-sm ${
+            class={`grid @min-[14.5rem]:grid-cols-2 @min-[30rem]:grid-cols-[8rem_1fr_1fr] gap-px bg-line font-mono text-xs sm:text-sm ${
               i === conventions.length - 1 ? '' : 'border-b border-line'
             }`}
           >
-            <span class="bg-raised px-4 py-3 text-ink-muted">{label}</span>
+            <span class="bg-raised px-4 py-3 text-ink-muted @min-[14.5rem]:col-span-2 @min-[30rem]:col-span-1">{label}</span>
             <span class="bg-raised px-4 py-3 text-ink-muted">{us}</span>
             <span class="bg-raised"><span class="block h-full bg-add-soft px-4 py-3 text-add">{eu}</span></span>
           </div>
