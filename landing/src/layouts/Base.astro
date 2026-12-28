@@ -69,12 +69,13 @@ const resolvedOgImage = new URL(ogImage ?? `${base}og.png`, Astro.site).href;
     </a>
 
     <header id="site-header" class="sticky top-0 z-40 border-b bg-surface/85 backdrop-blur">
-      <nav aria-label="Main" class="mx-auto flex h-14 max-w-site-pad items-center justify-between px-5 lg:px-10">
+      <!-- Container queries, not md:/sm:, so enlarged text also collapses the links into the menu. -->
+      <nav aria-label="Main" class="@container mx-auto flex h-14 max-w-site-pad items-center justify-between px-5 lg:px-10">
         <a href={base} class="flex items-center gap-2 font-mono text-sm font-semibold tracking-tight">
           <img src={`${base}logo.png`} alt="" width="20" height="20" class="rounded-md" />
           udaan
         </a>
-        <div class="hidden items-center gap-7 font-mono text-xs tracking-[0.14em] text-ink-muted uppercase md:flex">
+        <div class="hidden items-center gap-7 font-mono text-xs tracking-[0.14em] text-ink-muted uppercase @min-[45.5rem]:flex">
           <a href={`${base}#features`} class="link-draw transition-colors hover:text-ink">Features</a>
           <a href={`${base}#flight`} class="link-draw transition-colors hover:text-ink">How it works</a>
           <a href={`${base}demo`} class="link-draw transition-colors hover:text-ink">Demo</a>
@@ -99,12 +100,12 @@ const resolvedOgImage = new URL(ogImage ?? `${base}og.png`, Astro.site).href;
           </button>
           <a
             href={`${base}download`}
-            class="hidden items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent sm:inline-flex"
+            class="hidden items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent @min-[37.5rem]:inline-flex"
           >
             <span class="slide-clip"><span class="slide-text" data-label="Download">Download</span></span>
           </a>
           <!-- Mobile nav: a details/summary disclosure needs no JS -->
-          <details class="relative md:hidden">
+          <details class="relative @min-[45.5rem]:hidden">
             <summary
               aria-label="Open menu"
               class="grid size-9 list-none place-items-center rounded-lg border border-line bg-raised text-ink-muted marker:content-none [&::-webkit-details-marker]:hidden"
@@ -173,13 +174,13 @@ const resolvedOgImage = new URL(ogImage ?? `${base}og.png`, Astro.site).href;
       >
         udaan
       </p>
-      <div class="relative border-t border-line bg-surface px-5 py-5 lg:px-10">
+      <div class="relative border-t border-line bg-surface px-5 py-2 sm:py-5 lg:px-10">
         <div class="mx-auto flex max-w-site flex-col gap-2 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
-          <p class="flex flex-wrap gap-x-4 gap-y-1">
-            <a href={`${base}privacy`} class="transition-colors hover:text-ink">Privacy Policy</a>
-            <a href={`${base}imprint`} class="transition-colors hover:text-ink">Imprint</a>
-            <a href={`${base}terms`} class="transition-colors hover:text-ink">Terms of Service</a>
-            <button id="cookie-settings" type="button" class="cursor-pointer transition-colors hover:text-ink">Cookie settings</button>
+          <p class="flex flex-wrap gap-x-4">
+            <a href={`${base}privacy`} class="inline-flex min-h-11 items-center transition-colors hover:text-ink sm:min-h-6">Privacy Policy</a>
+            <a href={`${base}imprint`} class="inline-flex min-h-11 items-center transition-colors hover:text-ink sm:min-h-6">Imprint</a>
+            <a href={`${base}terms`} class="inline-flex min-h-11 items-center transition-colors hover:text-ink sm:min-h-6">Terms of Service</a>
+            <button id="cookie-settings" type="button" class="cursor-pointer inline-flex min-h-11 items-center transition-colors hover:text-ink sm:min-h-6">Cookie settings</button>
           </p>
         </div>
       </div>

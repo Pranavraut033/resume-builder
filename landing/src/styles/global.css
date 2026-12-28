@@ -183,7 +183,7 @@ body {
    One accent (brand blue) across every section instead of a different
    hue per section — gives the scroll a single through-line. */
 .tint-eyebrow {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
   color: var(--accent);
 }
 .tint-icon {
