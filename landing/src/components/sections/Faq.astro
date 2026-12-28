@@ -16,13 +16,14 @@ const base = getBase(import.meta.env.BASE_URL);
 ---
 
 <!-- ============ FAQ — deliberately quiet, no backdrop ============ -->
-<section id="faq" class="border-t border-line px-5 py-20 md:py-28 lg:px-10">
+<!-- On /faq the page's own h1 sits right above, so no rule and no top padding there. -->
+<section id="faq" class:list={['px-5 lg:px-10', limit ? 'border-t border-line py-20 md:py-28' : 'pb-20 md:pb-28']}>
   <div class="mx-auto max-w-site">
-    {limit && <SectionHead index="07" label="faq" title="The questions you're actually asking." />}
+    {limit && <SectionHead label="faq" title="The questions you're actually asking." />}
     <div class="reveal reveal-2 mt-10 max-w-3xl divide-y divide-line border-y border-line">
       {
         visible.map(([q, a]) => (
-          <details class="group py-6">
+          <details class="faq-item group py-6">
             <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-ink marker:content-none sm:text-lg">
               {q}
               <span aria-hidden="true" class="shrink-0 text-ink-muted transition-transform group-open:rotate-45">+</span>

@@ -1,0 +1,19 @@
+---
+// The chat line on top of a flight card: what you said, and the MCP tool it used.
+interface Props {
+  ask?: [string, string?];
+}
+
+const { ask } = Astro.props;
+---
+
+{
+  ask && (
+    <p class="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 border-b border-[#d5dae3] pb-1.5">
+      <span>
+        <span class="text-[#4b5563]">You:</span> <span class="font-semibold">“{ask[0]}”</span>
+      </span>
+      {ask[1] && <span class="font-mono text-[0.72rem] text-[#4b5563]">{ask[1]}</span>}
+    </p>
+  )
+}

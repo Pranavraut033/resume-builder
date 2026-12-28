@@ -1,0 +1,228 @@
+---
+// The page's main moment: send one message and the resume rewrites itself.
+// Every line comes from the app's own sample (data/demo.ts).
+import { demoBullets, demoJob, demoPerson, demoSummary } from '../../data/demo';
+import { getBase } from '../../consts';
+import Switch from './Switch.astro';
+
+const base = getBase(import.meta.env.BASE_URL);
+const join = (parts: { text: string }[]) => parts.map((p) => p.text).join('');
+const { base: old, tailored } = demoBullets;
+// Old bullet beside the one that replaced it; the last has no replacement.
+const bullets: [string, string?][] = [
+  [old[0], tailored[0]],
+  [old[2], tailored[1]],
+  [old[1], tailored[2]],
+  [old[4], tailored[3]],
+  [old[5]],
+];
+const message = 'Tailor my resume for this job.';
+---
+
+<section id="ask" class="scroll-mt-16 border-t border-line px-5 py-20 md:py-28 lg:px-10">
+  <div class="mx-auto max-w-site">
+    <h2 class="reveal max-w-[18ch] font-display text-title tracking-tight text-balance">Ask once. Watch your resume change.</h2>
+
+    <div class="ask reveal reveal-2 mt-10 grid items-start gap-5 lg:grid-cols-[5fr_7fr] lg:gap-12" data-state="new">
+      <div class="max-lg:contents">
+        <Switch name="way" label="How you use Udaan" options={['Ask Claude or Codex', 'Work in the app']} />
+
+        <div class="ask-panes max-lg:order-2 lg:mt-5">
+          <div class="ask-pane" data-pane="0">
+            <div class="rounded-xl border border-term-line bg-term p-4 text-term-fg">
+              <div class="flex flex-col lg:min-h-44 justify-end gap-3" aria-live="polite">
+                <p class="self-start rounded-xl rounded-bl-sm bg-term-line/60 px-4 max-lg:hidden py-2.5 text-sm text-term-muted">
+                  {demoJob.title}, Berlin
+                </p>
+                <p class="ask-sent self-end rounded-xl rounded-br-sm bg-accent px-4 py-2.5 font-medium text-on-accent">{message}</p>
+                <p class="ask-reply grid self-start rounded-xl rounded-bl-sm bg-term-line px-4 py-2.5">
+                  <span class="ask-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span class="ask-done">Done. It's saved in Udaan.</span>
+                </p>
+              </div>
+              <div class="mt-4 flex items-center gap-2 rounded-xl border border-term-line p-2 pl-4">
+                <span class="ask-draft min-w-0 flex-1 truncate text-sm">{message}</span>
+                <button type="button" class="ask-send press min-h-11 shrink-0 cursor-pointer rounded-lg bg-term-accent px-5 font-semibold text-term" hidden>Send</button>
+              </div>
+            </div>
+            <p class="mt-4 text-sm text-ink-muted">
+              One click connects Claude Desktop or Codex. Claude Code uses a plugin.{' '}
+              <a href={`${base}mcp`} class="text-accent underline underline-offset-4">How to connect</a>
+            </p>
+          </div>
+
+          <div class="ask-pane" data-pane="1">
+            <p class="font-display text-3xl leading-tight tracking-tight sm:text-4xl">
+              Click a line on the page and type.
+            </p>
+            <p class="ask-typed mt-3 text-lg text-ink-muted">No AI needed. What you see is what the PDF says.</p>
+            <p class="mt-4 text-sm text-ink-muted">Want help? Connect Ollama or your own AI key.</p>
+          </div>
+        </div>
+      </div>
+
+      <article class="sheet min-w-0 max-lg:order-1" aria-label="Sample resume">
+        <p class="text-2xl font-bold text-[#1d4ed8] sm:text-3xl">{demoPerson}</p>
+        <p class="text-[#6d28d9]">{demoBullets.role}</p>
+        <p class="sheet-head">Summary</p>
+        <p class="rw" style="--i:0">
+          <span class="rw-old">{join(demoSummary.base)}</span>
+          <span class="rw-new" data-line="Summary">{join(demoSummary.tailored)}</span>
+        </p>
+        <p class="sheet-head">Experience</p>
+        <p class="mb-2 font-semibold">{demoBullets.company}</p>
+        <ul class="space-y-1.5">
+          {
+            bullets.map(([before, after], i) => (
+              <li class:list={['rw', !after && 'rw-cut']} style={`--i:${i + 1}`}>
+                <span class="rw-old">{before}</span>
+                {after && <span class="rw-new" data-line={`Bullet ${i + 1}`}>{after}</span>}
+              </li>
+            ))
+          }
+        </ul>
+      </article>
+    </div>
+    <p class="mt-4 text-xs text-ink-muted">Sample person and job.</p>
+  </div>
+</section>
+
+<style>
+  .ask-panes, .rw, .ask-reply { display: grid; }
+  .ask-panes > *, .rw > *, .ask-reply > * { grid-area: 1 / 1; }
+  .ask-panes { overflow-x: clip; overflow-clip-margin: 4px; }
+  .ask-pane { min-width: 0; }
+  .ask:has([value='0']:checked) [data-pane='1'], .ask:has([value='1']:checked) [data-pane='0'] { opacity: 0; visibility: hidden; }
+
+  .sheet {
+    padding: clamp(1.25rem, 4vw, 2.5rem);
+    border-radius: 0.5rem;
+    background: #fff;
+    color: #1f2937;
+    font-size: clamp(0.875rem, 0.8rem + 0.3vw, 1rem);
+    line-height: 1.5;
+    box-shadow: 0 3px 0 0 var(--color-accent-2), 0 24px 48px -20px rgba(0, 0, 0, 0.45);
+  }
+  .sheet-head { margin: 1.1rem 0 0.35rem; font-weight: 700; color: #1d4ed8; }
+  .sheet li { position: relative; padding-left: 1rem; }
+  .sheet li::before { content: '•'; position: absolute; left: 0; color: #1d4ed8; }
+  /* On a phone the page and the Send button have to share one screen. */
+  @media (max-width: 40rem) { li.rw + li.rw { display: none; } }
+  .rw > span { justify-self: start; align-self: start; border-radius: 3px; }
+
+  /* Resting states: `old` is the base resume, `new` the finished one (also the no-JS page). */
+  .ask[data-state='old'] .rw-new, .ask[data-state='new'] .rw-old { opacity: 0; visibility: hidden; }
+  .rw-cut { transition: opacity 0.2s; }
+  .ask[data-state='new'] .rw-cut { opacity: 0; }
+  .ask[data-state='old'] :is(.ask-sent, .ask-reply), .ask[data-state='new'] .ask-draft, .ask-dots { visibility: hidden; }
+
+  /* Work in the app: the lines answer the pointer and take a caret. */
+  .rw-new[contenteditable] { cursor: text; outline: 1.5px dashed transparent; outline-offset: 3px; }
+  .rw-new[contenteditable]:hover { outline-color: #93c5fd; background: #eff6ff; }
+  .rw-new[contenteditable]:focus { outline: 2px solid #1d4ed8; background: #eff6ff; }
+
+  .press:hover { filter: brightness(1.1); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .ask-pane { transition: opacity 0.22s ease-out, transform 0.3s var(--ease-swift), visibility 0.22s; }
+    .ask:has([value='0']:checked) [data-pane='1'] { transform: translateX(1.5rem); }
+    .ask:has([value='1']:checked) [data-pane='0'] { transform: translateX(-1.5rem); }
+    .press { transition: scale 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.15s; }
+    .press:active { scale: 0.96; transition-duration: 0.08s; }
+    .rw-new[contenteditable] { transition: background 0.15s, outline-color 0.15s; }
+
+    /* One line at a time: struck out in red, then written over in green. */
+    .is-playing .rw { --d: calc(1.1s + var(--i) * 0.32s); }
+    .is-playing .rw-old { animation: strike 0.7s var(--d) both; }
+    .is-playing .rw-new { animation: write 1.7s calc(var(--d) + 0.45s) both; }
+    .is-playing .rw-cut { animation: cut 0.4s calc(var(--d) + 0.6s) both; }
+    .is-playing .ask-sent { animation: send 0.42s cubic-bezier(0.3, 1.3, 0.5, 1) both; transform-origin: 100% 100%; }
+    .is-playing .ask-reply { animation: pop 0.3s 0.55s var(--ease-swift) both; transform-origin: 0 100%; }
+    .is-playing .ask-dots { animation: dots 2.9s both; }
+    .is-playing .ask-done { animation: pop 0.3s 2.95s var(--ease-swift) both; }
+    .is-playing .ask-dots i { animation: bob 0.9s infinite; }
+    .is-playing .ask-dots i:nth-child(2) { animation-delay: 0.12s; }
+    .is-playing .ask-dots i:nth-child(3) { animation-delay: 0.24s; }
+    .is-hinting .rw-new { animation: hint 0.9s calc(0.15s + var(--i) * 0.07s) both; }
+  }
+  .ask-dots { display: flex; gap: 0.3rem; align-items: center; }
+  .ask-dots i { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--color-term-muted); }
+
+  @keyframes strike {
+    0% { opacity: 1; visibility: visible; background: transparent; }
+    35%, 70% { opacity: 1; background: #ffebe9; color: #8f0c21; text-decoration: line-through; }
+    100% { opacity: 0; visibility: hidden; background: #ffebe9; color: #8f0c21; text-decoration: line-through; }
+  }
+  @keyframes write {
+    0% { opacity: 1; clip-path: inset(0 100% 0 0); background: #dafbe1; }
+    28% { clip-path: inset(0 0 0 0); background: #dafbe1; animation-timing-function: ease; }
+    70% { background: #dafbe1; }
+    100% { clip-path: inset(0 0 0 0); background: transparent; }
+  }
+  @keyframes cut { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes send { from { opacity: 0; transform: translateY(5.5rem) scale(0.94); } }
+  @keyframes pop { from { opacity: 0; transform: translateY(0.5rem) scale(0.94); } }
+  @keyframes dots { 0%, 98% { visibility: visible; } 100% { visibility: hidden; } }
+  @keyframes bob { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-0.25rem); } }
+  @keyframes hint { 40% { background: #dbeafe; } }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>('.ask')!;
+  const send = root.querySelector<HTMLButtonElement>('.ask-send')!;
+  const typed = root.querySelector<HTMLElement>('.ask-typed')!;
+  const lines = [...root.querySelectorAll<HTMLElement>('.rw-new')];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const PLAY_MS = 5200;
+  let timer = 0;
+
+  const show = (state: 'old' | 'new', play = false) => {
+    clearTimeout(timer);
+    root.classList.remove('is-playing');
+    root.dataset.state = state;
+    send.textContent = state === 'old' ? 'Send' : 'Start over';
+    if (!play || calm.matches) return;
+    void root.offsetWidth; // restart the animations
+    root.classList.add('is-playing');
+    timer = window.setTimeout(() => root.classList.remove('is-playing'), PLAY_MS);
+  };
+
+  send.hidden = false;
+  show('old');
+  send.addEventListener('click', () => {
+    seen.disconnect();
+    if (root.dataset.state === 'old') show('new', true);
+    else show('old');
+  });
+
+  // Plays once by itself for someone who only scrolls past.
+  const seen = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry.isIntersecting) return;
+      seen.disconnect();
+      timer = window.setTimeout(() => show('new', true), 1200);
+    },
+    { threshold: 0.6 }
+  );
+  if (!calm.matches) seen.observe(send);
+
+  root.querySelectorAll<HTMLInputElement>('[name=way]').forEach((radio) =>
+    radio.addEventListener('change', () => {
+      seen.disconnect();
+      const editing = radio.value === '1';
+      show('new');
+      for (const line of lines) {
+        if (editing) {
+          line.setAttribute('contenteditable', 'plaintext-only');
+          line.setAttribute('role', 'textbox');
+          line.setAttribute('aria-label', line.dataset.line!);
+          line.spellcheck = false;
+        } else for (const name of ['contenteditable', 'role', 'aria-label']) line.removeAttribute(name);
+      }
+      root.classList.toggle('is-hinting', editing);
+    })
+  );
+  root.addEventListener('input', (e) => {
+    if ((e.target as HTMLElement).matches('.rw-new')) typed.textContent = 'That’s it. In the app, the PDF follows every edit.';
+  });
+</script>

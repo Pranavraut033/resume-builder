@@ -8,7 +8,7 @@
 const STAR_THRESHOLD = 25;
 const DOWNLOAD_THRESHOLD = 100;
 const INSTALLER = /\.(dmg|msi|exe|AppImage|deb|rpm)$/;
-let repoStats = { stars: 0, downloads: 0, releaseCount: 7 };
+let repoStats = { stars: 0, downloads: 0, releaseCount: 35 };
 try {
   const [repoRes, releasesRes] = await Promise.all([
     fetch('https://api.github.com/repos/Pranavraut033/resume-builder'),

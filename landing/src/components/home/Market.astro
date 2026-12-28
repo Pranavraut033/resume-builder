@@ -1,0 +1,106 @@
+---
+// Same rules as sections/Regions.astro (src/lib/llm/prompts/regionGuidance.ts), one market at a time.
+// "EU", not "Europe": the app treats the UK as outside this market.
+import Switch from './Switch.astro';
+
+const rows: [string, string, string][] = [
+  ['Length', 'Two pages, never crammed', 'One page'],
+  ['Voice', 'Lead of the billing rewrite', 'I led the billing rewrite'],
+  ['Languages', 'German: B2', 'German: fluent'],
+  ['Photo', 'If the ad asks for one', 'Never'],
+];
+
+// Twelve stars: a circle like the EU flag, or staggered rows for the US. Percent of the box, from its middle.
+const stars = Array.from({ length: 12 }, (_, i) => {
+  const turn = ((i * 30 - 90) * Math.PI) / 180;
+  const row = Math.floor(i / 4);
+  return {
+    eu: [Math.cos(turn) * 38, Math.sin(turn) * 38],
+    us: [((i % 4) - 1.5) * 23 + (row === 1 ? 5.75 : -5.75), (row - 1) * 23],
+  };
+});
+---
+
+<section id="market" class="px-5 py-20 md:py-28 lg:px-10">
+  <div class="mx-auto grid max-w-site items-center gap-x-12 gap-y-10 lg:grid-cols-[7fr_5fr]">
+    <div class="min-w-0">
+      <h2 class="reveal max-w-[18ch] font-display text-title tracking-tight text-balance text-ink">
+        A European CV isn't a US resume.
+      </h2>
+      <div class="reveal reveal-2 mt-8 max-w-xs"><Switch name="market" label="Where the job is" options={['EU', 'US']} /></div>
+      <dl class="reveal reveal-2 mt-8 border-t border-line">
+        {
+          rows.map(([label, eu, us], i) => (
+            <div class="grid gap-x-8 border-b border-line py-3.5 sm:grid-cols-[7rem_1fr] sm:items-baseline" style={`--i:${i}`}>
+              <dt class="text-ink-muted">{label}</dt>
+              <dd class="roll font-display text-2xl leading-tight text-ink sm:text-4xl">
+                <span class="roll-a"><span class="sr-only">EU: </span>{eu}</span>
+                <span class="roll-b"><span class="sr-only">US: </span>{us}</span>
+              </dd>
+            </div>
+          ))
+        }
+      </dl>
+      <p class="mt-6 text-ink-muted">Udaan reads where the job is and follows that market.</p>
+    </div>
+    <div class="stars reveal max-lg:order-first" aria-hidden="true">
+      {
+        stars.map(({ eu, us }, i) => (
+          <svg
+            class="star"
+            viewBox="-10 -10 20 20"
+            style={`--i:${i};--ex:${eu[0].toFixed(2)}cqw;--ey:${eu[1].toFixed(2)}cqw;--ux:${us[0].toFixed(2)}cqw;--uy:${us[1].toFixed(2)}cqw`}
+          >
+            <path d="M0-10 2.245-3.09 9.511-3.09 3.633 1.18 5.878 8.09 0 3.82-5.878 8.09-3.633 1.18-9.511-3.09-2.245-3.09Z" />
+          </svg>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  /* EU flag blue and gold; the switch and lines pick these up through the shared tokens. */
+  #market {
+    --fg: #fff;
+    --fg-muted: #d3defa;
+    --line: rgb(255 255 255 / 0.28);
+    --bg-raised: rgb(0 0 0 / 0.22);
+    --accent: #ffcc00;
+    --on-accent: #003399;
+    background: #003399;
+  }
+  #market:has([value='1']:checked) {
+    --accent: #fff;
+    --on-accent: #14213d;
+    background: #14213d;
+  }
+
+  .stars { container-type: inline-size; position: relative; width: min(100%, 26rem); aspect-ratio: 1; margin-inline: auto; }
+  .star {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 13cqw;
+    height: 13cqw;
+    margin: -6.5cqw 0 0 -6.5cqw;
+    fill: var(--accent);
+    transform: translate(var(--ex), var(--ey));
+  }
+  /* A fifth of a turn lands a five-pointed star upright again. */
+  #market:has([value='1']:checked) .star { transform: translate(var(--ux), var(--uy)) rotate(72deg); }
+  @media (max-width: 63.99rem) { .stars { width: 11rem; margin-inline: 0; } }
+
+  .roll { display: grid; overflow: hidden; padding-block: 0.1em; }
+  .roll > span { grid-area: 1 / 1; }
+  #market:has([value='1']:checked) .roll-a, #market:has([value='0']:checked) .roll-b { visibility: hidden; opacity: 0; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    #market { transition: background 0.5s ease; }
+    .star { transition: transform 0.7s calc(var(--i) * 0.025s) cubic-bezier(0.3, 1.25, 0.5, 1), scale 0.45s calc(var(--i) * 0.05s) cubic-bezier(0.34, 1.56, 0.64, 1), fill 0.4s; }
+    :global(.motion-ok #market .stars:not(.in-view) .star) { scale: 0; }
+    .roll > span { transition: transform 0.42s calc(var(--i) * 0.05s) var(--ease-swift), opacity 0.25s calc(var(--i) * 0.05s), visibility 0.42s calc(var(--i) * 0.05s); }
+    #market:has([value='1']:checked) .roll-a { transform: translateY(-100%); }
+    #market:has([value='0']:checked) .roll-b { transform: translateY(100%); }
+  }
+</style>

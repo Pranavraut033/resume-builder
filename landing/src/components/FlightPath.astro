@@ -1,14 +1,23 @@
 ---
 // The hero's one interactive scene: a single fictional application carried from
 // posting to applied. All five stops are real HTML; see "Flight path" in global.css.
+import FlightAsk from './FlightAsk.astro';
 import { demoBullets, demoCoverLetter, demoJob, demoPerson, demoReview, demoSummary } from '../data/demo';
 
+interface Props {
+  /** One [message, tool name] per stop: shows the chat that got the application there. */
+  asks?: [string, string?][];
+  /** Fly one stop by itself after load, as a hint that the plane moves. */
+  hint?: boolean;
+}
+
+const { asks = [], hint = false } = Astro.props;
 const text = (parts: { text: string }[]) => parts.map((p) => p.text).join('');
 const stops = ['Posting', 'Resume', 'Cover letter', 'Review', 'Applied'];
 const head = 'font-semibold text-[0.95rem] text-[#1d4ed8]';
 ---
 
-<div id="flight" class="mt-6 scroll-mt-24" role="group" aria-label="One application, from posting to applied">
+<div id="flight" data-hint={hint ? "" : undefined} class:list={["mt-6 scroll-mt-24", asks.length > 0 && "has-asks"]} role="group" aria-label="One application, from posting to applied">
   <div class="flight-sky">
     <svg class="flight-ui flight-route" aria-hidden="true" fill="none" stroke-linecap="round">
       <path data-route stroke="var(--fg-muted)" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="1 8"></path>
@@ -16,6 +25,7 @@ const head = 'font-semibold text-[0.95rem] text-[#1d4ed8]';
     </svg>
     <ol class="flight-cards">
       <li class="flight-card">
+        <FlightAsk ask={asks[0]} />
         <p class={head}>{demoJob.title}</p>
         <p class="text-[#4b5563]">{demoJob.company}, Berlin</p>
         <ul class="mt-2 list-disc space-y-1 pl-4">
@@ -23,6 +33,7 @@ const head = 'font-semibold text-[0.95rem] text-[#1d4ed8]';
         </ul>
       </li>
       <li class="flight-card">
+        <FlightAsk ask={asks[1]} />
         <p class={head}>{demoPerson}, resume</p>
         <p class="mt-1.5 rounded bg-[#ffebe9] px-2 py-1 text-[#8f0c21]">
           <span class="sr-only">Before: </span><del>{demoBullets.base[0]}</del>
@@ -32,15 +43,18 @@ const head = 'font-semibold text-[0.95rem] text-[#1d4ed8]';
         </p>
       </li>
       <li class="flight-card">
+        <FlightAsk ask={asks[2]} />
         <p class={head}>{demoCoverLetter.salutation}</p>
         <p class="mt-1.5">{demoCoverLetter.firstParagraph}</p>
       </li>
       <li class="flight-card">
+        <FlightAsk ask={asks[3]} />
         <p class={head}>{demoReview.verdict}</p>
         <p class="text-[#4b5563]">Review, reading the finished PDF</p>
         <p class="mt-2">“{demoReview.quote}”</p>
       </li>
       <li class="flight-card">
+        <FlightAsk ask={asks[4]} />
         <p class={head}>Applied</p>
         <p class="text-[#4b5563]">{demoJob.title}, {demoJob.company}</p>
         <ul class="mt-2 divide-y divide-[#e5e7eb] border-y border-[#e5e7eb]">
@@ -196,4 +210,9 @@ const head = 'font-semibold text-[0.95rem] text-[#1d4ed8]';
   root.classList.add('is-flying');
   layout();
   new ResizeObserver(layout).observe(sky);
+
+  if ('hint' in root.dataset && !calm.matches) {
+    const takeoff = setTimeout(() => land(1), 1600);
+    for (const type of ['pointerdown', 'keydown']) root.addEventListener(type, () => clearTimeout(takeoff), { once: true });
+  }
 </script>

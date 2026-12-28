@@ -39,7 +39,7 @@ export const faqs: [string, string][] = [
   ],
   [
     "Why is the download so big if it's not Electron?",
-    "It ranges from 62MB on Windows to 179MB for the Linux AppImage, with the macOS .dmg around 113MB. Tauri keeps the app binary itself small, but Udaan bundles a full Next.js server to run its local API and database layer, and that server is most of the weight. It's still a native window rather than a wrapped browser tab, so startup and memory use stay closer to Tauri than Electron.",
+    "It ranges from 83MB for the Windows .exe to 223MB for the Linux AppImage, with the macOS .dmg around 155MB (v2.2.0). Tauri keeps the app binary itself small, but Udaan bundles a full Next.js server to run its local API and database layer, and that server is most of the weight. It's still a native window rather than a wrapped browser tab, so startup and memory use stay closer to Tauri than Electron.",
   ],
   [
     "Which platforms can I actually run it on?",

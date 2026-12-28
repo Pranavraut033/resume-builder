@@ -1,0 +1,190 @@
+---
+// Two real controls (Settings → "Share contact details with your assistant", and the
+// maxProjects resume rule) acting on what the assistant gets.
+const contact = [
+  ['katja.brennholz@example.com', '[email hidden]'],
+  ['+49 30 5550142', '[phone hidden]'],
+  ['Berlin, Germany', '[address hidden]'],
+];
+const projects = ['Radwegmelder', 'Kitchen Timer Kit', 'Vereinskasse'];
+---
+
+<section id="control" class="border-t border-term-line bg-term px-5 py-20 text-term-fg md:py-28 lg:px-10">
+  <div class="mx-auto max-w-site">
+    <h2 class="reveal max-w-[18ch] font-display text-title tracking-tight text-balance">You set the limits. Udaan keeps them.</h2>
+
+    <div class="control reveal reveal-2 mt-10 grid gap-x-12 gap-y-12 lg:grid-cols-2">
+      <div>
+        <label class="flex min-h-14 cursor-pointer items-center justify-between gap-4 text-lg font-semibold">
+          Share contact details with your assistant
+          <input type="checkbox" role="switch" class="toggle" autocomplete="off" />
+        </label>
+        <p class="why">
+          <span class="why-off">Off: your assistant sees placeholders. Your PDF still has the real details.</span>
+          <span class="why-on">On: your assistant sees your real email, phone and address.</span>
+        </p>
+        <ul class="mt-4 space-y-3 rounded-xl border border-term-line p-5 text-lg" aria-label="What your assistant gets">
+          <li>Katja Brennholz</li>
+          {
+            contact.map(([real, hidden], i) => (
+              <li class="cover" style={`--i:${i}`}>
+                <span class="cover-real">{real}</span>
+                <span class="cover-tag font-mono text-base">{hidden}</span>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+
+      <div>
+        <div class="flex min-h-14 items-center justify-between gap-4 text-lg font-semibold">
+          <span id="limit-label">Most projects on a resume</span>
+          <span class="stepper flex items-center gap-1" role="group" aria-labelledby="limit-label">
+            <button type="button" data-by="-1" aria-label="Fewer projects" class="step">−</button>
+            <output class="w-9 text-center font-mono text-xl">2</output>
+            <button type="button" data-by="1" aria-label="More projects" class="step">+</button>
+          </span>
+        </div>
+        <p class="why" aria-live="polite">
+          <span class="limit-why">Your assistant handed in 3 projects. You allow 2, so Udaan left 1 out.</span>
+        </p>
+        <ul class="mt-4 space-y-2.5">
+          {projects.map((name, i) => (
+            <li class:list={['project', i > 1 && 'is-out']}><span>{name}</span><span class="project-no" aria-hidden={i > 1 ? undefined : 'true'}>left out</span></li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .toggle {
+    appearance: none;
+    position: relative;
+    flex-shrink: 0;
+    width: 3.5rem;
+    height: 2rem;
+    border: 1px solid var(--color-term-muted);
+    border-radius: 1rem;
+    background: var(--color-term-line);
+    cursor: pointer;
+  }
+  .toggle::before {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 1rem;
+    background: var(--color-term-fg);
+  }
+  .toggle:checked { background: var(--color-term-accent); border-color: var(--color-term-accent); }
+  .toggle:checked::before { transform: translateX(1.5rem); background: var(--color-term); }
+  .toggle:focus-visible, .step:focus-visible { outline: 2px solid var(--color-term-accent); outline-offset: 3px; }
+
+  .why { display: grid; min-height: 3.25rem; margin-top: 0.25rem; max-width: 46ch; line-height: 1.6; color: var(--color-term-muted); }
+  .why > span { grid-area: 1 / 1; }
+  .control:has(.toggle:checked) .why-off, .control:has(.toggle:not(:checked)) .why-on { visibility: hidden; opacity: 0; }
+
+  .cover { display: grid; }
+  .cover > span { grid-area: 1 / 1; justify-self: start; overflow-wrap: anywhere; }
+  .cover-tag { padding: 0 0.5rem; margin-left: -0.5rem; border-radius: 4px; background: #12301c; color: #56d364; }
+  .cover-real { visibility: hidden; }
+  .control:has(.toggle:checked) .cover-real { visibility: visible; }
+  .control:has(.toggle:checked) .cover-tag { visibility: hidden; clip-path: inset(0 0 0 100%); }
+  .cover-tag { clip-path: inset(0 0 0 0); }
+
+  .step {
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--color-term-line);
+    border-radius: 0.625rem;
+    font-size: 1.25rem;
+    cursor: pointer;
+  }
+  .step:hover:not([aria-disabled='true']) { border-color: var(--color-term-accent); }
+  .step[aria-disabled='true'] { opacity: 0.4; cursor: default; }
+
+  .project {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.85rem 1.25rem;
+    border: 1px solid var(--color-term-line);
+    border-radius: 0.75rem;
+    background: #161d29;
+    font-size: 1.125rem;
+  }
+  .project-no { opacity: 0; font-family: var(--font-mono); font-size: 0.875rem; color: #ff7b72; }
+  .project.is-out { border-style: dashed; border-color: #ff7b72; background: transparent; color: var(--color-term-muted); }
+  .project.is-out > :first-child { text-decoration: line-through; }
+  .project.is-out .project-no { opacity: 1; }
+
+  @media (scripting: none) { .step { display: none; } }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .toggle, .toggle::before { transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), width 0.15s, background 0.2s; }
+    .toggle:active::before { width: 1.85rem; }
+    .toggle:checked:active::before { transform: translateX(1.15rem); }
+    .why > span { transition: opacity 0.2s, visibility 0.2s; }
+    .cover-tag { transition: clip-path 0.34s calc(var(--i) * 0.06s) var(--ease-swift), visibility 0s calc(var(--i) * 0.06s); }
+    .control:has(.toggle:checked) .cover-tag { transition: clip-path 0.34s calc(var(--i) * 0.06s) var(--ease-swift), visibility 0s calc(0.34s + var(--i) * 0.06s); }
+    .cover-real { transition: visibility 0s calc(0.34s + var(--i) * 0.06s); }
+    .control:has(.toggle:checked) .cover-real { transition-delay: 0s; }
+    .step { transition: scale 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.15s, opacity 0.15s; }
+    .step:active { scale: 0.9; transition-duration: 0.08s; }
+    .project { transition: background 0.2s, border-color 0.2s, color 0.2s; }
+    .project-no { transition: opacity 0.2s 0.1s; }
+    .project.turned-away { animation: away 0.5s var(--ease-swift); }
+    .project.let-in { animation: in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  }
+  /* Runs into the limit, bounces back. */
+  @keyframes away { 25% { transform: translateX(-14px); } 55% { transform: translateX(9px); } 80% { transform: translateX(-3px); } }
+  @keyframes in { from { transform: scale(0.96); } }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>('.control')!;
+  const out = root.querySelector('output')!;
+  const why = root.querySelector('.limit-why')!;
+  const cards = [...root.querySelectorAll<HTMLElement>('.project')];
+  const steps = [...root.querySelectorAll<HTMLButtonElement>('.step')];
+  let limit = 2;
+
+  const apply = () => {
+    out.textContent = String(limit);
+    const left = cards.length - limit;
+    why.textContent = `Your assistant handed in ${cards.length} projects. You allow ${limit}, so Udaan ${left ? `left ${left} out` : 'kept them all'}.`;
+    cards.forEach((card, i) => {
+      const was = card.classList.contains('is-out');
+      const now = i >= limit;
+      card.classList.toggle('is-out', now);
+      card.querySelector('.project-no')!.setAttribute('aria-hidden', String(!now));
+      card.classList.toggle('turned-away', now && !was);
+      card.classList.toggle('let-in', !now && was);
+    });
+    steps[0].setAttribute('aria-disabled', String(limit === 1));
+    steps[1].setAttribute('aria-disabled', String(limit === cards.length));
+  };
+  steps.forEach((step) =>
+    step.addEventListener('click', () => {
+      const next = Math.max(1, Math.min(cards.length, limit + Number(step.dataset.by)));
+      if (next !== limit) {
+        limit = next;
+        apply();
+      }
+    })
+  );
+  // The third project gets turned away once as the section arrives.
+  new IntersectionObserver(
+    ([entry], io) => {
+      if (!entry.isIntersecting) return;
+      io.disconnect();
+      if (limit === 2) cards[2].classList.add('turned-away');
+    },
+    { threshold: 1 }
+  ).observe(cards[2]);
+</script>

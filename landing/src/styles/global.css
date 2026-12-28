@@ -266,6 +266,7 @@ body {
   border-radius: 0.25em;
   padding: 0.15em 0.4em;
   font-size: 0.9em;
+  overflow-wrap: break-word;
 }
 .prose pre {
   overflow-x: auto;
@@ -520,6 +521,13 @@ a:focus-visible > .slide-clip > .slide-text {
   visibility: visible;
   transition: opacity 0.16s ease;
 }
+/* Room for the chat line on top of each card (FlightAsk.astro). */
+.has-asks.is-flying .flight-sky {
+  height: 20.5rem;
+}
+.has-asks.is-flying .flight-cards {
+  height: 14.9rem;
+}
 .flight-route {
   position: absolute;
   inset: 0;
@@ -569,6 +577,12 @@ a:focus-visible > .slide-clip > .slide-text {
     width: min(20rem, 100%);
     height: 16.5rem;
   }
+  .has-asks.is-flying .flight-sky {
+    height: 24rem;
+  }
+  .has-asks.is-flying .flight-cards {
+    height: 18rem;
+  }
   /* A finger can still scroll past the card: only the plane's strip takes drags. */
   .flight-range {
     inset: auto 0 0;
@@ -578,5 +592,22 @@ a:focus-visible > .slide-clip > .slide-text {
 @media (prefers-reduced-motion: reduce) {
   .is-flying .flight-card {
     transition: none;
+  }
+}
+
+/* FAQ answers open and close smoothly where the browser can; elsewhere they just open. */
+@media (prefers-reduced-motion: no-preference) {
+  .faq-item {
+    interpolate-size: allow-keywords;
+  }
+  .faq-item::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height 0.25s var(--ease-swift),
+      content-visibility 0.25s allow-discrete;
+  }
+  .faq-item[open]::details-content {
+    height: auto;
   }
 }
