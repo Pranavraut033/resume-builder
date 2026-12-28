@@ -9,7 +9,7 @@ const contact = [
 const projects = ['Radwegmelder', 'Kitchen Timer Kit', 'Vereinskasse'];
 ---
 
-<section id="control" class="border-t border-term-line bg-term px-5 py-20 text-term-fg md:py-28 lg:px-10">
+<section id="control" class="border-t border-line px-5 py-20 md:py-28 lg:px-10">
   <div class="mx-auto max-w-site">
     <h2 class="reveal max-w-[18ch] font-display text-title tracking-tight text-balance">You set the limits. Udaan keeps them.</h2>
 
@@ -23,7 +23,7 @@ const projects = ['Radwegmelder', 'Kitchen Timer Kit', 'Vereinskasse'];
           <span class="why-off">Off: your assistant sees placeholders. Your PDF still has the real details.</span>
           <span class="why-on">On: your assistant sees your real email, phone and address.</span>
         </p>
-        <ul class="mt-4 space-y-3 rounded-xl border border-term-line p-5 text-lg" aria-label="What your assistant gets">
+        <ul class="mt-4 space-y-3 rounded-xl border border-line p-5 text-lg" aria-label="What your assistant gets">
           <li>Katja Brennholz</li>
           {
             contact.map(([real, hidden], i) => (
@@ -65,9 +65,9 @@ const projects = ['Radwegmelder', 'Kitchen Timer Kit', 'Vereinskasse'];
     flex-shrink: 0;
     width: 3.5rem;
     height: 2rem;
-    border: 1px solid var(--color-term-muted);
+    border: 1px solid var(--fg-muted);
     border-radius: 1rem;
-    background: var(--color-term-line);
+    background: var(--bg-raised);
     cursor: pointer;
   }
   .toggle::before {
@@ -78,19 +78,19 @@ const projects = ['Radwegmelder', 'Kitchen Timer Kit', 'Vereinskasse'];
     width: 1.5rem;
     height: 1.5rem;
     border-radius: 1rem;
-    background: var(--color-term-fg);
+    background: var(--fg);
   }
-  .toggle:checked { background: var(--color-term-accent); border-color: var(--color-term-accent); }
-  .toggle:checked::before { transform: translateX(1.5rem); background: var(--color-term); }
-  .toggle:focus-visible, .step:focus-visible { outline: 2px solid var(--color-term-accent); outline-offset: 3px; }
+  .toggle:checked { background: var(--accent); border-color: var(--accent); }
+  .toggle:checked::before { transform: translateX(1.5rem); background: var(--on-accent); }
+  .toggle:focus-visible, .step:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-  .why { display: grid; min-height: 3.25rem; margin-top: 0.25rem; max-width: 46ch; line-height: 1.6; color: var(--color-term-muted); }
+  .why { display: grid; min-height: 3.25rem; margin-top: 0.25rem; max-width: 46ch; line-height: 1.6; color: var(--fg-muted); }
   .why > span { grid-area: 1 / 1; }
   .control:has(.toggle:checked) .why-off, .control:has(.toggle:not(:checked)) .why-on { visibility: hidden; opacity: 0; }
 
   .cover { display: grid; }
   .cover > span { grid-area: 1 / 1; justify-self: start; overflow-wrap: anywhere; }
-  .cover-tag { padding: 0 0.5rem; margin-left: -0.5rem; border-radius: 4px; background: #12301c; color: #56d364; }
+  .cover-tag { padding: 0 0.5rem; margin-left: -0.5rem; border-radius: 4px; background: var(--add-soft); color: var(--add); }
   .cover-real { visibility: hidden; }
   .control:has(.toggle:checked) .cover-real { visibility: visible; }
   .control:has(.toggle:checked) .cover-tag { visibility: hidden; clip-path: inset(0 0 0 100%); }
@@ -99,12 +99,12 @@ const projects = ['Radwegmelder', 'Kitchen Timer Kit', 'Vereinskasse'];
   .step {
     width: 2.75rem;
     height: 2.75rem;
-    border: 1px solid var(--color-term-line);
+    border: 1px solid var(--line);
     border-radius: 0.625rem;
     font-size: 1.25rem;
     cursor: pointer;
   }
-  .step:hover:not([aria-disabled='true']) { border-color: var(--color-term-accent); }
+  .step:hover:not([aria-disabled='true']) { border-color: var(--accent); }
   .step[aria-disabled='true'] { opacity: 0.4; cursor: default; }
 
   .project {
@@ -113,13 +113,13 @@ const projects = ['Radwegmelder', 'Kitchen Timer Kit', 'Vereinskasse'];
     align-items: center;
     gap: 1rem;
     padding: 0.85rem 1.25rem;
-    border: 1px solid var(--color-term-line);
+    border: 1px solid var(--line);
     border-radius: 0.75rem;
-    background: #161d29;
+    background: var(--bg-raised);
     font-size: 1.125rem;
   }
-  .project-no { opacity: 0; font-family: var(--font-mono); font-size: 0.875rem; color: #ff7b72; }
-  .project.is-out { border-style: dashed; border-color: #ff7b72; background: transparent; color: var(--color-term-muted); }
+  .project-no { opacity: 0; font-family: var(--font-mono); font-size: 0.875rem; color: var(--del); }
+  .project.is-out { border-style: dashed; border-color: var(--del); background: transparent; color: var(--fg-muted); }
   .project.is-out > :first-child { text-decoration: line-through; }
   .project.is-out .project-no { opacity: 1; }
 
