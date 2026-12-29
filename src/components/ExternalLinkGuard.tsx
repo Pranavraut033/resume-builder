@@ -21,8 +21,18 @@ export function ExternalLinkGuard() {
       e.preventDefault();
       setPendingUrl(new URL(href, window.location.href).toString());
     }
+    // A file dropped beside a drop zone would replace the whole app.
+    function onFileDrag(e: DragEvent) {
+      if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+    }
     document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
+    window.addEventListener("dragover", onFileDrag);
+    window.addEventListener("drop", onFileDrag);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("dragover", onFileDrag);
+      window.removeEventListener("drop", onFileDrag);
+    };
   }, []);
 
   return (

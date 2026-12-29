@@ -19,7 +19,7 @@ import {
   setJobHidden,
   updateJobStatus,
 } from "@/actions/job";
-import { SearchInput } from "@/components/ui";
+import { Button, SearchInput } from "@/components/ui";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
@@ -383,7 +383,18 @@ const JobTableClient: React.FC<Props> = ({ jobs }) => {
       <FilterBar filters={filters} onChange={setFilters} />
 
       {visibleJobs.length === 0 ? (
-        <EmptyState />
+        <EmptyState title="No jobs match">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setGlobalFilter("");
+              setFilters({ ...DEFAULT_FILTERS, showHidden: true });
+            }}
+          >
+            Show all jobs
+          </Button>
+        </EmptyState>
       ) : viewMode === "card" ? (
         <CardGrid
           jobs={visibleJobs}

@@ -12,7 +12,7 @@ export function Block({ children, className = "", as = "div" }: BlockProps) {
   return createElement(
     as,
     {
-      className: `bg-blocky-100 border border-blocky-500 rounded-block-lg shadow-block p-block font-blocky ${className}`,
+      className: `bg-blocky-100 border border-blocky-500 rounded-block-lg shadow-block p-4 font-blocky ${className}`,
     },
     children
   );

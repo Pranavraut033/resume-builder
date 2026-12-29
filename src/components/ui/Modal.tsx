@@ -10,15 +10,20 @@ import { Icon } from "./Icon";
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
-  title: string;
+  /** null when the content shows its own `ModalTitle`, edge to edge. */
+  title: string | null;
   children: ReactNode;
   primaryAction?: () => void;
   primaryActionLabel?: string;
   primaryActionDisabled?: boolean;
   primaryActionButtonType?: ButtonProps["variant"];
-  cancelLabel?: string;
+  /** null leaves the footer out; the X still closes. */
+  cancelLabel?: string | null;
   size?: "sm" | "md" | "lg" | "xl";
 }
+
+/** The dialog's heading and accessible name, for `title={null}`. */
+export const ModalTitle = Dialog.Title;
 
 export function Modal({
   isOpen,
@@ -66,39 +71,54 @@ export function Modal({
               leaveTo="opacity-0 scale-95"
             >
               <Dialog.Panel
-                className={`w-full ${sizes[size]} border-agent-outline-variant bg-agent-surface shadow-agent-modal max-h-[90vh] transform overflow-hidden overflow-y-auto rounded-lg border text-left align-middle transition-all`}
+                className={`w-full ${sizes[size]} border-agent-outline-variant bg-agent-surface shadow-agent-modal relative max-h-[90vh] transform overflow-hidden overflow-y-auto rounded-lg border text-left align-middle transition-all`}
               >
-                <div className="border-agent-outline-variant flex items-center justify-between border-b p-6">
-                  <Dialog.Title
-                    as="h2"
-                    className="text-agent-on-surface text-xl font-semibold"
-                  >
-                    {title}
-                  </Dialog.Title>
+                <div
+                  className={
+                    title === null
+                      ? "absolute top-3 right-3 z-10"
+                      : "border-agent-outline-variant flex items-center justify-between border-b p-6"
+                  }
+                >
+                  {title !== null && (
+                    <Dialog.Title
+                      as="h2"
+                      className="text-agent-on-surface text-xl font-semibold"
+                    >
+                      {title}
+                    </Dialog.Title>
+                  )}
                   <button
                     onClick={onClose}
+                    aria-label="Close"
                     className="text-agent-on-surface-variant hover:text-agent-on-surface transition-colors"
                   >
                     <Icon name="x" size={24} />
                   </button>
                 </div>
 
-                <div className="text-agent-on-surface p-6">{children}</div>
-
-                <div className="border-agent-outline-variant bg-agent-surface-lowest flex justify-end gap-3 border-t p-6">
-                  <Button variant="secondary" onClick={onClose}>
-                    {cancelLabel}
-                  </Button>
-                  {primaryAction && (
-                    <Button
-                      variant={primaryActionButtonType}
-                      onClick={primaryAction}
-                      disabled={primaryActionDisabled}
-                    >
-                      {primaryActionLabel}
-                    </Button>
-                  )}
+                <div
+                  className={`text-agent-on-surface ${title === null ? "" : "p-6"}`}
+                >
+                  {children}
                 </div>
+
+                {cancelLabel !== null && (
+                  <div className="border-agent-outline-variant bg-agent-surface-lowest flex justify-end gap-3 border-t p-6">
+                    <Button variant="secondary" onClick={onClose}>
+                      {cancelLabel}
+                    </Button>
+                    {primaryAction && (
+                      <Button
+                        variant={primaryActionButtonType}
+                        onClick={primaryAction}
+                        disabled={primaryActionDisabled}
+                      >
+                        {primaryActionLabel}
+                      </Button>
+                    )}
+                  </div>
+                )}
               </Dialog.Panel>
             </Transition.Child>
           </div>

@@ -5,8 +5,13 @@ test.describe("new job form", () => {
     await page.goto("/job/new");
     // Skip these tests when the dev DB has no base profile yet — that's a
     // separate guard screen, not part of the form under test.
-    const guard = page.getByRole("heading", { name: "Base Profile Required" });
-    if (await guard.isVisible().catch(() => false)) {
+    const guard = page.getByRole("dialog").getByRole("heading", {
+      name: "One life. A different page for each job.",
+    });
+    await expect(
+      guard.or(page.getByRole("heading", { name: "Add job" }))
+    ).toBeVisible();
+    if (await guard.isVisible()) {
       test.skip();
     }
   });

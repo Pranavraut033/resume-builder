@@ -78,3 +78,25 @@ export async function describeRenderedPdf(
     await pdf.destroy();
   }
 }
+
+/** The text of an uploaded PDF, with its line breaks. Empty for a scan. */
+export async function extractPdfText(bytes: Uint8Array): Promise<string> {
+  const { getDocument } = await loadPdfjs();
+  const pdf = await getDocument({ data: bytes.slice(), verbosity: 0 }).promise;
+  try {
+    const pages: string[] = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const content = await (await pdf.getPage(i)).getTextContent();
+      pages.push(
+        content.items
+          .map((item) =>
+            "str" in item ? item.str + (item.hasEOL ? "\n" : "") : ""
+          )
+          .join("")
+      );
+    }
+    return pages.join("\n\n").trim();
+  } finally {
+    await pdf.destroy();
+  }
+}

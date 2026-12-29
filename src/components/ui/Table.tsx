@@ -25,7 +25,7 @@ export function Table<T>({ data, columns, className = "" }: TableProps<T>) {
 
   return (
     <div
-      className={`bg-blocky-100 text-blocky-900 rounded-block-lg shadow-block p-block overflow-auto ${className}`}
+      className={`bg-blocky-100 text-blocky-900 rounded-block-lg shadow-block overflow-auto p-4 ${className}`}
     >
       <table className="w-full table-auto">
         <thead>

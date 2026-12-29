@@ -1,11 +1,15 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import {
   getShareContact,
   setShareContact as saveShareContact,
 } from "@/actions/mcpPrivacy";
+import { clearSetup, getSetupState } from "@/actions/setup";
+import { SETUP_QUERY } from "@/components/home/SetupSteps";
 import { Button, SettingsRow, SurfacePanel, Toggle } from "@/components/ui";
 import { useToast } from "@/components/ui/ToastProvider";
 import { openExternalUrl } from "@/lib/externalLink";
@@ -22,6 +26,7 @@ import {
   stopMcpServer,
 } from "@/lib/mcpServer";
 import { useMcpServerStore } from "@/store/mcpServerStore";
+import { useSetupStore } from "@/store/setupStore";
 
 import { McpActivityPanel } from "./McpActivityPanel";
 import {
@@ -47,6 +52,8 @@ function quoteArg(value: string): string {
 
 export function AssistantSection() {
   const { pushToast } = useToast();
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const { enabled: mcpEnabled, setEnabled: setMcpEnabled } =
     useMcpServerStore();
   const [mcpRunning, setMcpRunning] = useState(false);
@@ -95,6 +102,23 @@ export function AssistantSection() {
       pushToast({
         title: "Couldn't save this setting",
         description: "Please try again.",
+        variant: "error",
+      });
+    }
+  };
+
+  const replayIntro = async () => {
+    try {
+      // A finished setup would show its result instead; one under way stays.
+      if ((await getSetupState()).jobId !== null) await clearSetup();
+      await queryClient.fetchQuery(SETUP_QUERY);
+      useSetupStore.getState().setAt("intro");
+      useSetupStore.getState().setOpen(true);
+      router.push("/");
+    } catch (err) {
+      logger.error("Error replaying the introduction", { err });
+      pushToast({
+        title: "Couldn't open the introduction",
         variant: "error",
       });
     }
@@ -182,8 +206,8 @@ export function AssistantSection() {
           </Button>
         </ChoiceCard>
         <ChoiceCard
-          title="claude.ai in your browser"
-          description="Any Claude plan, including Free. Udaan opens a private link claude.ai can reach while this app is open. Also works in ChatGPT plans that allow a custom MCP server."
+          title="A chat in your browser"
+          description="For any chat that can add an MCP server by its address, such as claude.ai, also on the free plan. Udaan makes a private link that works while this app is open."
         >
           <ClaudeWebTunnel />
         </ChoiceCard>
@@ -199,8 +223,17 @@ export function AssistantSection() {
 
       <SurfacePanel divided>
         <SettingsRow
+          label="Introduction"
+          description="The first-run screens: see an example, connect your assistant and make a resume for one job. Your profile and jobs stay as they are."
+          control={
+            <Button size="sm" variant="secondary" onClick={replayIntro}>
+              Play again
+            </Button>
+          }
+        />
+        <SettingsRow
           label="Share contact details with your assistant"
-          description="Off: it sees placeholders for email, phone, address, date of birth, nationality, work permit and photo. PDFs always keep the real details."
+          description="Off: it sees placeholders for email, phone, address, date of birth, nationality, work permit and photo. In the resume text you add during setup, Udaan hides only the email and phone numbers it finds. PDFs always keep the real details."
           control={
             <Toggle
               checked={shareContact}
@@ -272,10 +305,11 @@ export function AssistantSection() {
             Manual setup and troubleshooting
           </summary>
           <div className="mt-3 space-y-4">
-            <Step number={1} title="Turn on the MCP server above">
+            <Step number={1} title="Check whether you need this">
               <p className="text-agent-on-surface-variant text-sm">
-                Your AI assistant connects to the same local server that toggle
-                starts.
+                The Connect buttons and the plugin above already do it for you.
+                These steps are for assistants set up by hand. Only assistants
+                that connect to a web address need the MCP server switch.
               </p>
             </Step>
             <Step number={2} title="Register it with your assistant">
@@ -309,7 +343,8 @@ export function AssistantSection() {
               <strong className="text-agent-on-surface">
                 Your assistant can&apos;t find the tools —
               </strong>{" "}
-              check the MCP Server toggle is still on.{" "}
+              quit it completely and open it again, because it only looks for
+              Udaan when it starts.{" "}
               {!stdioCommand &&
                 "In a dev build, also confirm you registered from inside the resume-builder folder — the fallback command relies on that folder's own npm run mcp script."}{" "}
               To start over, remove the registration and re-add it:

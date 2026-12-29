@@ -27,7 +27,7 @@
   --color-blocky-900: #1e293b;
   --radius-block: 0.5rem;
   --radius-block-lg: 1rem;
-  --spacing-block: 1rem;
+  /* No --spacing-block: it would make `inline-block` also set a width. */
   --shadow-block: 0 2px 0 0 #eab308, 0 4px 8px 0 rgba(30, 41, 59, 0.08);
   --font-blocky: "Geist Mono", "Fira Mono", monospace;
   /* Standard theme tokens */
@@ -100,6 +100,14 @@
   /* Warning — same text-only shape as success, for a plain warning/issue-
      count line with no local background of its own. */
   --color-agent-warning: #8a5300;
+  /* The one-click assistants in the first-run setup. White text on the plain
+     colour, normal text on -soft. */
+  --color-assistant-claude: #9c4425;
+  --color-assistant-claude-logo: #d97757;
+  --color-assistant-claude-soft: #fbece5;
+  --color-assistant-codex: #5346d6;
+  --color-assistant-codex-soft: #ecebff;
+  --color-assistant-gemini: #2f6fe4;
   /* Typography */
   --font-agent-display: "Manrope", sans-serif;
   --font-agent-body: "Inter", sans-serif;
@@ -149,6 +157,12 @@
   --shadow-agent-modal:
     0 8px 60px rgba(19, 27, 46, 0.08), 0 4px 20px rgba(19, 27, 46, 0.06);
   --shadow-agent-card: 0 2px 20px rgba(19, 27, 46, 0.04);
+  /* The page on the desk in the first-run setup. */
+  --shadow-paper: 0 14px 30px -12px rgba(19, 27, 46, 0.4);
+  /* A button with an edge you can press. */
+  --shadow-key:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25), inset 0 -3px 0 rgba(0, 0, 0, 0.22),
+    0 6px 14px -6px rgba(19, 27, 46, 0.55);
   /* Rainbow swatch for the custom-color picker. Utility: bg-color-wheel. */
   --background-image-color-wheel: conic-gradient(
     from 0deg,
@@ -231,6 +245,9 @@
   --color-agent-success: #8bd5a0;
   /* Warning */
   --color-agent-warning: #e8b04a;
+  /* Assistants */
+  --color-assistant-claude-soft: #35211a;
+  --color-assistant-codex-soft: #25224d;
   /* Shadows — stronger on dark */
   --shadow-agent-float:
     0 4px 40px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.3);
@@ -336,6 +353,50 @@ tbody.stagger-in > * {
   animation-name: stagger-fade;
 }
 
+/* Setup screens: the new one slides in from the side you are heading to. */
+@keyframes screen-next {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+}
+@keyframes screen-back {
+  from {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+}
+.animate-screen-next {
+  animation: screen-next 300ms cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+.animate-screen-back {
+  animation: screen-back 300ms cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+
+/* Lies down on the setup page once the strips have left. */
+.animate-page-slot {
+  animation: stagger-fade 250ms ease-out 300ms backwards;
+}
+
+/* A stroke that draws itself. The path needs pathLength={1}. */
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.animate-draw,
+.animate-draw-ring,
+.animate-draw-late {
+  stroke-dasharray: 1 2;
+  animation: draw 320ms cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+.animate-draw-ring {
+  animation-duration: 500ms;
+}
+.animate-draw-late {
+  animation-delay: 380ms;
+}
+
 /* Spinners keep spinning on purpose. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -346,6 +407,13 @@ tbody.stagger-in > * {
   .stagger-in > *,
   .animate-cuboid-roll-in {
     animation: none !important;
+  }
+  .animate-screen-next,
+  .animate-screen-back,
+  .animate-draw,
+  .animate-draw-ring,
+  .animate-draw-late {
+    animation: stagger-fade 150ms ease-out backwards;
   }
 }
 

@@ -178,6 +178,18 @@ function setup(share: boolean, logCall = vi.fn().mockResolvedValue(undefined)) {
   };
   const deps = {
     getShareContact: vi.fn().mockResolvedValue(share),
+    getSetupState: vi.fn().mockResolvedValue({
+      material: {
+        startedAt: "2026-01-01T10:00:00.000Z",
+        resume: {
+          name: "cv.pdf",
+          text: `Jamie, ${EMAIL}, ${PHONE}, developer`,
+        },
+        firstName: null,
+        finishedJobId: null,
+      },
+      jobId: null,
+    }),
     logCall,
     getJob: vi.fn().mockResolvedValue(job),
     getResumeByJobId: vi.fn(async () => row),
@@ -240,6 +252,7 @@ function setup(share: boolean, logCall = vi.fn().mockResolvedValue(undefined)) {
 // One entry per read tool; a read tool missing here fails the sweep loudly.
 const READ_ARGS: Record<string, unknown[]> = {
   list_flows: [{}],
+  get_setup: [{}],
   list_profiles: [{}],
   list_jobs: [{}],
   fetch_url: [{ url: "https://example.com" }],
@@ -361,6 +374,8 @@ describe("MCP boundary", () => {
 
   it("turns a placeholder into null when a profile is created", async () => {
     const { call, deps } = setup(false);
+    // Nothing waiting from the first-run steps, so there is no real value.
+    vi.mocked(deps.getSetupState).mockRejectedValue(new Error("none"));
     await call("create_profile", {
       profile: { ...redactResume(makeResume()), label: "New" },
     });

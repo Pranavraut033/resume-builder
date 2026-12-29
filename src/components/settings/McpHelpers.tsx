@@ -68,13 +68,13 @@ export function Step({
   );
 }
 
-export function ConnectButton({
-  appName,
-  connect,
-}: {
+interface ConnectProps {
   appName: string;
   connect: () => Promise<unknown>;
-}) {
+}
+
+/** Adds Udaan to one app's settings and remembers it. */
+export function useConnectApp({ appName, connect }: ConnectProps) {
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
   const { pushToast } = useToast();
   const wasConnected = useMcpServerStore((s) =>
@@ -97,6 +97,11 @@ export function ConnectButton({
       });
     }
   };
+  return { state, wasConnected, onClick };
+}
+
+export function ConnectButton({ appName, connect }: ConnectProps) {
+  const { state, wasConnected, onClick } = useConnectApp({ appName, connect });
   return (
     <Button
       size="sm"
@@ -105,18 +110,18 @@ export function ConnectButton({
       disabled={state !== "idle"}
       title={
         wasConnected && state === "idle"
-          ? `Click to connect ${appName} again`
+          ? `Udaan is in ${appName}'s settings. Click to add it again`
           : undefined
       }
     >
       {state === "done" ? (
-        `Done. Restart ${appName}`
+        `Added. Now quit and reopen ${appName}`
       ) : state === "busy" ? (
         "Connecting…"
       ) : wasConnected ? (
         <>
           <Icon name="check" size={14} />
-          {appName} connected
+          Added to {appName}
         </>
       ) : (
         `Connect ${appName}`
@@ -148,7 +153,8 @@ export function ChoiceCard({
   );
 }
 
-export function ClaudeWebTunnel() {
+/** The private link a chat in the browser reaches this app through. */
+export function useClaudeLink() {
   const [link, setLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { pushToast } = useToast();
@@ -172,9 +178,9 @@ export function ClaudeWebTunnel() {
     try {
       setLink(await action());
     } catch (err) {
-      logger.error("claude.ai tunnel failed", { err });
+      logger.error("private link tunnel failed", { err });
       pushToast({
-        title: "Couldn't change the claude.ai link",
+        title: "Couldn't change the private link",
         description: String(err),
         variant: "error",
       });
@@ -189,11 +195,16 @@ export function ClaudeWebTunnel() {
       await newMcpTunnelLink();
       return startMcpTunnel();
     });
+  return { link, busy, start, stop, renew };
+}
+
+export function ClaudeWebTunnel() {
+  const { link, busy, start, stop, renew } = useClaudeLink();
 
   if (!link) {
     return (
       <Button size="sm" onClick={start} disabled={busy}>
-        {busy ? "Starting… (up to 30 s)" : "Get a claude.ai link"}
+        {busy ? "Starting… (up to 30 s)" : "Get a private link"}
       </Button>
     );
   }
@@ -201,10 +212,11 @@ export function ClaudeWebTunnel() {
     <div className="w-full space-y-2">
       <CopyCodeBlock code={link} />
       <p className="text-agent-on-surface-variant text-xs">
-        In claude.ai open Customize → Connectors → + Add → Add custom connector,
-        name it Udaan and paste this link. Then ask Claude to tailor your resume
-        to a job. The link only works while Udaan is open and changes each time
-        you start it, so you&apos;ll need to update the connector then.
+        Add this link in your chat as a custom MCP server or connector, name it
+        Udaan and choose no sign-in. In claude.ai that is under Customize →
+        Connectors → + Add. Then switch Udaan on in a new chat and ask for a
+        resume for one job. The link only works while Udaan is open and changes
+        each time you start it, so you&apos;ll need to update it there.
       </p>
       <p className="text-agent-error text-xs font-medium">
         Anyone with this link can read and change your resumes. Don&apos;t share

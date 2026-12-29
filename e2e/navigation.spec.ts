@@ -14,8 +14,10 @@ test("job/new shows the resume-tailoring form or the profile-required guard", as
   await page.goto("/job/new");
 
   await expect(
-    page
-      .getByRole("heading", { name: "Add job" })
-      .or(page.getByRole("heading", { name: "How do you want to start?" }))
+    page.getByRole("heading", { name: "Add job" }).or(
+      page.getByRole("dialog").getByRole("heading", {
+        name: "One life. A different page for each job.",
+      })
+    )
   ).toBeVisible();
 });

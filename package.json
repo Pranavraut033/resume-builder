@@ -7,7 +7,7 @@
     "node": ">=22.14.0"
   },
   "scripts": {
-    "predev": "npm run build --prefix packages/llm-core && npm run build --prefix packages/ats-checker && node scripts/gen-release-notes.mjs",
+    "predev": "npm run build --prefix packages/llm-core && npm run build --prefix packages/ats-checker && node scripts/gen-release-notes.mjs && node -e \"require('fs').copyFileSync('skills/resume-mcp/SKILL.md', 'public/resume-mcp-skill.md')\"",
     "dev": "next dev -p 3008",
     "tauri": "npx -y dotenv-cli -e .env -- tauri",
     "desktop": "npm run tauri -- dev",
@@ -18,7 +18,7 @@
     "desktop:build:windows": "npm run tauri -- build --target x86_64-pc-windows-msvc",
     "desktop:build:linux": "npm run tauri -- build --target x86_64-unknown-linux-gnu",
     "test:local-update": "bash scripts/test-local-update.sh",
-    "prebuild": "npm run build --prefix packages/llm-core && npm run build --prefix packages/ats-checker && npm run build:mcp && node scripts/gen-release-notes.mjs",
+    "prebuild": "npm run build --prefix packages/llm-core && npm run build --prefix packages/ats-checker && npm run build:mcp && node scripts/gen-release-notes.mjs && node -e \"require('fs').copyFileSync('skills/resume-mcp/SKILL.md', 'public/resume-mcp-skill.md')\"",
     "build": "next build",
     "prepare:tauri-server": "node scripts/prepareTauriServer.mjs",
     "start": "next start",
@@ -76,6 +76,7 @@
     "dompurify": "^3.4.3",
     "dotenv": "^17.4.2",
     "fast-json-patch": "^3.1.1",
+    "fflate": "^0.8.4",
     "handlebars": "^4.7.8",
     "linkedom": "^0.18.15",
     "lucide-react": "^0.561.0",

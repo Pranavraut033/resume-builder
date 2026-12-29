@@ -12,7 +12,6 @@ import {
 } from "@/actions/job";
 import { getAllProfiles } from "@/actions/profile";
 import { fetchJobDescriptionFromUrl } from "@/actions/urlFetcher";
-import FirstRunChoices from "@/components/home/FirstRunChoices";
 import { ModelSelector } from "@/components/ModelSelector";
 import {
   BackButton,
@@ -22,7 +21,10 @@ import {
 } from "@/components/ui";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useProfileQuery } from "@/hooks/useProfileQuery";
-import { useProfileSelection } from "@/hooks/useProfileSelection";
+import {
+  clearProfileSelection,
+  useProfileSelection,
+} from "@/hooks/useProfileSelection";
 import {
   buildJobDetails,
   guessTitleAndCompany,
@@ -36,6 +38,7 @@ import {
 import { createLogger } from "@/lib/logger";
 import { SAMPLE_PROFILE_LABEL } from "@/lib/sample/fixtures";
 import { useModelStore } from "@/store/modelStore";
+import { useSetupStore } from "@/store/setupStore";
 
 const logger = createLogger("NewJobPage");
 
@@ -60,8 +63,16 @@ function NewJobPageInner() {
   // Use globally selected profile (no override per-job)
   const { selectedProfileId } = useProfileSelection();
 
-  const { data: profile, isLoading } = useProfileQuery(selectedProfileId);
-  const { data: profiles = [] } = useQuery({
+  const {
+    data: profile,
+    isFetched,
+    isFetching: profileFetching,
+  } = useProfileQuery(selectedProfileId);
+  const {
+    data: profiles = [],
+    isPending: profilesPending,
+    isFetching: profilesFetching,
+  } = useQuery({
     queryKey: ["profiles"],
     queryFn: getAllProfiles,
   });
@@ -230,20 +241,25 @@ function NewJobPageInner() {
   };
 
   // ── No-profile guard ──────────────────────────────────────────────────────
-  // The sample profile must never be picked silently for a real job.
-  const isSampleProfile = profile?.label === SAMPLE_PROFILE_LABEL;
-  if (isSampleProfile || (!isLoading && !profile && profiles.length === 0)) {
-    return (
-      <div className="bg-agent-bg flex min-h-screen items-center justify-center">
-        <div className="border-agent-outline-variant bg-agent-surface-lowest shadow-agent-modal max-w-lg rounded-xl border p-8 text-center">
-          <FirstRunChoices />
-        </div>
-      </div>
-    );
-  }
+  // The sample profile must never be picked silently for a real job: use the
+  // person's own profile, or open the first-run steps when there is none.
+  const unusable =
+    isFetched && (!profile || profile.label === SAMPLE_PROFILE_LABEL);
+  const hasOwnProfile = profiles.some((p) => p.label !== SAMPLE_PROFILE_LABEL);
+  // Decide on fresh data only: an assistant may just have created the profile.
+  const checking = profileFetching || profilesFetching;
+  useEffect(() => {
+    if (checking || !unusable) return;
+    if (!hasOwnProfile) {
+      useSetupStore.getState().setOpen(true);
+      router.replace("/");
+    } else {
+      clearProfileSelection();
+    }
+  }, [checking, unusable, hasOwnProfile, router]);
 
   // ── Loading skeleton ──────────────────────────────────────────────────────
-  if (isLoading) {
+  if (unusable || profilesPending || !profile) {
     return (
       <div className="bg-agent-bg flex min-h-screen items-center justify-center">
         <div className="border-agent-primary h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" />

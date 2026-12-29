@@ -1,11 +1,11 @@
 ---
 name: resume-mcp
-description: Drive this app's resume-building flows (tailoring, cover letters, Deep Analysis, Fit Check, term alignment, editing) and base-profile editing through its local MCP server instead of hand-writing resume content. Use whenever the user pastes a job posting or URL and wants a tailored resume, asks to edit their resume, run Deep Analysis (typos, wording, keywords, title alignment), align resume wording to the job description, or get an honest Fit Check assessment on a resume that already exists in the app, asks to view/edit their base profile directly. Requires the app's MCP server to be running and connected (see docs/MCP.md) — if tools like `list_flows` aren't available, tell the user to enable the MCP toggle in Settings first.
+description: Drive Udaan's resume-building flows (tailoring, cover letters, Deep Analysis, Fit Check, term alignment, editing) and base-profile editing through its local MCP server instead of hand-writing resume content. Use whenever the user pastes a job posting or URL and wants a tailored resume, asks to edit their resume, run Deep Analysis (typos, wording, keywords, title alignment), align resume wording to the job description, or get an honest Fit Check assessment on a resume that already exists in Udaan, asks to view/edit their base profile directly. Needs Udaan's MCP server connected. If tools like `list_flows` aren't available, tell the user to connect their agent in Udaan under Settings → Connect your assistant, then start the agent again. In a browser chat such as ChatGPT, tell them instead to open Udaan and, if it was restarted since, to add it again from the same Settings page, because every restart makes a new link.
 ---
 
 # Resume MCP
 
-This app exposes its own prompts, validation, and persistence as MCP tools,
+Udaan is a resume builder on the user's computer. It exposes its own prompts, validation, and persistence as MCP tools,
 so you do the reasoning while the server stays authoritative on prompt
 content and write safety. Drive the tool chain; don't freelance resume
 content outside it. Each tool's own `description` (visible in your tool
@@ -26,6 +26,24 @@ resolved prompt, ready to reason over. Do not:
   `analyze_document` first) even if you think you already have enough
   information.
 - Reorder steps, or stop before `next`/`nextPrompt` is absent.
+
+## First run only
+
+When the user says this is their first run of Udaan, or has no profile yet, call
+`get_setup()` before anything else. If it returns `firstRun: true`, follow its
+`steps` and nothing else from this document: the server uses a shorter chain
+there (no Deep Analysis, no cover letter), so `next` skips them on purpose.
+
+- Be quick. Ask one question: which job. Don't explain tools or steps.
+- Judge the match as the hiring side would, also when it is weak. No praise,
+  no selling.
+- The last `submit` returns a `hint` on how to close: a few lines, then send the
+  user back to Udaan. Don't offer an audit or edits unless they ask.
+- Keep `[email hidden]` and `[phone hidden]` as they are in `create_profile`; the
+  app restores them.
+
+If it returns `firstRun: false`, or the tool doesn't exist, use the normal flows below.
+Every later job goes through the full `add_job` chain.
 
 ## The loop
 

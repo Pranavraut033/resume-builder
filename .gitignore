@@ -82,3 +82,6 @@ src-tauri/resources/cloudflared
 
 # GDPR audit output (scans, reports, drafts)
 /gdpr-audit-reports/
+
+# Copied from skills/resume-mcp by predev and prebuild
+/public/resume-mcp-skill.md

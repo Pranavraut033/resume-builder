@@ -27,14 +27,20 @@ export type ProfileSummary = {
 };
 
 /**
- * List all profiles (id + label + contact name/email for display)
+ * List all profiles (id + label + contact name/email for display), oldest
+ * first. The sample goes last: callers take the first one as the default, and
+ * a real profile must win over the fictional person.
  */
 export async function getAllProfiles(): Promise<ProfileSummary[]> {
   const profiles = await prisma.profile.findMany({
     select: { id: true, label: true, name: true, email: true },
     orderBy: { createdAt: "asc" },
   });
-  return profiles;
+  return profiles.sort(
+    (a, b) =>
+      Number(a.label === SAMPLE_PROFILE_LABEL) -
+      Number(b.label === SAMPLE_PROFILE_LABEL)
+  );
 }
 
 /**
@@ -43,9 +49,9 @@ export async function getAllProfiles(): Promise<ProfileSummary[]> {
 export async function getProfileById(
   id: number | null | undefined
 ): Promise<(ResumeJSON & { label: string }) | null> {
-  const profile = id
-    ? await prisma.profile.findUnique({ where: { id } })
-    : await prisma.profile.findFirst({ orderBy: { createdAt: "asc" } });
+  const profileId = id || (await getAllProfiles())[0]?.id;
+  if (!profileId) return null;
+  const profile = await prisma.profile.findUnique({ where: { id: profileId } });
 
   if (!profile) return null;
 
@@ -143,15 +149,13 @@ export async function updateProfile(
 export async function getResumeRules(
   id: number | null | undefined
 ): Promise<ResumeRules> {
-  const profile = id
+  const profileId = id || (await getAllProfiles())[0]?.id;
+  const profile = profileId
     ? await prisma.profile.findUnique({
-        where: { id },
+        where: { id: profileId },
         select: { rulesJson: true },
       })
-    : await prisma.profile.findFirst({
-        orderBy: { createdAt: "asc" },
-        select: { rulesJson: true },
-      });
+    : null;
   return {
     ...RESUME_RULE_DEFAULTS,
     ...parseResumeRules(profile?.rulesJson ?? null),

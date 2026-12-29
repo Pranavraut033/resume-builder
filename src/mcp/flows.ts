@@ -86,18 +86,24 @@ export const FLOW_CATALOG: McpFlow[] = [
  * profile, then continuing on to generate_tailored_resume), true means one
  * already does (document_fix, scoring it directly — the flow ends here,
  * the caller turns findings into ops itself).
+ *
+ * `firstRun` (a draft from get_setup) is the short add_job for somebody who
+ * has never seen a result: no analysis and no cover letter.
  */
 export function nextPurposeFor(
   purpose: PromptPurpose,
-  { hasResume = false }: { hasResume?: boolean } = {}
+  {
+    hasResume = false,
+    firstRun = false,
+  }: { hasResume?: boolean; firstRun?: boolean } = {}
 ): PromptPurpose | null {
   switch (purpose) {
     case "parse_job":
-      return "analyze_document";
+      return firstRun ? "generate_tailored_resume" : "analyze_document";
     case "analyze_document":
       return hasResume ? null : "generate_tailored_resume";
     case "generate_tailored_resume":
-      return "generate_cover_letter";
+      return firstRun ? null : "generate_cover_letter";
     case "generate_cover_letter":
     case "extract_fields_to_edit":
     case "analyze_fit":

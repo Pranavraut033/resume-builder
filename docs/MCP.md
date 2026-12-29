@@ -22,7 +22,7 @@ model should follow once it's talking to this server, and
 built (module map, request lifecycle, the `add_job` draft state machine,
 guard/validation flow) — this doc covers setup and security, not internals.
 
-The server exposes 25 tools: `search_jobs`, `list_flows`, `get_prompt`, `submit`,
+The server exposes 26 tools: `get_setup`, `search_jobs`, `list_flows`, `get_prompt`, `submit`,
 `apply_resume_ops`, `align_resume_terms`, `list_profiles`, `list_jobs`,
 `fetch_url`, `get_job`, `get_job_state` (old name for `get_job`, same result),
 `get_profile`, `preview_profile_edit`, `apply_profile_edit`, `create_profile`,
@@ -39,6 +39,7 @@ The server exposes 25 tools: `search_jobs`, `list_flows`, `get_prompt`, `submit`
 | `export_pdf`                              | Renders `resume` or `cover_letter` with the job's saved look and writes `<Company>-<Role>-<resume\|cover-letter>.pdf`. Never overwrites (`-2`, `-3`). `directory` must be absolute and inside the home folder; default `$UDAAN_EXPORT_DIR` or `~/Downloads/Udaan`.                                                                                                              |
 | `list_versions` / `restore_version`       | Saved resume versions; restoring saves the current resume as a new version first.                                                                                                                                                                                                                                                                                               |
 | `update_job`                              | `status`, `notes`, `hidden`, `readerPersona` (whole persona, or `null` to clear); `delete: true` only deletes together with `confirm: true`, otherwise it returns what would be deleted.                                                                                                                                                                                        |
+| `get_setup`                               | First run only. Returns the resume text added in the app, a `draftId` for the short first job (no analysis, no cover letter), and what to do next. `firstRun: false` afterwards. Email and phone in the text are placeholders while contact sharing is off; an address or birth date in it is not hidden.                                                                       |
 | `create_profile`                          | Creates a base profile from a resume-shaped object (validated with the same schema as profile edits) and an optional `label`; returns `profileId`.                                                                                                                                                                                                                              |
 | `get_customization` / `set_customization` | Read or partly change the job's template, font, size, page format, line height, margins, colors, fit-to-page, date format and cover-letter template. `get_customization` also lists the valid values. `set_customization` returns the saved values and a fresh `pageFit`.                                                                                                       |
 
@@ -132,6 +133,10 @@ export) — a profile edit through this tool has no undo.
 
 ## Setup
 
+**New to Udaan?** The first screen does all of this: connect your assistant, add your resume, restart the assistant and
+send it one message. It asks you for one job and makes your first resume. Udaan shows the steps as they happen. The rest
+of this section is for setting it up by hand.
+
 ### 1. Enable the server in this app
 
 Open **Settings → the MCP toggle** and turn it on. The server is **off by
@@ -150,13 +155,14 @@ updates. The button needs no toggle and no port. Then restart the host app.
   file is never overwritten.
 - Codex: appends `[mcp_servers.udaan]` to `~/.codex/config.toml` unless it's already there.
 
-### claude.ai in a browser: a private link
+### A chat in a browser: a private link
 
 claude.ai's custom connectors are fetched by Anthropic's servers, so they need a public HTTPS address.
-**Get a claude.ai link** on the same page starts a second copy of the HTTP server (port 39218) and a
+**Get a private link** on the same page starts a second copy of the HTTP server (port 39218) and a
 [Cloudflare quick tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) to it, then shows
-`https://<random>.trycloudflare.com/mcp/<secret>`. Paste that into claude.ai → Customize → Connectors → Add custom
-connector. Free Claude plans allow one custom connector. A ChatGPT plan that allows custom MCP servers can use
+`https://<random>.trycloudflare.com/mcp/<secret>`. The first-run setup
+offers the same link as "A chat in my browser", with steps for ChatGPT, Gemini and Claude. Paste it into claude.ai → Customize → Connectors → + Add → Add
+custom connector, choose "No sign-in", then switch Udaan on in the chat under + → Connectors. Free Claude plans allow one custom connector. A ChatGPT plan that allows custom MCP servers can use
 the same link.
 
 - `cloudflared` ships inside the desktop app (`resources/cloudflared/`, pinned and checksum-verified by
@@ -275,7 +281,7 @@ definition.
   transport has no network exposure at all, so this doesn't apply to it.
 - **No token on the local server.** Auth is localhost-bind + Origin
   validation only.
-- **The claude.ai link is the password.** The tunnel's server
+- **The private link is the password.** The tunnel's server
   (`MCP_TUNNEL_TOKEN` set) answers only on `/mcp/<64-hex secret>`, compared
   in constant time; every other path is a 404. It skips the Origin check,
   since requests come from the chat provider's servers. Anyone holding the
@@ -287,7 +293,8 @@ definition.
   Connect your assistant → Share contact details with your assistant**, your
   email, phone, address, date of birth, nationality, work permit and photo come
   back as placeholders such as `[phone hidden]`, and a placeholder the
-  assistant writes back never overwrites the stored value. PDFs exported with
+  assistant writes back never overwrites the stored value. In the raw resume text from the
+  first-run steps (`get_setup`) Udaan hides only the email and phone numbers it finds. PDFs exported with
   `export_pdf` always contain the real details. The same screen lists what your
   assistant has read (tool, time, size; newest 500 calls) with a Clear button.
 - **No LLM calls, ever.** This server never calls an LLM provider itself. It
@@ -315,7 +322,9 @@ vice versa.
 
 If Claude Desktop (or another host) can't connect:
 
-- **Server toggle off.** Check Settings — the server does not auto-start;
+- **One-click or plugin connection.** It needs no toggle. Quit the assistant completely and open it again; it only
+  looks for Udaan when it starts.
+- **Server toggle off (HTTP connections only).** Check Settings — the server does not auto-start;
   confirm the toggle is on and the app is running.
 - **Wrong path in config.** Double-check `claude_desktop_config.json`'s
   `args` path actually points at the built `stdio.js` on disk for your OS —

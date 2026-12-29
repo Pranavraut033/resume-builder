@@ -39,6 +39,16 @@ describe("nextPurposeFor", () => {
   });
 });
 
+describe("nextPurposeFor in a first run", () => {
+  it("skips the analysis and the cover letter", () => {
+    const firstRun = true;
+    expect(nextPurposeFor("parse_job", { firstRun })).toBe(
+      "generate_tailored_resume"
+    );
+    expect(nextPurposeFor("generate_tailored_resume", { firstRun })).toBeNull();
+  });
+});
+
 describe("FLOW_CATALOG", () => {
   it("lists every flow named in the plan, in order", () => {
     const names = FLOW_CATALOG.map((flow) => flow.name);

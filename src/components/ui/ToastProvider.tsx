@@ -7,6 +7,7 @@ import {
   useMemo,
   ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { useShallow } from "zustand/react/shallow";
 
 import {
@@ -88,49 +89,55 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={contextValue}>
       {children}
-      <div className="fixed top-4 right-4 z-50 flex min-w-[280px] flex-col gap-3">
-        {toasts.map((toast) => {
-          const variant = (toast.status as ToastVariant) ?? "info";
-          const styles = VARIANT_STYLES[variant] ?? VARIANT_STYLES.info;
-          return (
-            <div
-              key={toast.id}
-              role="status"
-              className={`shadow-block flex items-start gap-3 rounded-2xl border px-4 py-3 ${styles.container}`}
-            >
-              <Icon
-                name={
-                  variant === "error"
-                    ? "alert"
-                    : variant === "success"
-                      ? "check"
-                      : "info"
-                }
-                size={18}
-                className={styles.icon}
-              />
-              <div className="flex-1">
-                <p className="text-sm leading-tight font-semibold">
-                  {toast.title}
-                </p>
-                {toast.description && (
-                  <p className="mt-1 text-xs leading-snug opacity-80">
-                    {toast.description}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => dismissToast(toast.id)}
-                className="text-gray-500 transition-colors hover:text-gray-800"
-                aria-label="Dismiss notification"
-              >
-                <Icon name="x" size={16} />
-              </button>
-            </div>
-          );
-        })}
-      </div>
+      {/* On the body, above every modal: an open modal makes the rest of the
+          page inert, so a toast in there couldn't be dismissed. */}
+      {toasts.length > 0 &&
+        createPortal(
+          <div className="fixed top-4 right-4 z-70 flex max-w-sm min-w-[280px] flex-col gap-3">
+            {toasts.map((toast) => {
+              const variant = (toast.status as ToastVariant) ?? "info";
+              const styles = VARIANT_STYLES[variant] ?? VARIANT_STYLES.info;
+              return (
+                <div
+                  key={toast.id}
+                  role="status"
+                  className={`shadow-block flex items-start gap-3 rounded-2xl border px-4 py-3 ${styles.container}`}
+                >
+                  <Icon
+                    name={
+                      variant === "error"
+                        ? "alert"
+                        : variant === "success"
+                          ? "check"
+                          : "info"
+                    }
+                    size={18}
+                    className={styles.icon}
+                  />
+                  <div className="flex-1">
+                    <p className="text-sm leading-tight font-semibold">
+                      {toast.title}
+                    </p>
+                    {toast.description && (
+                      <p className="mt-1 text-xs leading-snug opacity-80">
+                        {toast.description}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => dismissToast(toast.id)}
+                    className="text-gray-500 transition-colors hover:text-gray-800"
+                    aria-label="Dismiss notification"
+                  >
+                    <Icon name="x" size={16} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>,
+          document.body
+        )}
     </ToastContext.Provider>
   );
 }

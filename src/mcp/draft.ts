@@ -40,6 +40,8 @@ export interface Draft {
   tailoredResume?: ResumeJSON;
   url?: string;
   profileId?: number;
+  /** Minted by get_setup: the short chain, see nextPurposeFor. */
+  firstRun?: boolean;
   lastSent: Partial<Record<DraftField, string>>;
   updatedAt: number;
 }

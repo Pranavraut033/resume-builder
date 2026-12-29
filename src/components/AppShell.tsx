@@ -74,7 +74,7 @@ function AppShellContent({ children }: AppShellProps) {
     queryKey: ["profiles"],
     queryFn: getAllProfiles,
   });
-  // Same fallback as getProfileById(null): no stored selection -> oldest profile.
+  // Same fallback as getProfileById(null): no stored selection -> first profile.
   const activeProfile =
     profiles.find((p) => p.id === selectedProfileId) ?? profiles[0];
 

@@ -116,9 +116,52 @@ is no separate table. `/bookmarks` (`src/app/bookmarks/page.tsx`) composes `Book
 
 ## First run and the sample
 
-`src/components/home/FirstRunChoices.tsx` is shown by `home/EmptyState.tsx` (dashboard with no rows) and by
-`/job/new` when there is no profile or the active profile is the sample. Three choices: Try a sample,
-Connect your assistant (`/settings#assistant`), Set up myself (`/profile`).
+`src/components/home/SetupModal.tsx` is the first run: a modal on the dashboard around `SetupSteps.tsx`. It opens by
+itself once (`AppSetting` `setup.seen`, so a fresh database always opens it; Settings → Introduction plays it again, and
+with a real profile the replay skips the resume screen); after that a card on the dashboard reopens it, or offers the finished
+resume. `/job/new` without a real profile redirects to `/` and opens it; with one, a selected sample profile is
+deselected. Beside the sample job the "Use my own resume" button opens it. Open state and typed-but-unsaved text live
+in `src/store/setupStore.ts`, because the modal unmounts its content on close.
+
+One thing per screen (`useSetupScreen`): intro without any input (`SetupIntro.tsx`: two example jobs that
+rearrange the sample person's page), resume (`SetupResume.tsx`: choose, drop or paste), connect, one message to send, then the
+finished screen with "Open your resume" and a message for the audit. The job is asked for in the chat, not here.
+`SetupPage.tsx` stays mounted beside every screen: one page whose lines are strips on springs. `SetupBody` in
+`SetupModal.tsx` decides what lies on it: the example, the drop area, lines of the user's own resume text, then the
+finished resume; grey bars while it is empty. The paper is white in both themes, so use fixed colours on it. Strips come from `src/lib/setup/resumeStrips.ts` (display only, never stored).
+
+- **State is derived, never stored in the component** (`getSetupState()`, `src/actions/setup.ts`), because the user
+  leaves to restart their assistant. The resume text and first name live in one `AppSetting` row, `setup.material`. The
+  first real job with a resume deletes the text; the job id stays until "Open your resume" or "Dismiss".
+- **Going on without an assistant** (link on the connect screen): `profileFromText.ts` sorts the resume's lines into a new
+  profile without AI, the setup ends, and `/job/new` opens, which saves a job with a copy of that resume. It never drops a line.
+- `findFirstName` is a local guess for the greeting only, null when in doubt. Otherwise the profile comes from the assistant.
+- **Live steps** come from the `McpCall` names (`submit:<purpose>`, ` failed` appended when refused) through
+  `doneStages()` in `src/lib/setup/setupMaterial.ts`. Renaming a tool or purpose breaks them silently.
+- "Added to Claude Desktop" only means a config entry exists. An `McpCall` row is the proof that it works.
+- **Ways to connect** live in `SetupConnect.tsx`: one click (Claude Desktop, Codex), "A chat in my browser" (ChatGPT,
+  Gemini, Claude or another, through the private link; steps and URLs per chat in `CHATS`, copied from their help pages,
+  so they go stale) and "Another agent" (`INSTALL_MESSAGE` points at the public udaan-plugin README).
+- **Claude gets a plugin zip** (`src/lib/setup/chatPlugin.ts`, screen `PluginSteps`, `upload` in `CHATS`): the person sees
+  the files, downloads and uploads them; pasting the link is the fallback ("Use the link"). Proven on claude.ai on
+  2026-12-29: tools worked. The bundled skill did not load in that chat (claude.ai needs code execution on for skills);
+  the tools carry enough guidance without it. The zip holds the private link, which changes at every restart.
+- **ChatGPT keeps the form.** Uploaded zips with the MCP address (Dec 2026, free EU account) are either marked "Desktop
+  only" or, with `"type": "http"` and `requires_local_executor: false`, shown as "connected" while ChatGPT never sends
+  the server one request, also with `auth.type: "none"` and in the portable layout. "Connected" there proves nothing: check the tunnel log. The
+  form ("Add custom MCP server") did work, up to a finished resume.
+- **Gemini has no file that holds the link** (Google's help pages, Dec 2026): plugins there are made by Google only, and an
+  uploaded zip can hold just a skill (`SKILL.md` in its main folder, no internet access). The link goes in under Settings →
+  Connected Apps → Custom apps. Google's page says US only, 18+, English, personal account, History on, but on 2026-12-29
+  it connected and read a job from an account in the EU, so the screen does not say US only.
+- `public/resume-mcp-skill.md` is a gitignored copy of `skills/resume-mcp/SKILL.md`, made by `predev`/`prebuild`. Without
+  it the download button stays off and the screen points to the link.
+- `otherWay` and `chat` in the store say which one it was. In memory only, because the link dies with the app too.
+  Stopping the setup also stops the link.
+- `readResumeFile.ts` reads PDF, TXT and MD. File drops need `dragDropEnabled: false` in `tauri.conf.json`;
+  `ExternalLinkGuard` stops a file dropped elsewhere from replacing the app.
+- With no profile selected, `getAllProfiles()[0]` is the default everywhere, and the sample sorts last.
+- A search or filter with no hits shows "No jobs match"; a real profile with no jobs shows `NoJobsYet`.
 
 `src/lib/sample/`: `fixtures.ts` (fictional person Katja Brennholz, Berlin; base profile, job, parsed details,
 tailored resume, cover letter, Fit Check, Deep Analysis; all parsed by their zod schemas in
@@ -128,8 +171,7 @@ tailored resume, cover letter, Fit Check, Deep Analysis; all parsed by their zod
   `createProfile`, `createJob`, `saveFitCheck`; no LLM, no network. It reuses an existing sample (found by the
   profile label in the DB) instead of creating a second. Ids are cached in localStorage `udaan.sample` as
   `{ profileId, jobId }` (read with `useSampleRef()`); the DB, not the key, decides whether a sample exists.
-- "Try a sample" shows a 4-step list (Read the job, Tailor the resume, Write the cover letter, Check it) for
-  about 2 seconds, then routes to `/job/<id>`. It does not change the selected profile.
+- "Just show me a finished sample" routes to `/job/<id>`. It does not change the selected profile.
 - `removeSample()` calls `deleteSample({ profileId, jobId })`, then clears `udaan.sample` and, only if the profile
   was really deleted, the stored profile selection. The ids can point at real rows, so the action deletes the job
   only with `SAMPLE_JOB_URL`, and the profile only with the sample label, `updatedAt` = `createdAt` (never edited), no resume rules
@@ -137,7 +179,7 @@ tailored resume, cover letter, Fit Check, Deep Analysis; all parsed by their zod
   (`deleteProfile` can't be used: it refuses to delete the last profile.)
 - `updateProfile` relabels a sample profile to "My profile" once its name is someone else's, so it stops being the
   sample. A successful restore calls `resyncSample()` and `clearProfileSelection()`: old ids mean nothing after it.
-- `home/SampleBanner.tsx` ("This is sample data." + Remove sample) shows on the dashboard and on the sample
+- `home/SampleBanner.tsx` ("This is sample data." + Use my own resume + Remove sample) shows on the dashboard and on the sample
   job page while the key exists.
 
 ## Dashboard (`/`)

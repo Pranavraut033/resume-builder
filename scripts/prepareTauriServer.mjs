@@ -263,7 +263,7 @@ async function downloadNodeRuntime() {
   await chmod(bundledBinary, 0o755);
 }
 
-// cloudflared powers the "Get a claude.ai link" quick tunnel (see
+// cloudflared powers the "Get a private link" quick tunnel (see
 // src-tauri/src/mcp_server.rs::find_cloudflared, which looks in
 // <resource_dir>/cloudflared/ first). Pinned release + SHA-256 per asset —
 // the digests are GitHub's own asset digests for this tag. To bump: change
