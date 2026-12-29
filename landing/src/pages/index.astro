@@ -5,6 +5,7 @@ import Ask from '../components/home/Ask.astro';
 import Control from '../components/home/Control.astro';
 import Market from '../components/home/Market.astro';
 import Looks from '../components/home/Looks.astro';
+import Features from '../components/home/Features.astro';
 import Faq from '../components/sections/Faq.astro';
 import FinalCta from '../components/sections/FinalCta.astro';
 import HomeScript from '../components/HomeScript.astro';
@@ -12,7 +13,7 @@ import { REPO } from '../consts';
 
 const title = 'Udaan · a tailored resume and cover letter for every job';
 const description =
-  'Free, open-source desktop app: your own chat assistant tailors a resume and cover letter to each job, and Udaan keeps your data local and renders the PDF.';
+  'Free, open-source desktop app: your own AI agent tailors a resume and cover letter to each job, and Udaan keeps your data local and renders the PDF.';
 
 // Structured data mirrors what the page shows: a free desktop app for three
 // platforms. No ratings or reviews, because the page has none.
@@ -37,7 +38,7 @@ const jsonLd = [
     url: site,
   },
 ];
-// One idea per screen, each shown by something to press. The detail lives on /features.
+// One idea per screen, each shown by something to press.
 ---
 
 <Base title={title} description={description} jsonLd={jsonLd}>
@@ -46,6 +47,7 @@ const jsonLd = [
   <Control />
   <Market />
   <Looks />
+  <Features />
   <Faq limit={4} />
   <FinalCta />
   <HomeScript />

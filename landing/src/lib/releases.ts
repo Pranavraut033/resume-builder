@@ -3,6 +3,8 @@ import { REPO } from "../consts";
 export interface ReleaseAsset {
   name: string;
   url: string;
+  /** Whole megabytes, as people see it in a file manager. */
+  mb: number;
 }
 
 export interface PlatformDownloads {
@@ -23,11 +25,17 @@ const EMPTY: PlatformDownloads = {
 const REPO_SLUG = REPO.replace("https://github.com/", "");
 
 function pickAsset(
-  assets: { name: string; browser_download_url: string }[],
+  assets: { name: string; browser_download_url: string; size: number }[],
   pattern: RegExp
 ): ReleaseAsset | null {
   const asset = assets.find((a) => pattern.test(a.name));
-  return asset ? { name: asset.name, url: asset.browser_download_url } : null;
+  return asset
+    ? {
+        name: asset.name,
+        url: asset.browser_download_url,
+        mb: Math.round(asset.size / 1e6),
+      }
+    : null;
 }
 
 // ponytail: fetch runs only during `astro build` (output: "static" — no

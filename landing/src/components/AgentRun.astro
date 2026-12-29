@@ -1,0 +1,38 @@
+---
+// One request and the real MCP tools that answer it, in order (see skills/resume-mcp/SKILL.md, add_job).
+const steps = [
+  ['get_prompt', 'Reads the posting'],
+  ['submit', 'Saves your resume and letter'],
+  ['export_pdf', 'Writes the PDF'],
+  ['update_job', 'Marks it applied'],
+];
+---
+
+<div class="run">
+  <p class="run-ask">Use Udaan to tailor my resume to this job, then mark it applied.</p>
+  <ol>
+    {
+      steps.map(([tool, does], i) => (
+        <li style={`--i:${i}`}>
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="m3 8.5 3.2 3.2L13 5" /></svg>
+          <span>{does}</span>
+          <code>{tool}</code>
+        </li>
+      ))
+    }
+  </ol>
+</div>
+
+<style>
+  .run { display: grid; align-content: center; gap: 1.25rem; width: 100%; padding: clamp(1rem, 3vw, 2.25rem); }
+  .run-ask { justify-self: end; max-width: 28rem; padding: 0.7rem 1rem; border-radius: 0.75rem 0.75rem 0.25rem; background: var(--accent); color: var(--on-accent); font-weight: 500; }
+  li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.75rem; padding-block: 0.6rem; border-top: 1px solid var(--line); }
+  li:last-child { border-bottom: 1px solid var(--line); }
+  svg { color: var(--add); }
+  code { font-family: var(--font-mono); font-size: 0.8125rem; color: var(--fg-muted); }
+  @media (max-width: 40rem) {
+    .run { gap: 0.6rem; font-size: 0.875rem; }
+    li { padding-block: 0.3rem; }
+    code { font-size: 0.75rem; }
+  }
+</style>

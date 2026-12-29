@@ -25,7 +25,7 @@ const message = 'Tailor my resume for this job.';
 
     <div class="ask reveal reveal-2 mt-10 grid items-start gap-5 lg:grid-cols-[5fr_7fr] lg:gap-12" data-state="new">
       <div class="max-lg:contents">
-        <Switch name="way" label="How you use Udaan" options={['Ask Claude or Codex', 'Work in the app']} />
+        <Switch name="way" label="How you use Udaan" options={['Ask your AI agent', 'Work in the app']} />
 
         <div class="ask-panes max-lg:order-2 lg:mt-5">
           <div class="ask-pane" data-pane="0">
@@ -46,8 +46,8 @@ const message = 'Tailor my resume for this job.';
               </div>
             </div>
             <p class="mt-4 text-sm text-ink-muted">
-              One click connects Claude Desktop or Codex. Claude Code uses a plugin.{' '}
-              <a href={`${base}mcp`} class="text-accent underline underline-offset-4">How to connect</a>
+              Works with Claude, Codex and other agents that support MCP, on the plan you already have.{' '}
+              <a href={`${base}plugin`} class="text-accent underline underline-offset-4">How to connect</a>
             </p>
           </div>
 

@@ -35,14 +35,16 @@ Consult these guides before working on related tasks:
 - Keep the scale calm. A first pass with a 96rem container and display type up to 11rem was rejected as "huge and messy"; the current 72rem container and `--text-display` / `--text-title` values are the agreed ceiling.
 - Section headers go through `src/components/SectionHead.astro` (left-aligned stack). Don't hand-roll a header per section.
 - The hero is Flight path (`src/components/FlightPath.astro`): five sample cards from `src/data/demo.ts`, a draggable plane and one button per stop. Nothing pins or follows the scroll. Without JS the five cards are a plain grid; with reduced motion the plane jumps instead of gliding. The hero must still fit one screen at 1440×900.
-- The home page (`src/components/home/`) is short on purpose: one idea per screen, each with something to press. A text-heavy version was rejected. Long explanations go on `/features` (`src/components/sections/`); `HomeScript.astro` redirects old `/#mcp`-style links there.
+- The home page (`src/components/home/`) is short on purpose: one idea per screen, each with something to press. A text-heavy version was rejected. There is no separate features page: `home/Features.astro` holds the rest of the app in one screen height, press a name to read about it, and anything another section already says stays out. `/features` and old `/#mcp`-style links lead there.
+- `/download` holds the files and the install steps per system; `/install`, `/mcp` and `/demo` redirect (see `astro.config.mjs`). No walls of text: an FAQ answer is two or three short sentences, and pages show one choice at a time.
+- `/plugin` shows the app's own connect step. `src/components/Connect.astro` keeps the choices, notes and steps of the app's `src/components/home/SetupConnect.tsx`; change both together. The site follows the code and doesn't wait for an app release. The tool count is read from `src/mcp/server.ts` at build time. Name more than one company's agent in general text, and publish an install command only once it works from the public plugin repo.
+- Pictures of features are drawn in HTML and CSS (`src/components/home/art/`), never screenshots: a screenshot is out of date as soon as the app changes. Sample text comes from `src/data/demo.ts`.
 - `hero-demo.webm` is not shown on any page.
-- App screenshots use the in-app sample person (Katja Brennholz) and made-up companies, dark theme, 1440×883 at 2x, saved as palette PNGs. `media.ts` prefers a video over a PNG of the same name.
+- App screenshots use the in-app sample person (Katja Brennholz) and made-up companies, dark theme, 1440×883 at 2x, saved as palette PNGs.
 - Every animation is gated on the `.motion-ok` class that JS adds. The resting state without it (no JS, reduced motion) must be the finished, readable page.
 - Prettier in this repo has no Astro plugin: `prettier --write` on a `.astro` file fails with "No parser could be inferred". Format `.astro` files by hand.
 
 ## Build-time facts
 
-- `Stats.astro` reads stars, releases and downloads from the GitHub API at build time. Downloads count installer files only (`.dmg`, `.msi`, `.exe`, `.AppImage`, `.deb`, `.rpm`); `update.json`, `.sig` and `.app.tar.gz` are auto-updater traffic and tripled the figure. The releases call needs `?per_page=100`, since GitHub returns 30 by default.
 - JSON-LD goes in through `Base.astro`'s `jsonLd` prop (only `/` passes it). It must describe what is visible on the page: no ratings, no FAQPage.
 - The cookie banner sits bottom-right from `sm` up so it doesn't cover the hero buttons. On phones it is still a bottom bar and overlaps them on first visit.

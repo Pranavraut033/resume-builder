@@ -190,37 +190,6 @@ body {
   color: var(--accent);
 }
 
-/* ── Placeholder image slots (Part 1) ────────────────────────────────────
-   Deliberately unfinished-looking: dashed border, mono filename, muted
-   icon. Swapping in the real screenshot is a file drop, no markup change. */
-.shot-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border: 1.5px dashed var(--line);
-  border-radius: 0.75rem;
-  background: var(--bg-raised);
-  color: var(--fg-muted);
-  text-align: center;
-}
-.shot-placeholder svg {
-  opacity: 0.5;
-}
-
-/* ── Video flash ──────────────────────────────────────────────────────────
-   Full-bleed center flash on a video slot: visible by default (the no-JS /
-   reduced-motion resting state, since those never autoplay) and faded out
-   by Base.astro's script ~250ms after the clip comes into view. */
-.media-flash {
-  opacity: 1;
-  transition: opacity 0.35s ease;
-}
-.media-flash.is-hidden {
-  opacity: 0;
-}
-
 /* ── Blog post body ───────────────────────────────────────────────────────
    Three pages worth of markdown don't justify @tailwindcss/typography as a
    dependency — this covers the tags Content actually renders. */
@@ -342,26 +311,6 @@ body {
    All CSS-first; numbers are the entries' starting values. Each one rests
    in its final state without JS or under prefers-reduced-motion. */
 
-/* Feature beats: numbered rows, the counter above the heading. */
-.beats {
-  counter-reset: beat;
-}
-.beat {
-  counter-increment: beat;
-}
-.beat::before {
-  content: counter(beat, decimal-leading-zero);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.2em;
-  color: var(--fg-muted);
-}
-@media (min-width: 64rem) {
-  .beat::before {
-    grid-column: 1 / -1;
-  }
-}
-
 /* split-text-reveal: each hand-set headline line rises from behind a mask */
 .split-mask {
   display: block;
@@ -422,39 +371,6 @@ body {
 a:hover > .slide-clip > .slide-text,
 a:focus-visible > .slide-clip > .slide-text {
   transform: translateY(-100%);
-}
-
-/* marquee: four identical lists, the run shifts by exactly one of them.
-   ponytail: fixed duration, not measured px/s; measure if the fact list grows a lot. */
-.marquee {
-  overflow-x: auto;
-}
-.marquee-run {
-  display: flex;
-  width: max-content;
-}
-/* Without motion only the first list shows, as a plain scrollable row. */
-.marquee-run > [aria-hidden],
-.marquee-toggle {
-  display: none;
-}
-.motion-ok .marquee-run > [aria-hidden] {
-  display: flex;
-}
-.motion-ok .marquee-toggle {
-  display: block;
-}
-@keyframes marquee {
-  to {
-    transform: translateX(-25%);
-  }
-}
-.motion-ok .marquee {
-  overflow: hidden;
-  mask-image: linear-gradient(90deg, transparent, #000 8% 92%, transparent);
-}
-.motion-ok .marquee-run {
-  animation: marquee 60s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

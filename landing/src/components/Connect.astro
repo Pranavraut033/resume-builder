@@ -1,0 +1,105 @@
+---
+// The app's first-run "Who should write yours?" step (src/components/home/SetupConnect.tsx).
+// Keep the choices, their notes and the steps the same as there.
+import Copy from './Copy.astro';
+import Switch from './home/Switch.astro';
+import { agentIcons as icon } from '../data/agentIcons';
+
+const ways = [
+  { id: 'claude', title: 'Claude Desktop', note: 'One click, any plan', icons: ['claude'] },
+  { id: 'codex', title: 'Codex', note: 'One click, ChatGPT plan', icons: ['codex'] },
+  { id: 'chat', title: 'A chat in my browser', note: 'ChatGPT, Gemini, Claude', icons: ['chatgpt', 'gemini', 'claude'] },
+  { id: 'agent', title: 'Another agent', note: 'Any that supports MCP', icons: ['other'] },
+] as const;
+
+const chats = [
+  { name: 'ChatGPT', icon: icon.chatgpt, steps: ['Under Plugins, press +, then Add custom MCP server.', 'Name it Udaan, paste the link, choose No authentication.', 'Confirm the warning, then Create as a plugin.'] },
+  { name: 'Gemini', icon: icon.gemini, steps: ['Open Settings, then Connected Apps.', 'Under Custom apps, paste the link and press Next.', 'Name it Udaan and press Connect.'], note: "Google doesn't offer this to everyone yet. It needs a personal account with History on." },
+  { name: 'Claude', icon: icon.claude, steps: ['Udaan saves a small plugin file with your link in it.', 'In Claude, choose Add, then Upload plugin.', 'Open Udaan there and press Connect if asked.'] },
+  { name: 'Other', icon: icon.other, steps: ['Find connectors or MCP servers in its settings.', 'Add one with your link.', 'Name it Udaan, without sign-in.'] },
+];
+const install =
+  'Install Udaan from https://github.com/Pranavraut033/udaan-plugin. Read the README and follow the steps for your app: as a plugin, or as a local MCP server. If there is a step only I can do, tell me exactly what to click or type.';
+---
+
+<div class="ways">
+  <fieldset>
+    <legend class="sr-only">The AI you use</legend>
+    {
+      ways.map((way, i) => (
+        <label class="way">
+          <input class="sr-only" type="radio" name="way" value={way.id} checked={i === 0} autocomplete="off" />
+          <span class:list={['logos', { trio: way.icons.length > 1 }]} aria-hidden="true">
+            {way.icons.map((k) => <i class={k} set:html={icon[k]} />)}
+          </span>
+          <span><b>{way.title}</b><small>{way.note}</small></span>
+        </label>
+      ))
+    }
+  </fieldset>
+
+  <div class="answers">
+    <p data-way="claude">Press Claude Desktop in Udaan. It connects by itself.</p>
+    <p data-way="codex">Press Codex in Udaan. It connects by itself.</p>
+    <div data-way="chat">
+      <p>Udaan makes you a private link and shows you where it goes.</p>
+      <Switch name="chat" label="Which chat you use" options={chats.map((c) => c.name)} icons={chats.map((c) => c.icon)} />
+      <div class="chats">
+        {
+          chats.map((c, i) => (
+            <div data-chat={i}>
+              <ol>{c.steps.map((s) => <li>{s}</li>)}</ol>
+              {c.note && <p class="small">{c.note}</p>}
+            </div>
+          ))
+        }
+      </div>
+      <p class="small">The link runs through Cloudflare and works only while Udaan is open. <span class="warn">Keep it to yourself: it can change your resumes.</span></p>
+    </div>
+    <div data-way="agent">
+      <p>Paste this into an agent on your computer, such as Claude Code.</p>
+      <Copy label="install message" text={install} wrap />
+    </div>
+  </div>
+</div>
+
+<style>
+  fieldset { display: grid; gap: 0.625rem; }
+  .way { display: flex; align-items: center; gap: 0.875rem; min-height: 4rem; padding: 0.625rem 1rem; border: 1px solid var(--line); border-radius: 0.75rem; background: var(--bg-raised); color: var(--fg); cursor: pointer; }
+  .way:hover { border-color: var(--fg-muted); }
+  .way:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .way:has(:focus-visible) { outline: 2px solid var(--fg); outline-offset: 3px; }
+  .way b, .way small { display: block; line-height: 1.3; }
+  .way b { font-weight: 600; }
+  .way small { margin-top: 0.15rem; font-size: 0.875rem; color: var(--fg-muted); }
+  .logos { flex-shrink: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 4px; width: 2.25rem; }
+  .logos :global(svg) { display: block; width: 1.875rem; height: 1.875rem; }
+  .trio :global(svg) { width: 1rem; height: 1rem; }
+  .claude { color: #d97757; }
+  .codex { color: #5346d6; }
+  .gemini { color: #2f6fe4; }
+  :global([data-theme='dark']) .codex { color: #9a90ff; }
+  :global([data-theme='dark']) .gemini { color: #6ea0ff; }
+
+  /* Answers differ a lot in length, so only the chosen one takes space; the choices above never move. */
+  .answers, .chats { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .answers { margin-top: 1rem; }
+  [data-way], [data-chat] { grid-area: 1 / 1; }
+  div[data-way] { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0.75rem; }
+  .ways:not(:has([value='claude']:checked)) [data-way='claude'], .ways:not(:has([value='codex']:checked)) [data-way='codex'],
+  .ways:not(:has([value='chat']:checked)) [data-way='chat'], .ways:not(:has([value='agent']:checked)) [data-way='agent'],
+  .ways:not(:has([value='0']:checked)) [data-chat='0'], .ways:not(:has([value='1']:checked)) [data-chat='1'],
+  .ways:not(:has([value='2']:checked)) [data-chat='2'], .ways:not(:has([value='3']:checked)) [data-chat='3'] { display: none; }
+  ol { padding-left: 1.25rem; list-style: decimal; color: var(--fg); }
+  li + li { margin-top: 0.25rem; }
+  .small { font-size: 0.875rem; text-wrap: pretty; }
+  .chats .small { margin-top: 0.5rem; }
+  .warn { color: var(--warn); }
+
+  @media (min-width: 40rem) { fieldset { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 40rem) { [data-way='chat'] :global(.switch-option) { flex-direction: column; gap: 0.25rem; padding-inline: 0.125rem; font-size: 0.8125rem; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .way { transition: scale 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.15s; }
+    .way:active { scale: 0.98; transition-duration: 0.08s; }
+  }
+</style>

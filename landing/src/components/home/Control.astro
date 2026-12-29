@@ -1,190 +1,199 @@
 ---
-// Two real controls (Settings → "Share contact details with your assistant", and the
-// maxProjects resume rule) acting on what the assistant gets.
-const contact = [
-  ['katja.brennholz@example.com', '[email hidden]'],
-  ['+49 30 5550142', '[phone hidden]'],
-  ['Berlin, Germany', '[address hidden]'],
-];
-const projects = ['Radwegmelder', 'Kitchen Timer Kit', 'Vereinskasse'];
+// The base profile as one page, with each control on the part it changes. All four are real:
+// Settings → "Share contact details with your assistant", and the lockSummary, maxProjects and
+// dropSections resume rules.
+import { demoPerson, demoProjects, demoSummary } from '../../data/demo';
+
+const contact = ['katja@example.com', '+49 30 5550142', 'Berlin, Germany'];
+const kinds = ['Report broken bike lanes in Berlin', 'Accessible timer components', 'Cash book for a sports club'];
+const projects = demoProjects.base.map(({ name }, i) => [name, kinds[i]]);
+const summary = demoSummary.base.map((part) => part.text).join('');
 ---
 
-<section id="control" class="border-t border-line px-5 py-20 md:py-28 lg:px-10">
-  <div class="mx-auto max-w-site">
-    <h2 class="reveal max-w-[18ch] font-display text-title tracking-tight text-balance">You set the limits. Udaan keeps them.</h2>
+<section id="control" class="border-t border-line bg-raised px-5 py-20 md:py-24 lg:px-10">
+  <div class="mx-auto grid max-w-site gap-x-14 gap-y-10 lg:grid-cols-[4fr_7fr]">
+    <div class="lg:sticky lg:top-28 lg:self-start">
+      <h2 class="reveal max-w-[15ch] font-display text-title tracking-tight text-balance">Keep your details private. Stay in control.</h2>
+      <p class="reveal reveal-2 mt-6 max-w-[34ch] text-lg text-ink-muted">
+        Your base profile holds everything you've done. It's saved on your computer, and each resume takes only what you allow.
+      </p>
+    </div>
 
-    <div class="control reveal reveal-2 mt-10 grid gap-x-12 gap-y-12 lg:grid-cols-2">
-      <div>
-        <label class="flex min-h-14 cursor-pointer items-center justify-between gap-4 text-lg font-semibold">
-          Share contact details with your assistant
-          <input type="checkbox" role="switch" class="toggle" autocomplete="off" />
-        </label>
-        <p class="why">
-          <span class="why-off">Off: your assistant sees placeholders. Your PDF still has the real details.</span>
-          <span class="why-on">On: your assistant sees your real email, phone and address.</span>
-        </p>
-        <ul class="mt-4 space-y-3 rounded-xl border border-line p-5 text-lg" aria-label="What your assistant gets">
-          <li>Katja Brennholz</li>
-          {
-            contact.map(([real, hidden], i) => (
-              <li class="cover" style={`--i:${i}`}>
-                <span class="cover-real">{real}</span>
-                <span class="cover-tag font-mono text-base">{hidden}</span>
-              </li>
-            ))
-          }
-        </ul>
-      </div>
-
-      <div>
-        <div class="flex min-h-14 items-center justify-between gap-4 text-lg font-semibold">
-          <span id="limit-label">Most projects on a resume</span>
-          <span class="stepper flex items-center gap-1" role="group" aria-labelledby="limit-label">
-            <button type="button" data-by="-1" aria-label="Fewer projects" class="step">−</button>
-            <output class="w-9 text-center font-mono text-xl">2</output>
-            <button type="button" data-by="1" aria-label="More projects" class="step">+</button>
-          </span>
+    <div class="file reveal reveal-2">
+      <p class="tab">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="7" width="10" height="6.5" rx="1.5" /><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" /></svg>
+        Your base profile
+      </p>
+      <div class="paper">
+        <div class="part part-contact">
+          <div class="row">
+            <h3 class="name">{demoPerson}</h3>
+            <label class="ctl">Hide from AI agent <input type="checkbox" role="switch" class="sw" checked autocomplete="off" /></label>
+          </div>
+          <ul class="contact">
+            {contact.map((line, i) => <li><span class="ink" style={`--i:${i}`}>{line}</span></li>)}
+          </ul>
+          <p class="note"><span class="on">Your agent can't see these. Your PDF still has them.</span><span class="off">Your agent can read these.</span></p>
         </div>
-        <p class="why" aria-live="polite">
-          <span class="limit-why">Your assistant handed in 3 projects. You allow 2, so Udaan left 1 out.</span>
-        </p>
-        <ul class="mt-4 space-y-2.5">
-          {projects.map((name, i) => (
-            <li class:list={['project', i > 1 && 'is-out']}><span>{name}</span><span class="project-no" aria-hidden={i > 1 ? undefined : 'true'}>left out</span></li>
-          ))}
-        </ul>
+
+        <div class="part part-summary">
+          <div class="row">
+            <h3>Summary</h3>
+            <label class="ctl">Lock the wording <input type="checkbox" role="switch" class="sw" checked autocomplete="off" /></label>
+          </div>
+          <p class="body">{summary}</p>
+          <p class="note"><span class="on">Goes on every resume exactly as you wrote it.</span><span class="off">Your agent may reword it for each job.</span></p>
+        </div>
+
+        <div class="part part-projects">
+          <div class="row">
+            <h3>Projects</h3>
+            <div class="ctl" role="group" aria-labelledby="most">
+              <span id="most">Use at most</span>
+              <span class="stepper">
+                <button type="button" data-by="-1" aria-label="One project fewer">−</button>
+                <output>2</output>
+                <button type="button" data-by="1" aria-label="One project more">+</button>
+              </span>
+            </div>
+          </div>
+          <ul class="projects">
+            {projects.map(([name, kind], i) => (
+              <li class:list={[i > 1 && 'is-out']}><span class="body"><b>{name}</b> <span class="kind">{kind}</span></span></li>
+            ))}
+          </ul>
+          <p class="note"><span class="count" aria-live="polite">2 go on the resume. 1 stays in your profile.</span></p>
+        </div>
+
+        <div class="part part-hobbies">
+          <div class="row">
+            <h3>Hobbies</h3>
+            <label class="ctl">Leave out <input type="checkbox" role="switch" class="sw" autocomplete="off" /></label>
+          </div>
+          <p class="body">Bouldering, baking bread</p>
+          <p class="note"><span class="on">Not on the resume. Still in your profile.</span><span class="off">Goes on the resume.</span></p>
+        </div>
       </div>
     </div>
   </div>
 </section>
 
 <style>
-  .toggle {
+  /* A folder tab on a sheet of paper; paper is white in both themes, like every resume on the page. */
+  .tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1.1rem 0.7rem;
+    border-radius: 0.5rem 0.5rem 0 0;
+    background: var(--color-accent-2);
+    color: var(--color-blocky-ink);
+    font-weight: 600;
+  }
+  .paper {
+    padding: 0.5rem clamp(1.1rem, 4vw, 2.25rem);
+    border-top: 4px solid var(--color-accent-2);
+    border-radius: 0 0.5rem 0.5rem;
+    background: #fff;
+    color: #1f2937;
+    box-shadow: 0 24px 48px -24px rgba(0, 0, 0, 0.45);
+  }
+  .part { padding-block: 0.8rem; }
+  .part + .part { border-top: 1px solid #d5dae3; }
+  .row { display: flex; flex-wrap: wrap; min-height: 2.75rem; align-items: center; justify-content: space-between; gap: 0 0.75rem; }
+  h3 { font-weight: 700; color: #1d4ed8; }
+  .name { font-size: clamp(1.35rem, 1.1rem + 1vw, 1.75rem); line-height: 1.15; }
+  .ctl { display: flex; min-height: 2.75rem; flex-shrink: 0; align-items: center; gap: 0.7rem; font-size: 0.9375rem; font-weight: 600; }
+  label.ctl { cursor: pointer; }
+
+  .sw {
     appearance: none;
     position: relative;
-    flex-shrink: 0;
-    width: 3.5rem;
-    height: 2rem;
-    border: 1px solid var(--fg-muted);
+    width: 3rem;
+    height: 1.75rem;
+    border: 1px solid #6b7280;
     border-radius: 1rem;
-    background: var(--bg-raised);
+    background: #f3f4f6;
     cursor: pointer;
   }
-  .toggle::before {
-    content: '';
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 1.5rem;
-    height: 1.5rem;
-    border-radius: 1rem;
-    background: var(--fg);
-  }
-  .toggle:checked { background: var(--accent); border-color: var(--accent); }
-  .toggle:checked::before { transform: translateX(1.5rem); background: var(--on-accent); }
-  .toggle:focus-visible, .step:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .sw::before { content: ''; position: absolute; top: 3px; left: 3px; width: 1.25rem; height: 1.25rem; border-radius: 1rem; background: #4b5563; }
+  .sw:checked { border-color: #1d4ed8; background: #1d4ed8; }
+  .sw:checked::before { background: #fff; transform: translateX(1.25rem); }
+  .sw:focus-visible, .stepper button:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 3px; }
 
-  .why { display: grid; min-height: 3.25rem; margin-top: 0.25rem; max-width: 46ch; line-height: 1.6; color: var(--fg-muted); }
-  .why > span { grid-area: 1 / 1; }
-  .control:has(.toggle:checked) .why-off, .control:has(.toggle:not(:checked)) .why-on { visibility: hidden; opacity: 0; }
+  .stepper { display: flex; align-items: center; }
+  .stepper output { width: 2rem; text-align: center; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+  .stepper button { width: 2.75rem; height: 2.75rem; border: 1px solid #6b7280; border-radius: 0.5rem; font-size: 1.25rem; cursor: pointer; }
+  .stepper button:hover:not([aria-disabled='true']) { border-color: #1d4ed8; background: #eff6ff; }
+  .stepper button[aria-disabled='true'] { opacity: 0.4; cursor: default; }
+  @media (scripting: none) { .stepper button { display: none; } }
 
-  .cover { display: grid; }
-  .cover > span { grid-area: 1 / 1; justify-self: start; overflow-wrap: anywhere; }
-  .cover-tag { padding: 0 0.5rem; margin-left: -0.5rem; border-radius: 4px; background: var(--add-soft); color: var(--add); }
-  .cover-real { visibility: hidden; }
-  .control:has(.toggle:checked) .cover-real { visibility: visible; }
-  .control:has(.toggle:checked) .cover-tag { visibility: hidden; clip-path: inset(0 0 0 100%); }
-  .cover-tag { clip-path: inset(0 0 0 0); }
+  .note { display: grid; margin-top: 0.6rem; font-size: 0.9375rem; color: #4b5563; }
+  .note > span { grid-area: 1 / 1; }
+  .part:has(.sw:checked) .off, .part:has(.sw:not(:checked)) .on { visibility: hidden; opacity: 0; }
 
-  .step {
-    width: 2.75rem;
-    height: 2.75rem;
-    border: 1px solid var(--line);
-    border-radius: 0.625rem;
-    font-size: 1.25rem;
-    cursor: pointer;
-  }
-  .step:hover:not([aria-disabled='true']) { border-color: var(--accent); }
-  .step[aria-disabled='true'] { opacity: 0.4; cursor: default; }
+  /* Contact: a marker drawn over each line. */
+  .contact { display: flex; flex-wrap: wrap; gap: 0.35rem 1.25rem; margin-top: 0.35rem; }
+  .ink { position: relative; display: inline-block; padding-inline: 0.25rem; margin-left: -0.25rem; }
+  .ink::after { content: ''; position: absolute; inset: 0; border-radius: 2px; background: #111827; transform: scaleX(0); transform-origin: left; }
+  .part:has(.sw:checked) .ink::after { transform: none; }
 
-  .project {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-    padding: 0.85rem 1.25rem;
-    border: 1px solid var(--line);
-    border-radius: 0.75rem;
-    background: var(--bg-raised);
-    font-size: 1.125rem;
-  }
-  .project-no { opacity: 0; font-family: var(--font-mono); font-size: 0.875rem; color: var(--del); }
-  .project.is-out { border-style: dashed; border-color: var(--del); background: transparent; color: var(--fg-muted); }
-  .project.is-out > :first-child { text-decoration: line-through; }
-  .project.is-out .project-no { opacity: 1; }
+  /* Summary: held in a frame while locked. */
+  .part-summary .body { padding: 0.6rem 0.85rem; margin-inline: -0.85rem; border-radius: 0.375rem; box-shadow: inset 0 0 0 2px transparent; }
+  .part-summary:has(.sw:checked) .body { box-shadow: inset 0 0 0 2px #1d4ed8; background: #eff6ff; }
+  .part-summary:has(.sw:not(:checked)) .body { box-shadow: inset 0 0 0 1px #d5dae3; }
 
-  @media (scripting: none) { .step { display: none; } }
+  /* Anything left off the resume is struck through where it stands. */
+  .projects { margin-top: 0.25rem; }
+  .projects li { padding-block: 0.3rem; }
+  .projects .kind { color: #4b5563; }
+  .projects .body, .part-hobbies .body { width: fit-content; background: linear-gradient(#a40e26, #a40e26) no-repeat 0 55% / 0 1px; }
+  .projects .is-out .body, .part-hobbies:has(.sw:checked) .body { background-size: 100% 1px; color: #4b5563; }
+
+  @media (max-width: 40rem) { .projects .kind { display: none; } }
 
   @media (prefers-reduced-motion: no-preference) {
-    .toggle, .toggle::before { transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), width 0.15s, background 0.2s; }
-    .toggle:active::before { width: 1.85rem; }
-    .toggle:checked:active::before { transform: translateX(1.15rem); }
-    .why > span { transition: opacity 0.2s, visibility 0.2s; }
-    .cover-tag { transition: clip-path 0.34s calc(var(--i) * 0.06s) var(--ease-swift), visibility 0s calc(var(--i) * 0.06s); }
-    .control:has(.toggle:checked) .cover-tag { transition: clip-path 0.34s calc(var(--i) * 0.06s) var(--ease-swift), visibility 0s calc(0.34s + var(--i) * 0.06s); }
-    .cover-real { transition: visibility 0s calc(0.34s + var(--i) * 0.06s); }
-    .control:has(.toggle:checked) .cover-real { transition-delay: 0s; }
-    .step { transition: scale 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.15s, opacity 0.15s; }
-    .step:active { scale: 0.9; transition-duration: 0.08s; }
-    .project { transition: background 0.2s, border-color 0.2s, color 0.2s; }
-    .project-no { transition: opacity 0.2s 0.1s; }
-    .project.turned-away { animation: away 0.5s var(--ease-swift); }
-    .project.let-in { animation: in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .sw, .sw::before { transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), width 0.15s, background 0.2s, border-color 0.2s; }
+    .sw:active::before { width: 1.5rem; }
+    .sw:checked:active::before { transform: translateX(1rem); }
+    .note > span { transition: opacity 0.2s, visibility 0.2s; }
+    .ink::after { transition: transform 0.32s calc(var(--i) * 0.09s) var(--ease-swift); }
+    .part-summary .body { transition: box-shadow 0.2s, background 0.2s; }
+    .projects .body, .part-hobbies .body { transition: background-size 0.35s var(--ease-swift), color 0.2s; }
+    .stepper button { transition: scale 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.15s; }
+    .stepper button:active { scale: 0.9; transition-duration: 0.08s; }
+    /* As the page arrives, the marker goes over the contact details and the third project is crossed out. */
+    :global(.motion-ok #control .file:not(.in-view) .ink::after) { transform: scaleX(0); }
+    :global(.motion-ok #control .file:not(.in-view) .is-out .body) { background-size: 0 1px; }
+    :global(.motion-ok #control .file.arriving .ink::after) { transition-delay: calc(0.6s + var(--i) * 0.2s); }
+    :global(.motion-ok #control .file.arriving .is-out .body) { transition-delay: 1.4s; }
   }
-  /* Runs into the limit, bounces back. */
-  @keyframes away { 25% { transform: translateX(-14px); } 55% { transform: translateX(9px); } 80% { transform: translateX(-3px); } }
-  @keyframes in { from { transform: scale(0.96); } }
 </style>
 
 <script>
-  const root = document.querySelector<HTMLElement>('.control')!;
-  const out = root.querySelector('output')!;
-  const why = root.querySelector('.limit-why')!;
-  const cards = [...root.querySelectorAll<HTMLElement>('.project')];
-  const steps = [...root.querySelectorAll<HTMLButtonElement>('.step')];
+  const file = document.querySelector<HTMLElement>('#control .file')!;
+  const out = file.querySelector('output')!;
+  const count = file.querySelector('.count')!;
+  const items = [...file.querySelectorAll('.projects li')];
+  const buttons = [...file.querySelectorAll<HTMLButtonElement>('.stepper button')];
   let limit = 2;
 
-  const apply = () => {
-    out.textContent = String(limit);
-    const left = cards.length - limit;
-    why.textContent = `Your assistant handed in ${cards.length} projects. You allow ${limit}, so Udaan ${left ? `left ${left} out` : 'kept them all'}.`;
-    cards.forEach((card, i) => {
-      const was = card.classList.contains('is-out');
-      const now = i >= limit;
-      card.classList.toggle('is-out', now);
-      card.querySelector('.project-no')!.setAttribute('aria-hidden', String(!now));
-      card.classList.toggle('turned-away', now && !was);
-      card.classList.toggle('let-in', !now && was);
-    });
-    steps[0].setAttribute('aria-disabled', String(limit === 1));
-    steps[1].setAttribute('aria-disabled', String(limit === cards.length));
-  };
-  steps.forEach((step) =>
-    step.addEventListener('click', () => {
-      const next = Math.max(1, Math.min(cards.length, limit + Number(step.dataset.by)));
-      if (next !== limit) {
-        limit = next;
-        apply();
-      }
+  // The slow first drawing only counts until someone touches a control.
+  file.classList.add('arriving');
+  file.addEventListener('pointerdown', () => file.classList.remove('arriving'), { once: true });
+  file.addEventListener('keydown', () => file.classList.remove('arriving'), { once: true });
+
+  buttons.forEach((button) =>
+    button.addEventListener('click', () => {
+      limit = Math.max(1, Math.min(items.length, limit + Number(button.dataset.by)));
+      out.textContent = String(limit);
+      const left = items.length - limit;
+      count.textContent = left
+        ? `${limit} ${limit === 1 ? 'goes' : 'go'} on the resume. ${left} ${left === 1 ? 'stays' : 'stay'} in your profile.`
+        : 'All 3 can go on the resume.';
+      items.forEach((item, i) => item.classList.toggle('is-out', i >= limit));
+      buttons[0].setAttribute('aria-disabled', String(limit === 1));
+      buttons[1].setAttribute('aria-disabled', String(limit === items.length));
     })
   );
-  // The third project gets turned away once as the section arrives.
-  new IntersectionObserver(
-    ([entry], io) => {
-      if (!entry.isIntersecting) return;
-      io.disconnect();
-      if (limit === 2) cards[2].classList.add('turned-away');
-    },
-    { threshold: 1 }
-  ).observe(cards[2]);
 </script>

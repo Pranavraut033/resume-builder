@@ -1,12 +1,8 @@
 ---
-// Behaviour shared by / and /features: reveals, facts strip, final button.
+// Behaviour shared by every page with reveals: reveals and the final button.
 ---
 
 <script>
-  // These sections moved from / to /features; keep old links working.
-  if (['#features', '#ats', '#regions', '#cover-letters', '#mcp'].includes(location.hash) && !document.querySelector(location.hash))
-    location.replace(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/features${location.hash}`);
-
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Scroll reveal — only armed when motion is allowed
@@ -25,21 +21,6 @@
     );
     document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
   }
-
-  // Marquee slows to a quarter speed while pointed at (entry: HOVER_RATE 0.25).
-  const marquee = document.querySelector<HTMLElement>('.marquee');
-  const setRate = (rate: number) =>
-    marquee?.querySelector('.marquee-run')?.getAnimations().forEach((a) => (a.playbackRate = rate));
-  marquee?.addEventListener('pointerenter', () => setRate(0.25));
-  marquee?.addEventListener('pointerleave', () => setRate(1));
-  // Pause control: an endless moving strip needs a way to stop it.
-  const toggle = document.getElementById('marquee-toggle');
-  toggle?.addEventListener('click', () => {
-    const paused = toggle.getAttribute('aria-pressed') !== 'true';
-    toggle.setAttribute('aria-pressed', String(paused));
-    toggle.textContent = paused ? 'Play' : 'Pause';
-    marquee?.querySelector('.marquee-run')?.getAnimations().forEach((a) => (paused ? a.pause() : a.play()));
-  });
 
   // Magnetic button (final CTA only): the button leans toward a nearby mouse
   // and its label a little further, then springs back. Numbers are the

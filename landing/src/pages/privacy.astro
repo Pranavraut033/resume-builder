@@ -4,7 +4,7 @@ import { REPO, getBase } from '../consts';
 
 const title = 'Privacy Policy · Udaan';
 const description = 'How Udaan handles data: local-first storage, the chat assistant or AI provider you choose to connect, and what this website collects, including Google Analytics with your consent.';
-const lastUpdated = 'December 25, 2026';
+const lastUpdated = 'December 29, 2026';
 const base = getBase(import.meta.env.BASE_URL);
 ---
 
@@ -52,8 +52,8 @@ const base = getBase(import.meta.env.BASE_URL);
 
       <h2>4. Your chat assistant (optional)</h2>
       <p>
-        You can connect a chat assistant of your choice to Udaan (for example Claude Desktop, Claude
-        Code, or Codex). Nothing is sent unless you connect one. When you do, the text the assistant
+        You can connect a chat assistant of your choice to Udaan (for example Claude, ChatGPT,
+        Codex, or Gemini). Nothing is sent unless you connect one. When you do, the text the assistant
         asks Udaan for, such as your profile, job postings, and resume versions, goes from your
         device to that assistant's vendor, the one you chose. It is governed by that vendor's own
         privacy policy and terms, not ours.
@@ -62,6 +62,9 @@ const base = getBase(import.meta.env.BASE_URL);
         <li>By default your contact details (email, phone, address, date of birth, nationality, work
           permit, and photo) are withheld from the assistant and replaced by placeholders. The PDFs
           Udaan exports contain the real values.</li>
+        <li>A chat in your browser reaches Udaan through a private link that you create. That traffic
+          passes through Cloudflare, and the link works only while Udaan is open. Anyone who has the
+          link can read and change your resumes.</li>
         <li>Settings lists what your assistant has read, and you can clear that list.</li>
         <li>Udaan's maker receives none of it. Udaan doesn't connect to Google and requests no
           Google permissions.</li>

@@ -71,19 +71,31 @@ const resolvedOgImage = new URL(ogImage ?? `${base}og.png`, Astro.site).href;
     <header id="site-header" class="sticky top-0 z-40 border-b bg-surface/85 backdrop-blur">
       <!-- Container queries, not md:/sm:, so enlarged text also collapses the links into the menu. -->
       <nav aria-label="Main" class="@container mx-auto flex h-14 max-w-site-pad items-center justify-between px-5 lg:px-10">
-        <a href={base} class="flex items-center gap-2 font-mono text-sm font-semibold tracking-tight">
-          <img src={`${base}logo.png`} alt="" width="20" height="20" class="rounded-md" />
-          udaan
-        </a>
+        <!-- Both sides flex-1, so the links sit in the middle of the page whatever the sides hold. -->
+        <div class="flex flex-1">
+          <a href={base} class="flex items-center gap-2 font-mono text-sm font-semibold tracking-tight">
+            <img src={`${base}logo.png`} alt="" width="20" height="20" class="rounded-md" />
+            udaan
+          </a>
+        </div>
         <div class="hidden items-center gap-7 font-mono text-xs tracking-[0.14em] text-ink-muted uppercase @min-[45.5rem]:flex">
-          <a href={`${base}features`} class="link-draw transition-colors hover:text-ink">Features</a>
-          <a href={`${base}#flight`} class="link-draw transition-colors hover:text-ink">How it works</a>
-          <a href={`${base}demo`} class="link-draw transition-colors hover:text-ink">Demo</a>
+          <a href={`${base}#features`} class="link-draw transition-colors hover:text-ink">Features</a>
+          <a href={`${base}plugin`} class="link-draw transition-colors hover:text-ink">Plugin</a>
           <a href={`${base}faq`} class="link-draw transition-colors hover:text-ink">FAQ</a>
           <a href={`${base}blog`} class="link-draw transition-colors hover:text-ink">Writing</a>
-          <a href={REPO} rel="noopener" class="link-draw transition-colors hover:text-ink">GitHub</a>
         </div>
-        <div class="flex items-center gap-2.5">
+        <div class="flex flex-1 items-center justify-end gap-2.5">
+          <a
+            href={REPO}
+            target="_blank"
+            rel="noopener"
+            class="hidden h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-ink-muted transition-colors hover:text-ink @min-[45.5rem]:inline-flex"
+          >
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" /></svg>
+            GitHub
+            <svg aria-hidden="true" width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9 9 3M4 3h5v5" /></svg>
+            <span class="sr-only">(opens in a new tab)</span>
+          </a>
           <button
             id="theme-toggle"
             type="button"
@@ -115,12 +127,11 @@ const resolvedOgImage = new URL(ogImage ?? `${base}og.png`, Astro.site).href;
               </svg>
             </summary>
             <div class="absolute top-11 right-0 flex w-44 flex-col gap-1 rounded-lg border border-line bg-surface p-2 text-sm shadow-block">
-              <a href={`${base}features`} class="rounded-md px-3 py-2 text-ink-muted hover:bg-raised hover:text-ink">Features</a>
-              <a href={`${base}#flight`} class="rounded-md px-3 py-2 text-ink-muted hover:bg-raised hover:text-ink">How it works</a>
-              <a href={`${base}demo`} class="rounded-md px-3 py-2 text-ink-muted hover:bg-raised hover:text-ink">Demo</a>
+              <a href={`${base}#features`} class="rounded-md px-3 py-2 text-ink-muted hover:bg-raised hover:text-ink">Features</a>
+              <a href={`${base}plugin`} class="rounded-md px-3 py-2 text-ink-muted hover:bg-raised hover:text-ink">Plugin</a>
               <a href={`${base}faq`} class="rounded-md px-3 py-2 text-ink-muted hover:bg-raised hover:text-ink">FAQ</a>
               <a href={`${base}blog`} class="rounded-md px-3 py-2 text-ink-muted hover:bg-raised hover:text-ink">Writing</a>
-              <a href={REPO} rel="noopener" class="rounded-md px-3 py-2 text-ink-muted hover:bg-raised hover:text-ink">GitHub</a>
+              <a href={REPO} target="_blank" rel="noopener" class="rounded-md px-3 py-2 text-ink-muted hover:bg-raised hover:text-ink">GitHub <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
               <a href={`${base}download`} class="rounded-md bg-accent px-3 py-2 font-semibold text-on-accent">Download</a>
             </div>
           </details>
@@ -147,16 +158,14 @@ const resolvedOgImage = new URL(ogImage ?? `${base}og.png`, Astro.site).href;
         <nav aria-label="Product" class="flex flex-col gap-2 text-sm">
           <p class="font-mono text-xs font-semibold tracking-[0.14em] text-ink-muted uppercase">Product</p>
           <a href={`${base}download`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">Download</a>
-          <a href={`${base}features`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">Features</a>
+          <a href={`${base}#features`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">Features</a>
+          <a href={`${base}plugin`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">Plugin</a>
           <a href={`${base}#flight`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">How it works</a>
-          <a href={`${base}demo`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">Demo</a>
           <a href={`${base}faq`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">FAQ</a>
         </nav>
         <nav aria-label="Resources" class="flex flex-col gap-2 text-sm">
           <p class="font-mono text-xs font-semibold tracking-[0.14em] text-ink-muted uppercase">Resources</p>
           <a href={`${base}blog`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">Writing</a>
-          <a href={`${base}mcp`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">MCP setup</a>
-          <a href={`${base}install`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">Install steps</a>
           <a href={`${base}rss.xml`} class="link-draw w-fit text-ink-muted transition-colors hover:text-ink">RSS</a>
         </nav>
         <nav aria-label="Project" class="flex flex-col gap-2 text-sm">
@@ -219,81 +228,6 @@ const resolvedOgImage = new URL(ogImage ?? `${base}og.png`, Astro.site).href;
         window.addEventListener('scroll', onScroll, { passive: true });
         window.addEventListener('resize', onScroll, { passive: true });
         update();
-      }
-
-      // Sound button on clips that have music. Browsers only autoplay muted
-      // video, so sound always waits for this click. If the clip isn't running
-      // (reduced motion, or it has ended), the click also plays it from the top.
-      document.querySelectorAll<HTMLButtonElement>('.media-sound').forEach((btn) => {
-        const figure = btn.closest('figure');
-        const v = figure?.querySelector('video');
-        if (!v) return;
-        btn.addEventListener('click', () => {
-          v.muted = !v.muted;
-          if (v.muted || !v.paused) return;
-          const flash = figure?.querySelector<HTMLButtonElement>('.media-flash');
-          if (flash) {
-            flash.disabled = true;
-            flash.classList.add('is-hidden');
-          }
-          v.currentTime = 0;
-          v.play().catch(() => {});
-        });
-        v.addEventListener('volumechange', () => {
-          btn.setAttribute('aria-label', v.muted ? 'Unmute video' : 'Mute video');
-          btn.querySelector('[data-label]')!.textContent = v.muted ? 'Unmute' : 'Mute';
-          btn.querySelector('[data-when="muted"]')?.classList.toggle('hidden', !v.muted);
-          btn.querySelector('[data-when="on"]')?.classList.toggle('hidden', v.muted);
-        });
-      });
-
-      // Autoplaying demo videos opt in only when motion is allowed; the
-      // `poster` frame is the fallback for everyone else — see Media.astro.
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        // Every video waits until it's almost entirely on screen (not just
-        // 50% — a viewer skimming the copy above it would otherwise trigger
-        // play while still reading, and see the clip mid-loop once they
-        // actually look), then a short pause before it actually starts, so
-        // the flash reads as "about to play" instead of snapping in. The
-        // flash itself holds a bit longer than that so it never looks like
-        // it's racing the video.
-        const PLAY_DELAY_MS = 250;
-        const FLASH_HOLD_MS = 450;
-        const allVideos = document.querySelectorAll<HTMLVideoElement>('figure video');
-        if (allVideos.length) {
-          const observer = new IntersectionObserver(
-            (entries) => {
-              for (const entry of entries) {
-                if (!entry.isIntersecting) continue;
-                const v = entry.target as HTMLVideoElement;
-                observer.unobserve(v);
-                const flash = v.closest('figure')?.querySelector<HTMLElement>('.media-flash');
-                setTimeout(() => v.play().catch(() => {}), PLAY_DELAY_MS);
-                if (flash) setTimeout(() => flash.classList.add('is-hidden'), FLASH_HOLD_MS);
-              }
-            },
-            { threshold: 0.85 },
-          );
-          allVideos.forEach((v) => observer.observe(v));
-        }
-
-        // "Watch again": a non-looping clip has a punchline, so once it ends,
-        // re-show and re-enable the same flash button (no separate replay
-        // control) so clicking it restarts the clip from the top.
-        document.querySelectorAll<HTMLVideoElement>('video:not([loop])').forEach((v) => {
-          const flash = v.closest('figure')?.querySelector<HTMLButtonElement>('.media-flash');
-          if (!flash) return;
-          v.addEventListener('ended', () => {
-            flash.disabled = false;
-            flash.classList.remove('is-hidden');
-          });
-          flash.addEventListener('click', () => {
-            flash.disabled = true;
-            flash.classList.add('is-hidden');
-            v.currentTime = 0;
-            v.play().catch(() => {});
-          });
-        });
       }
     </script>
   </body>

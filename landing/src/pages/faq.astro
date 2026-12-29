@@ -1,29 +1,24 @@
 ---
 import Base from '../layouts/Base.astro';
 import Faq from '../components/sections/Faq.astro';
+import HomeScript from '../components/HomeScript.astro';
 import { faqs } from '../data/faqs';
-
-const title = 'FAQ · Udaan';
-const description = 'Answers to the specific questions people actually ask about Udaan: pricing, privacy, platforms, and the MCP server.';
 
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'FAQPage',
-  mainEntity: faqs.map(([q, a]) => ({
-    '@type': 'Question',
-    name: q,
-    acceptedAnswer: { '@type': 'Answer', text: a },
-  })),
+  mainEntity: faqs.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })),
 };
 ---
 
-<Base title={title} description={description}>
-  <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
-  <div class="mx-auto max-w-site-pad px-5 pt-16 lg:px-10">
-    <p class="font-mono text-xs tracking-[0.2em] text-ink-muted uppercase">Frequently asked</p>
-    <h1 class="mt-5 font-display text-4xl tracking-tight text-balance sm:text-5xl">
-      Everything people actually ask us.
-    </h1>
+<Base
+  title="FAQ · Udaan"
+  description="Short answers about Udaan: what it costs, what your AI agent sees, where your data is kept, and which agents work with it."
+>
+  <script type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+  <div class="mx-auto max-w-site-pad px-5 pt-14 lg:px-10">
+    <h1 class="font-display text-title tracking-tight text-balance sm:text-6xl">Everything people actually ask us.</h1>
   </div>
   <Faq />
+  <HomeScript />
 </Base>

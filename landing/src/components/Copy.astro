@@ -1,0 +1,46 @@
+---
+// A line or block of text to copy. Without JS the text is there to select by hand.
+interface Props { text: string; label: string; wrap?: boolean }
+const { text, label, wrap = false } = Astro.props;
+---
+
+<div class:list={["copy", { wrap }]}>
+  <pre tabindex="0" role="region" aria-label={label}><code>{text}</code></pre>
+  <button type="button" aria-label={`Copy ${label}`} hidden><span aria-live="polite">Copy</span></button>
+</div>
+
+<style>
+  .copy { display: flex; align-items: start; gap: 0.5rem; border: 1px solid var(--line); border-radius: 0.625rem; background: var(--bg-raised); }
+  pre { flex: 1; min-width: 0; overflow-x: auto; padding: 0.8rem 1rem; font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.6; }
+  .wrap { flex-direction: column; gap: 0; }
+  .wrap pre { padding-bottom: 0.25rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9375rem; }
+  .wrap pre code { font-family: var(--font-sans); }
+  button { flex-shrink: 0; width: 5rem; min-height: 2.75rem; margin: 0.15rem; border-radius: 0.5rem; font-size: 0.875rem; font-weight: 600; color: var(--accent); cursor: pointer; }
+  button:hover { background: var(--bg); }
+  @media (prefers-reduced-motion: no-preference) {
+    button { transition: scale 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.15s; }
+    button:active { scale: 0.95; transition-duration: 0.08s; }
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('.copy').forEach((box) => {
+    const button = box.querySelector('button')!;
+    const says = button.querySelector('span')!;
+    const code = box.querySelector('code')!;
+    let timer = 0;
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent!);
+        says.textContent = 'Copied';
+      } catch {
+        // Clipboard blocked: select the text so one key press copies it.
+        getSelection()!.selectAllChildren(code);
+        says.textContent = 'Selected';
+      }
+      clearTimeout(timer);
+      timer = window.setTimeout(() => (says.textContent = 'Copy'), 2000);
+    });
+  });
+</script>

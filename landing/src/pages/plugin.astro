@@ -1,0 +1,117 @@
+---
+import Base from '../layouts/Base.astro';
+import AgentRun from '../components/AgentRun.astro';
+import Copy from '../components/Copy.astro';
+import HomeScript from '../components/HomeScript.astro';
+import Connect from '../components/Connect.astro';
+import { REPO, getBase } from '../consts';
+import { toolCount } from '../data/toolCount';
+
+const base = getBase(import.meta.env.BASE_URL);
+const notes = [
+  ['What does the plugin add?', `Udaan's MCP server, which gives the agent its ${toolCount} tools, and a skill that tells it which to use in which order.`],
+  ['Does Udaan have to stay open?', 'No. Open it once after installing. Only a private link needs Udaan running.'],
+  ['What about Windows?', 'The plugin runs on Mac and Linux. On Windows, use the buttons in Udaan instead.'],
+];
+---
+
+<Base
+  title="Plugin · Udaan"
+  description="Add Udaan to Claude, ChatGPT, Codex, Gemini or another AI agent that supports MCP. Install the app, connect your agent, and ask it to tailor your resume."
+>
+  <div class="mx-auto grid max-w-site-pad gap-x-16 gap-y-12 px-5 pt-14 pb-20 lg:grid-cols-[5fr_6fr] lg:px-10">
+    <div>
+      <h1 class="font-display text-title tracking-tight text-balance sm:text-6xl">Add Udaan to your AI agent.</h1>
+      <p class="mt-5 max-w-[36ch] text-xl leading-snug text-ink-muted">
+        Then ask for a resume in the chat you already use. Works with Claude, ChatGPT, Codex, Gemini and other agents that support MCP.
+      </p>
+      <div class="demo reveal mt-8 rounded-xl border border-line bg-raised"><AgentRun /></div>
+    </div>
+
+    <ol class="route">
+      <li class="stop">
+        <h2>Install Udaan and open it once</h2>
+        <p>That puts the MCP server on your computer.</p>
+        <a href={`${base}download`} class="btn-block mt-4 inline-flex rounded-lg bg-accent px-5 py-3 font-semibold text-on-accent">Download for free</a>
+      </li>
+      <li class="stop">
+        <h2>Who should write yours?</h2>
+        <p>Use the AI you already have.</p>
+        <div class="mt-4"><Connect /></div>
+      </li>
+      <li class="stop">
+        <h2>Add your resume, then a job</h2>
+        <p>Ask your AI to tailor it, then open the finished resume in Udaan.</p>
+      </li>
+      <svg class="plane" viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" /></svg>
+    </ol>
+  </div>
+
+  <section class="border-t border-line px-5 py-14 lg:px-10">
+    <div class="mx-auto max-w-site">
+      <h2 class="sr-only">Good to know</h2>
+      <div class="max-w-3xl divide-y divide-line border-y border-line">
+        <details class="faq-item group py-5">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold marker:content-none sm:text-lg">
+            Using Claude Code?
+            <span aria-hidden="true" class="shrink-0 text-ink-muted transition-transform group-open:rotate-45">+</span>
+          </summary>
+          <div class="mt-3 grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-3 text-ink-muted">
+            <p>On Mac or Linux, run these one after the other.</p>
+            <Copy label="first plugin command" text="/plugin marketplace add Pranavraut033/udaan-plugin" />
+            <Copy label="second plugin command" text="/plugin install udaan@udaan" />
+          </div>
+        </details>
+        {
+          notes.map(([q, a]) => (
+            <details class="faq-item group py-5">
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold marker:content-none sm:text-lg">
+                {q}
+                <span aria-hidden="true" class="shrink-0 text-ink-muted transition-transform group-open:rotate-45">+</span>
+              </summary>
+              <p class="mt-3 max-w-2xl leading-relaxed text-ink-muted">{a}</p>
+            </details>
+          ))
+        }
+      </div>
+      <a href={`${REPO}/blob/main/docs/MCP.md`} rel="noopener" class="mt-6 inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4">Full reference on GitHub</a>
+    </div>
+  </section>
+  <HomeScript />
+</Base>
+
+<style>
+  /* The home page's flight path, turned downwards: three stops, and the plane waits at the one you're on. */
+  .route { position: relative; min-width: 0; padding-left: 3.25rem; }
+  .route::before { content: ''; position: absolute; top: 1rem; bottom: 3rem; left: 14px; border-left: 2px dotted var(--fg-muted); opacity: 0.6; }
+  .stop { position: relative; padding-bottom: 2.5rem; color: var(--fg-muted); line-height: 1.55; }
+  .stop:last-of-type { padding-bottom: 0; }
+  .stop::before { content: ''; position: absolute; top: 0.5rem; left: calc(-3.25rem + 7px); width: 1rem; height: 1rem; border: 2px solid var(--fg-muted); border-radius: 50%; background: var(--bg); }
+  .stop h2 { font: 400 1.875rem / 1.15 var(--font-display); letter-spacing: -0.015em; color: var(--fg); }
+  .stop h2 + p { margin-top: 0.35rem; }
+  .plane { position: absolute; top: 0; left: 0; color: var(--flight); transform: translateY(var(--at, 0px)) rotate(180deg); background: var(--bg); }
+
+
+  @media (prefers-reduced-motion: no-preference) {
+    .plane { transition: transform 0.7s var(--ease-swift); }
+    :global(.motion-ok .demo.in-view .run li) { animation: step-in 0.35s calc(0.5s + var(--i) * 0.28s) var(--ease-swift) backwards; }
+  }
+  @keyframes -global-step-in { from { opacity: 0; transform: translateX(-0.75rem); } }
+</style>
+
+<script>
+  // The plane flies to whichever stop you use.
+  const route = document.querySelector<HTMLElement>('.route')!;
+  const plane = route.querySelector<SVGElement>('.plane')!;
+  const stops = [...route.querySelectorAll<HTMLElement>('.stop')];
+  let here = 0;
+  const fly = (to: number) => {
+    here = to;
+    plane.style.setProperty('--at', `${stops[to].offsetTop}px`);
+  };
+  stops.forEach((stop, i) => {
+    stop.addEventListener('focusin', () => fly(i));
+    stop.addEventListener('click', () => fly(i));
+  });
+  addEventListener('resize', () => fly(here));
+</script>
