@@ -71,7 +71,6 @@ Never store a key anywhere else, never put one in SQLite, and never include one 
 | `src/lib/llm/domainOps.ts`      | Free functions per resume-domain operation: parsing, tailoring, cover letter, Deep Analysis (`analyzeDocument`), Fit Check (`analyzeFit`). Provider-agnostic.                                                    |
 | `src/lib/llm/llmService.ts`     | High-level entry points built on `domainOps`: `parseJob()`, `parseResume()`, `generateVerifiedTailoredResume()`, `generateCoverLetter()`, `analyzeDocument()`, `analyzeFit()`, `generateApplicationMaterials()`. |
 | `src/lib/llm/clientLLM.ts`      | Client-side call plumbing.                                                                                                                                                                                       |
-| `src/lib/llm/atsLLMClient.ts`   | ATS-specific client wrapper.                                                                                                                                                                                     |
 | `src/lib/llm/verifiedResume.ts` | Tailor → fact-check → at most one correction. Both follow-ups see only the fields tailoring changed, and are skipped when there are none.                                                                        |
 | `src/lib/llm/ResumeHistory.ts`  | In-memory resume undo/redo history backing the editor's undo/redo.                                                                                                                                               |
 

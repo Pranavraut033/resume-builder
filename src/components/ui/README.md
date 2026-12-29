@@ -25,28 +25,6 @@ const PrimaryButton = ({ children, className = "", ...props }) => (
 );
 ```
 
-Card:
-
-```tsx
-const Card = ({ children, className = "" }) => (
-  <div className={`shadow-subtle rounded-xl bg-white p-6 ${className}`}>
-    {children}
-  </div>
-);
-```
-
-FormField:
-
-```tsx
-const FormField = ({ label, children, hint }) => (
-  <label className="block">
-    <div className="text-sm font-medium">{label}</div>
-    <div className="mt-2">{children}</div>
-    {hint && <p className="text-muted mt-2 text-xs">{hint}</p>}
-  </label>
-);
-```
-
 ## Accessibility notes
 
 - Add `aria-label` when an icon is used without text.

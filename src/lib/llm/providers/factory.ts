@@ -4,7 +4,7 @@
  * Registers the built-in providers plus `custom`, injects API-key retrieval from
  * `keyStorage` as the package's `keyResolver`, and keeps the legacy
  * `ProviderFactory.getInstance` caching API so existing call sites
- * (clientLLM, llmService, atsLLMClient) don't need to change.
+ * (clientLLM, llmService) don't need to change.
  */
 
 import {

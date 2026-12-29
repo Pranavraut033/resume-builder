@@ -205,3 +205,8 @@ Router needs `script-src` to allow its own inline RSC/hydration scripts, and a n
 `connect-src` includes `data:` — fontkit (a `@react-pdf/renderer` dependency, used for PDF export) fetches
 its WASM binary as a `data:` URI; without it the fetch is CSP-blocked and PDF export's font subsetting fails.
 `font-src`/`img-src` already allow `data:`, but that doesn't cover `connect-src`.
+
+## `cargo check` fails on a derive crate
+
+If `cargo check` with `CARGO_PROFILE_DEV_DEBUG=0` fails on a derive crate (seen: `zerofrom_derive`), stripping is the cause.
+Run it with `CARGO_PROFILE_DEV_STRIP=false CARGO_PROFILE_DEV_BUILD_OVERRIDE_STRIP=false`.
