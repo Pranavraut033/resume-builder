@@ -140,6 +140,9 @@ More silent failure modes (found while aligning the engines):
 - **react-pdf can't wrap a long word cleanly**: textkit breaks only at ASCII spaces or hyphenation points, and
   always prints "-" at the latter. Hyphenation is disabled globally (`fonts.ts`); zero-width spaces don't help.
   Shorten over-wide URL labels with `fitLabel()` (`resolveStyles.ts`) and keep the full URL as the link `src`.
+- **Project, certificate and publication links print the address itself**, never a "[Link]" label. The PDF uses `linkText()`
+  (`pdf/sections.tsx`), which breaks an address wider than its column with `breakUrl()` (`src/lib/urlLabel.ts`), so a new
+  entry style with its own indent needs a case in `titleInset()`. Put one space before it: two leave a "-" at the line end.
 - **Never start a `Text` run with punctuation that abuts the previous run's word.** textkit splits syllables
   per run and treats a run boundary not followed by a `" "` as a hyphenation point, so `<Text>name</Text>`
   then `<Text>, next</Text>` prints `name-` at a line end. Keep separators inside the preceding run

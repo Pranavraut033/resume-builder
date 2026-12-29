@@ -22,6 +22,7 @@ import { ToastProvider } from "@/components/ui/ToastProvider";
 import { DateFormat, formatMonthYear } from "@/lib/date";
 import { PDFTemplateEngine } from "@/lib/pdf/PDFTemplateEngine";
 import { resolvePDFCustomization } from "@/lib/pdf/resolveStyles";
+import { urlLabel } from "@/lib/urlLabel";
 import {
   DEFAULT_CUSTOMIZATION,
   SanitizedCustomization,
@@ -234,6 +235,21 @@ describe("DOM <-> PDF template parity", () => {
       (v) => domLower.includes(lower(v)) && !pdfLower.includes(lower(v))
     );
     expect(missing, "values in DOM but not in PDF").toEqual([]);
+
+    // Web addresses are printed in full, never behind a "[Link]" label.
+    for (const url of [
+      fixture.projects[0].url,
+      fixture.certifications[0].url,
+      fixture.publications![0].url,
+    ]) {
+      const address = compact(urlLabel(url!));
+      expect(compact(domText), `${address} in DOM`).toContain(address);
+      expect(compact(pdfText), `${address} in PDF`).toContain(address);
+    }
+
+    // No stray "-" where the address wraps onto the next line.
+    expect(pdfText).not.toContain("project name-");
+    expect(pdfText).not.toContain("project name -");
 
     // (e) PDF-only: bounded page count; page 1 has the name and first title.
     expect(pages.length).toBeLessThanOrEqual(3);

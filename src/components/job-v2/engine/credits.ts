@@ -9,11 +9,12 @@ const CREDITS_TWO_UP_MIN_ITEMS = 4;
  * PDF engines so both make the same call.
  */
 export function creditsTwoUp(
-  items: { title?: string; venue?: string }[]
+  items: { title?: string; venue?: string; link?: string }[]
 ): boolean {
   if (items.length < CREDITS_TWO_UP_MIN_ITEMS) return false;
   return items.every(
     (it) =>
-      `${it.title ?? ""} — ${it.venue ?? ""}`.length <= CREDITS_TWO_UP_MAX_CHARS
+      `${it.title ?? ""}${it.link ? ` ${it.link}` : ""} — ${it.venue ?? ""}`
+        .length <= CREDITS_TWO_UP_MAX_CHARS
   );
 }

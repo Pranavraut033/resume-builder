@@ -4,6 +4,7 @@ import React, { memo } from "react";
 import BackgroundPdf from "@/lib/backgrounds/BackgroundPdf";
 import { formatDateRange } from "@/lib/date";
 import { htmlToPlainText, isHtml } from "@/lib/htmlUtils";
+import { urlLabel, withProtocol } from "@/lib/urlLabel";
 import { ResumeJSON, Skill } from "@/types/resume";
 
 import { ResolvedPDFStyles } from "../resolveStyles";
@@ -244,8 +245,11 @@ export const ModernMinimalPDF: React.FC<PDFTemplateProps> = ({
                     {proj.url ? (
                       <Text style={{ fontWeight: 400, color: secondaryColor }}>
                         {"  "}
-                        <Link src={proj.url} style={{ color: secondaryColor }}>
-                          [Link]
+                        <Link
+                          src={withProtocol(proj.url)}
+                          style={{ color: secondaryColor }}
+                        >
+                          {urlLabel(proj.url)}
                         </Link>
                       </Text>
                     ) : null}
@@ -363,8 +367,11 @@ export const ModernMinimalPDF: React.FC<PDFTemplateProps> = ({
                   {cert.url ? (
                     <Text>
                       {"  "}
-                      <Link src={cert.url} style={{ color: secondaryColor }}>
-                        [Verify]
+                      <Link
+                        src={withProtocol(cert.url)}
+                        style={{ color: secondaryColor }}
+                      >
+                        {urlLabel(cert.url)}
                       </Link>
                     </Text>
                   ) : null}

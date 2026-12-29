@@ -12,6 +12,7 @@ import { ResolvedTemplateConfig } from "@/components/job-v2/engine/types";
 import { formatDateRange } from "@/lib/date";
 import { isHtml, htmlToPlainText } from "@/lib/htmlUtils";
 import { languageLevelLabel, parseLanguageLevel } from "@/lib/languageLevel";
+import { breakUrl, urlLabel, withProtocol } from "@/lib/urlLabel";
 import { HeadingStyle } from "@/types/customization";
 import { ResumeJSON, Skill } from "@/types/resume";
 
@@ -21,6 +22,32 @@ import { borderTint, ResolvedPDFStyles, withAlpha } from "./resolveStyles";
 import type { Styles } from "@react-pdf/renderer";
 
 type Style = Styles[string];
+
+/** A web address as visible, clickable text after a name or date. One wider
+ * than `width` (pt) starts on its own line and is broken by `breakUrl`. */
+function linkText(url: string, s: ResolvedPDFStyles, width: number) {
+  // 0.6em per character: the widest (monospace) font on offer.
+  const max = Math.max(Math.floor(width / (s.smallFontSize * 0.6)), 8);
+  const lines = breakUrl(urlLabel(url), max);
+  return (
+    <Text
+      style={{
+        fontSize: s.smallFontSize,
+        fontWeight: 400,
+        color: s.secondaryColor,
+      }}
+    >
+      {/* One plain space: after two, a wrapped line ends in a "-". */}
+      {lines.length > 1 ? "\n" : " "}
+      <Link
+        src={withProtocol(url)}
+        style={{ color: s.secondaryColor, textDecoration: "none" }}
+      >
+        {lines.join("\n")}
+      </Link>
+    </Text>
+  );
+}
 
 /** Rich-text field → react-pdf nodes (paragraphs, lists, bold, links) via
  * `htmlToPdfNodes`. Plain strings (no tags) render as one Text, unchanged.
@@ -126,6 +153,8 @@ function creditsYear(
 
 type CreditsItem = {
   title: string;
+  /** Web address shown after the title. */
+  link?: string;
   venue: string;
   year: string;
   /** Description, rich text flattened to plain text so it stays on the row's line. */
@@ -138,9 +167,12 @@ type CreditsItem = {
 function PdfCreditsRow({
   item,
   s,
+  width,
 }: {
   item: CreditsItem;
   s: ResolvedPDFStyles;
+  /** Width of the whole row, in pt. */
+  width: number;
 }) {
   const trailing = item.trailing
     ? isHtml(item.trailing)
@@ -169,6 +201,7 @@ function PdfCreditsRow({
       >
         <Text style={{ fontSize: s.fontSize, color: s.textColor }}>
           <Text style={{ fontWeight: 700 }}>{item.title}</Text>
+          {item.link ? linkText(item.link, s, width - 37 - s.sp(12)) : null}
           {item.venue ? (
             <Text style={{ color: s.secondaryColor }}>
               {" — "}
@@ -192,9 +225,14 @@ function PdfCreditsRow({
  * DOM paginator block). Mirror: `withCreditsTwoUp` in engine/sections.tsx. */
 function renderCreditsRows(
   s: ResolvedPDFStyles,
-  items: CreditsItem[]
+  items: CreditsItem[],
+  width: number
 ): React.ReactNode {
-  const perLine = creditsTwoUp(items) ? 2 : 1;
+  const perLine = creditsTwoUp(
+    items.map((it) => ({ ...it, link: urlLabel(it.link ?? "") }))
+  )
+    ? 2
+    : 1;
   const lines: CreditsItem[][] = [];
   for (let i = 0; i < items.length; i += perLine) {
     lines.push(items.slice(i, i + perLine));
@@ -213,7 +251,11 @@ function renderCreditsRows(
         >
           {line.map((item, k) => (
             <View key={k} style={{ flex: 1, minWidth: 0 }}>
-              <PdfCreditsRow item={item} s={s} />
+              <PdfCreditsRow
+                item={item}
+                s={s}
+                width={perLine === 2 ? (width - 12) / 2 : width}
+              />
             </View>
           ))}
           {perLine === 2 && line.length === 1 && <View style={{ flex: 1 }} />}
@@ -472,6 +514,8 @@ export type PDFSectionBuilderArgs = {
   instance: { id: string; title: string; column?: 0 | 1 };
   styles: ResolvedPDFStyles;
   config: ResolvedTemplateConfig;
+  /** Text width of the section's column, in pt. */
+  width: number;
 };
 
 export type PDFSectionBuilder = (
@@ -951,7 +995,35 @@ const pdfExperience: PDFSectionBuilder = ({
   );
 };
 
-const pdfProjects: PDFSectionBuilder = ({ resume, styles: s, config }) => {
+/** Width a project entry's own layout (rail, date column, table cells) takes
+ * from its title line, in pt. */
+function titleInset(
+  entryStyle: ResolvedTemplateConfig["entryStyle"],
+  s: ResolvedPDFStyles,
+  width: number
+): number {
+  const dateCell = s.smallFontSize * 10.5;
+  switch (entryStyle) {
+    case "timeline":
+    case "marker":
+      return s.sp(12);
+    case "date-column":
+      return s.sp(88) + 1;
+    case "table":
+      return dateCell + s.sp(12) + 3;
+    case "label-column":
+      return Math.max(width * 0.22, dateCell) + s.sp(9);
+    default:
+      return 0;
+  }
+}
+
+const pdfProjects: PDFSectionBuilder = ({
+  resume,
+  styles: s,
+  config,
+  width,
+}) => {
   const { fontSize, smallFontSize, accentColor, secondaryColor, dateFormat } =
     s;
   const entryStyle = config.entryStyle;
@@ -960,16 +1032,8 @@ const pdfProjects: PDFSectionBuilder = ({ resume, styles: s, config }) => {
   const hasDates = (p: Proj) => !!(p.startDate || p.endDate);
   const range = (p: Proj) =>
     formatDateRange(p.startDate, p.endDate, dateFormat);
-  /** `[Link]` after the name; inherits the name's size, regular weight. */
-  const link = (p: Proj) =>
-    p.url ? (
-      <Text style={{ fontWeight: 400, color: secondaryColor }}>
-        {"  "}
-        <Link src={p.url} style={{ color: secondaryColor }}>
-          [Link]
-        </Link>
-      </Text>
-    ) : null;
+  const linkWidth = width - titleInset(entryStyle, s, width);
+  const link = (p: Proj) => (p.url ? linkText(p.url, s, linkWidth) : null);
   const tech = (p: Proj) =>
     p.technologies.length > 0 ? (
       <Text style={{ fontSize: smallFontSize, color: s.secondaryColor }}>
@@ -983,10 +1047,12 @@ const pdfProjects: PDFSectionBuilder = ({ resume, styles: s, config }) => {
       s,
       resume.projects.map((proj) => ({
         title: proj.name,
+        link: proj.url ?? undefined,
         venue: proj.technologies.join(", "),
         year: creditsYear(proj.startDate, proj.endDate),
         trailing: proj.description,
-      }))
+      })),
+      width
     );
   }
 
@@ -1513,8 +1579,8 @@ const pdfEducation: PDFSectionBuilder = ({
   ));
 };
 
-const pdfCertifications: PDFSectionBuilder = ({ resume, styles: s }) => {
-  const { fontSize, smallFontSize, accentColor, secondaryColor } = s;
+const pdfCertifications: PDFSectionBuilder = ({ resume, styles: s, width }) => {
+  const { fontSize, smallFontSize, accentColor } = s;
   if (resume.certifications.length === 0) return null;
 
   return entries(resume.certifications, s, (cert) => (
@@ -1526,20 +1592,13 @@ const pdfCertifications: PDFSectionBuilder = ({ resume, styles: s }) => {
         {cert.issuer}
         {" • "}
         {cert.date}
-        {cert.url ? (
-          <Text>
-            {"  "}
-            <Link src={cert.url} style={{ color: secondaryColor }}>
-              [Verify]
-            </Link>
-          </Text>
-        ) : null}
+        {cert.url ? linkText(cert.url, s, width) : null}
       </Text>
     </View>
   ));
 };
 
-const pdfPublications: PDFSectionBuilder = ({ resume, styles: s }) => {
+const pdfPublications: PDFSectionBuilder = ({ resume, styles: s, width }) => {
   const { fontSize, smallFontSize, lineHeight, accentColor } = s;
   const pubs = resume.publications ?? [];
   if (pubs.length === 0) return null;
@@ -1557,14 +1616,7 @@ const pdfPublications: PDFSectionBuilder = ({ resume, styles: s }) => {
         {" • "}
         {pub.date}
         {pub.doi ? `  •  DOI: ${pub.doi}` : ""}
-        {pub.url ? (
-          <Text>
-            {"  "}
-            <Link src={pub.url} style={{ color: s.secondaryColor }}>
-              [View]
-            </Link>
-          </Text>
-        ) : null}
+        {pub.url ? linkText(pub.url, s, width) : null}
       </Text>
     </View>
   ));
@@ -1659,6 +1711,7 @@ const pdfVolunteer: PDFSectionBuilder = ({
   styles: s,
   config,
   instance,
+  width,
 }) => {
   const { fontSize, smallFontSize, accentColor, dateFormat } = s;
   const entryStyle = config.entryStyle;
@@ -1676,7 +1729,8 @@ const pdfVolunteer: PDFSectionBuilder = ({
         venue: v.organization,
         year: creditsYear(v.startDate, v.endDate),
         trailing: v.description,
-      }))
+      })),
+      width
     );
   }
 

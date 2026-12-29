@@ -9,6 +9,7 @@ import cn from "@/lib/cn";
 import { formatDateRange } from "@/lib/date";
 import { isHtml, htmlToPlainText } from "@/lib/htmlUtils";
 import { languageLevelLabel, parseLanguageLevel } from "@/lib/languageLevel";
+import { urlLabel } from "@/lib/urlLabel";
 
 import { bulletGlyph } from "./bulletGlyph";
 import { creditsTwoUp } from "./credits";
@@ -816,15 +817,18 @@ const projects: DomSectionBuilder = ({ resume, theme, edit, config }) =>
       />
     );
     const urlLinkField = (project.url || edit.editable) && (
-      <EditableLink
-        href={project.url ?? ""}
-        onCommit={(v) => edit.updateProject(projectIndex, { url: v })}
-        placeholder="https://…"
-        className={`${theme.metaSize} ml-2 hover:underline`}
-        style={{ color: theme.secondaryColor }}
-      >
-        [Link]
-      </EditableLink>
+      <>
+        {" "}
+        <EditableLink
+          href={project.url ?? ""}
+          onCommit={(v) => edit.updateProject(projectIndex, { url: v })}
+          placeholder="https://…"
+          className={`${theme.metaSize} ml-1 font-normal wrap-anywhere hover:underline`}
+          style={{ color: theme.secondaryColor }}
+        >
+          {urlLabel(project.url ?? "")}
+        </EditableLink>
+      </>
     );
     const descriptionField = (
       <EditableText
@@ -1846,17 +1850,20 @@ const certifications: DomSectionBuilder = ({ resume, theme, edit }) =>
               placeholder="Date"
             />
             {(cert.url || edit.editable) && (
-              <EditableLink
-                href={cert.url ?? ""}
-                onCommit={(v) =>
-                  edit.updateCertification(certIndex, { url: v })
-                }
-                placeholder="https://…"
-                className="ml-2 hover:underline"
-                style={{ color: theme.secondaryColor }}
-              >
-                [Verify]
-              </EditableLink>
+              <>
+                {" "}
+                <EditableLink
+                  href={cert.url ?? ""}
+                  onCommit={(v) =>
+                    edit.updateCertification(certIndex, { url: v })
+                  }
+                  placeholder="https://…"
+                  className="ml-1 wrap-anywhere hover:underline"
+                  style={{ color: theme.secondaryColor }}
+                >
+                  {urlLabel(cert.url ?? "")}
+                </EditableLink>
+              </>
             )}
           </p>
         </div>
@@ -1918,15 +1925,18 @@ const publications: DomSectionBuilder = ({ resume, theme, edit }) =>
               </>
             )}
             {(pub.url || edit.editable) && (
-              <EditableLink
-                href={pub.url ?? ""}
-                onCommit={(v) => edit.updatePublication(pubIndex, { url: v })}
-                placeholder="https://…"
-                className="ml-2 hover:underline"
-                style={{ color: theme.secondaryColor }}
-              >
-                [View]
-              </EditableLink>
+              <>
+                {" "}
+                <EditableLink
+                  href={pub.url ?? ""}
+                  onCommit={(v) => edit.updatePublication(pubIndex, { url: v })}
+                  placeholder="https://…"
+                  className="ml-1 wrap-anywhere hover:underline"
+                  style={{ color: theme.secondaryColor }}
+                >
+                  {urlLabel(pub.url ?? "")}
+                </EditableLink>
+              </>
             )}
           </p>
         </div>
@@ -2537,7 +2547,7 @@ const txtCustom: TxtSectionBuilder = ({ resume, instance }) => {
  */
 function withCreditsTwoUp(
   builder: DomSectionBuilder,
-  creditsItems: (resume: ResumeJSON) => { title?: string; venue?: string }[]
+  creditsItems: (resume: ResumeJSON) => Parameters<typeof creditsTwoUp>[0]
 ): DomSectionBuilder {
   return (args) => {
     const blocks = builder(args);
@@ -2578,6 +2588,7 @@ export const SECTION_REGISTRY: Record<string, SectionRegistryEntry> = {
       resume.projects.map((p) => ({
         title: p.name,
         venue: p.technologies.join(", "),
+        link: urlLabel(p.url ?? ""),
       }))
     ),
     txt: txtProjects,

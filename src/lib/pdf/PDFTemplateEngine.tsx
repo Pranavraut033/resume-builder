@@ -21,6 +21,7 @@ import {
   TemplateConfig,
 } from "@/components/job-v2/engine/types";
 import BackgroundPdf from "@/lib/backgrounds/BackgroundPdf";
+import { urlLabel, withProtocol } from "@/lib/urlLabel";
 import { HeadingStyle } from "@/types/customization";
 import { ResumeJSON, getSectionLayout } from "@/types/resume";
 
@@ -40,12 +41,6 @@ import { SectionGroup } from "./templates/shared/SectionGroup";
 // `LEGACY_FONT_MAP`), the same face the DOM's serif headings get. Never pass
 // the literal "Georgia" as a fontFamily: it isn't registered with react-pdf.
 const SERIF_HEADING_FONT_FAMILY = registerPDFFont("Georgia");
-
-const stripProtocol = (url: string) =>
-  url.replace(/^https?:\/\//i, "").replace(/^www\./i, "");
-
-const withProtocol = (url: string) =>
-  /^https?:\/\//i.test(url) ? url : `https://${url}`;
 
 /**
  * Contact items as separate wrapping `Text`/`Link` children (separated by
@@ -79,19 +74,19 @@ function ContactLine({
     header.location ? { label: header.location } : null,
     header.linkedin
       ? {
-          label: stripProtocol(header.linkedin),
+          label: urlLabel(header.linkedin),
           href: withProtocol(header.linkedin),
         }
       : null,
     header.github
       ? {
-          label: stripProtocol(header.github),
+          label: urlLabel(header.github),
           href: withProtocol(header.github),
         }
       : null,
     header.website
       ? {
-          label: stripProtocol(header.website),
+          label: urlLabel(header.website),
           href: withProtocol(header.website),
         }
       : null,
@@ -176,7 +171,7 @@ function DetailsTable({
   width: number;
 }) {
   const url = (v: string) => ({
-    label: stripProtocol(v),
+    label: urlLabel(v),
     href: withProtocol(v),
   });
   const rows: [string, { label: string; href?: string } | null][] = [
@@ -1202,6 +1197,17 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
       }
     : s;
 
+  /** Text width of a column, in pt (paddings: `outerPadX` + `gutterX`). */
+  const columnWidth = (isSidebar: boolean) => {
+    if (config.columns === 1) {
+      return contentWidthPt * (config.heading === "gutter" ? 0.84 : 1);
+    }
+    const [side, main] = config.columnRatio ?? [0.35, 0.65];
+    return (
+      getPagePt(pageFormat).w * (isSidebar ? side : main) - marginPt * 1.35
+    );
+  };
+
   // ── Helper: Render section with heading ──────────────────────────────────
   const renderSection = (
     instance: { id: string; type: string; title: string; column?: 0 | 1 },
@@ -1219,6 +1225,7 @@ export const PDFTemplateEngine: React.FC<PDFTemplateEngineProps> = ({
       instance,
       styles: sectionStyles,
       config,
+      width: columnWidth(isSidebar),
     });
 
     if (!content) return null;
