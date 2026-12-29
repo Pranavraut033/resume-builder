@@ -25,6 +25,7 @@ import { WhatsNewModal } from "@/components/WhatsNewModal";
 import { useAppUpdaterContext } from "@/contexts/AppUpdaterContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { clearProfileSelection } from "@/hooks/useProfileSelection";
+import { IS_APPSTORE } from "@/lib/distribution";
 import { downloadFile } from "@/lib/download";
 import { openExternalUrl, SUPPORT_URL } from "@/lib/externalLink";
 import { isTauriContext } from "@/lib/keyStorage";
@@ -327,37 +328,41 @@ export default function SettingsPage() {
                 }
               />
 
-              <SettingsRow
-                label="Updates"
-                description={`Version ${appVersion}`}
-                control={
-                  <div className="flex items-center gap-2">
-                    {availableUpdateVersion && (
+              {!IS_APPSTORE && (
+                <SettingsRow
+                  label="Updates"
+                  description={`Version ${appVersion}`}
+                  control={
+                    <div className="flex items-center gap-2">
+                      {availableUpdateVersion && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() =>
+                            downloadInstaller(availableUpdateVersion)
+                          }
+                        >
+                          Download installer
+                        </Button>
+                      )}
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() =>
-                          downloadInstaller(availableUpdateVersion)
+                        onClick={handleCheckForUpdates}
+                        disabled={
+                          checkingForUpdates ||
+                          updaterState.status === "checking"
                         }
                       >
-                        Download installer
+                        {checkingForUpdates ||
+                        updaterState.status === "checking"
+                          ? "Checking..."
+                          : "Check for updates"}
                       </Button>
-                    )}
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={handleCheckForUpdates}
-                      disabled={
-                        checkingForUpdates || updaterState.status === "checking"
-                      }
-                    >
-                      {checkingForUpdates || updaterState.status === "checking"
-                        ? "Checking..."
-                        : "Check for updates"}
-                    </Button>
-                  </div>
-                }
-              />
+                    </div>
+                  }
+                />
+              )}
 
               <SettingsRow
                 label="Backup"

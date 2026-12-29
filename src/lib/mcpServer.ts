@@ -13,6 +13,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 
+import { IS_APPSTORE } from "@/lib/distribution";
 import { isTauriContext } from "@/lib/keyStorage";
 
 /**
@@ -22,7 +23,8 @@ import { isTauriContext } from "@/lib/keyStorage";
  * the spawned child is actually told to bind via `env("PORT", ...)` — this
  * is the single place the frontend needs it, for display purposes only.
  */
-export const MCP_SERVER_PORT = 39217;
+export const MCP_SERVER_PORT = IS_APPSTORE ? 39227 : 39217;
+export const MCP_SERVER_URL = `http://127.0.0.1:${MCP_SERVER_PORT}/mcp`;
 
 function assertTauriContext(): void {
   if (!isTauriContext()) {

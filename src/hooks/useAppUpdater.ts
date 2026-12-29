@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { useCallback, useEffect, useState } from "react";
 
+import { IS_APPSTORE } from "@/lib/distribution";
 import { isTauriContext } from "@/lib/keyStorage";
 import { createLogger } from "@/lib/logger";
 
@@ -127,7 +128,7 @@ export function useAppUpdater() {
 
   // Auto-check once on mount (only in Tauri context)
   useEffect(() => {
-    if (!isTauriContext()) return;
+    if (IS_APPSTORE || !isTauriContext()) return;
 
     const timer = setTimeout(() => {
       checkForUpdates();

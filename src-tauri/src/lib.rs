@@ -13,6 +13,18 @@ use tauri::{Manager, Runtime, WebviewUrl};
 mod keychain;
 mod mcp_server;
 
+/// The store build has its own port so it never attaches to a direct-download
+/// Udaan that is already running.
+const APP_PORT: u16 = if cfg!(feature = "appstore") { 3029 } else { 3009 };
+
+/// The store handles updates, and the sandbox blocks what these commands do.
+pub(crate) fn refuse_in_app_store() -> Result<(), String> {
+    if cfg!(feature = "appstore") {
+        return Err("Not available in the App Store version".into());
+    }
+    Ok(())
+}
+
 struct NextServerState(Mutex<Option<Child>>);
 
 /// Kills every server this app started and waits until each is gone. The next
@@ -152,7 +164,7 @@ fn spawn_bundled_next_server(
         .arg("server.js")
         .current_dir(&server_dir)
         .env("HOSTNAME", "127.0.0.1")
-        .env("PORT", "3009")
+        .env("PORT", APP_PORT.to_string())
         .env("NODE_ENV", "production")
         // Absolute path outside the app bundle so the database survives
         // app updates, which replace the bundle (and any relative-path
@@ -295,6 +307,7 @@ fn clear_quarantine() -> Result<(), String> {
 #[tauri::command]
 async fn download_installer(app: tauri::AppHandle, version: String) -> Result<String, String> {
     use tauri_plugin_opener::OpenerExt;
+    refuse_in_app_store()?;
 
     let repo = env!("CARGO_PKG_REPOSITORY")
         .trim_start_matches("https://github.com/")
@@ -375,10 +388,12 @@ async fn download_installer(app: tauri::AppHandle, version: String) -> Result<St
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init());
+    #[cfg(not(feature = "appstore"))]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    let app = builder
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
         // Captures tauri-plugin-updater's own log::debug!/error! output (e.g.
@@ -398,6 +413,7 @@ pub fn run() {
             let mut next_server_child = None;
 
             if !cfg!(debug_assertions) {
+                #[cfg(not(feature = "appstore"))]
                 if let Err(e) = clear_quarantine() {
                     eprintln!("could not clear quarantine on own bundle: {e}");
                 }
@@ -427,16 +443,17 @@ pub fn run() {
                 let child = spawn_bundled_next_server(resource_dir, &db_path, &server_log_path)
                     .map_err(io::Error::other)?;
 
-                if !wait_for_local_server("127.0.0.1", 3009, Duration::from_secs(30)) {
+                if !wait_for_local_server("127.0.0.1", APP_PORT, Duration::from_secs(30)) {
                     return Err(io::Error::new(
                         io::ErrorKind::TimedOut,
-                        "Timed out waiting for local Next server on 127.0.0.1:3009",
+                        format!("Timed out waiting for local Next server on 127.0.0.1:{APP_PORT}"),
                     )
                     .into());
                 }
 
                 next_server_child = Some(child);
 
+                #[cfg(not(feature = "appstore"))]
                 if let Err(e) = mcp_server::install_mcp_launcher(app.handle()) {
                     eprintln!("could not install MCP launcher: {e}");
                 }

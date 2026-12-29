@@ -17,6 +17,7 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 import { useProfileSelection } from "@/hooks/useProfileSelection";
 import { cn } from "@/lib/cn";
 
+import { AiConsentGate } from "./AiConsentGate";
 import { CacheInitializer } from "./CacheInitializer";
 import { ExternalLinkGuard } from "./ExternalLinkGuard";
 import { KeychainNoticeGate } from "./KeychainNoticeGate";
@@ -56,6 +57,7 @@ export default function AppShell({ children }: AppShellProps) {
             <CacheInitializer />
             <ExternalLinkGuard />
             <KeychainNoticeGate />
+            <AiConsentGate />
             <McpServerAutostart />
             <UpdatePrompt />
             <WhatsNewGate />

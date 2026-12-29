@@ -70,6 +70,8 @@ class SourceIgnoreListPlugin {
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // The optimizer caches inside the app bundle, which the App Store sandbox forbids.
+  images: { unoptimized: process.env.NEXT_PUBLIC_APPSTORE === "1" },
   // Turbopack is the default bundler in Next.js 16+.
   // An empty config here silences the "webpack config present but no turbopack config" warning.
   turbopack: {},

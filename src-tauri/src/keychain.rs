@@ -4,7 +4,11 @@ use rand::RngCore;
 
 /// Service name used to namespace the keychain entry. Matches the app
 /// `identifier` in `tauri.conf.json`.
-const SERVICE_NAME: &str = "com.resumebuilder.dev";
+const SERVICE_NAME: &str = if cfg!(feature = "appstore") {
+    "com.pranavraut.udaan"
+} else {
+    "com.resumebuilder.dev"
+};
 
 /// Fixed account/username under which the single per-install master key is
 /// stored. There is only ever one master key per install, so this is a

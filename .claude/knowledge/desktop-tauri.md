@@ -210,3 +210,20 @@ its WASM binary as a `data:` URI; without it the fetch is CSP-blocked and PDF ex
 
 If `cargo check` with `CARGO_PROFILE_DEV_DEBUG=0` fails on a derive crate (seen: `zerofrom_derive`), stripping is the cause.
 Run it with `CARGO_PROFILE_DEV_STRIP=false CARGO_PROFILE_DEV_BUILD_OVERRIDE_STRIP=false`.
+
+## Mac App Store build
+
+`scripts/build-appstore.sh` builds a sandboxed variant: overlay `src-tauri/appstore.conf.json` (id
+`com.pranavraut.udaan`), Cargo feature `appstore`, frontend flag `IS_APPSTORE` (`src/lib/distribution.ts`).
+Ad-hoc signed by default; the signed `.pkg` path is untested until the Apple certificate and profile exist.
+
+- **Own ports: 3029 (Next), 39227 (MCP), 39228 (tunnel).** `wait_for_local_server` accepts any listener, so on
+  shared ports the store build would attach to a running direct-download Udaan and look healthy.
+- **Works in the sandbox:** the bundled Next and MCP servers and the `cloudflared` tunnel. **Can't work:** one-click
+  Claude Desktop/Codex (`HOME` is the container, so the config is written there and still reports success) and
+  stdio MCP (Node signed with `inherit` crashes, exit 133, when anything but the app starts it).
+- The script signs `src-tauri/resources/next` in place, so `node-bin/node` there won't run from a shell
+  afterwards. Use the system Node to test the bundled server.
+- Nothing may write inside the bundle: `images.unoptimized` is on because the image optimizer caches there.
+- `mis-aligned LINKEDIT` or `can't find crate` for a proc macro (Rust 1.90 on macOS 27) is symbol stripping: the
+  script sets `CARGO_PROFILE_RELEASE_STRIP=false`, also for build-override.

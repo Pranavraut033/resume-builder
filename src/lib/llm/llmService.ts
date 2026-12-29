@@ -14,6 +14,7 @@ import {
   ReasoningEffort,
 } from "@pranavraut033/llm-core";
 
+import { ensureAiConsent } from "@/lib/llm/aiConsent";
 import {
   CoverLetterStyleId,
   resolveCoverLetterStyleGuide,
@@ -173,6 +174,8 @@ class LLMService {
     });
 
     // Generate unified prompt
+
+    await ensureAiConsent(options.provider);
 
     // Get provider instance
     const provider = await this.getProvider(options.provider);

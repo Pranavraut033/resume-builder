@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { IS_APPSTORE } from "@/lib/distribution";
 import { isTauriContext } from "@/lib/keyStorage";
 import { createLogger } from "@/lib/logger";
 import { getConnectedHosts, startMcpServer } from "@/lib/mcpServer";
@@ -31,7 +32,7 @@ export function McpServerAutostart() {
   // Which assistants have Udaan registered: re-read on launch and whenever
   // the window regains focus (the user may have edited the assistant's config).
   useEffect(() => {
-    if (!isTauriContext()) return;
+    if (IS_APPSTORE || !isTauriContext()) return;
     const refresh = () =>
       getConnectedHosts()
         .then(setConnectedApps)
