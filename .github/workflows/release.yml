@@ -53,16 +53,16 @@ jobs:
             const fs = require('fs');
             const tag = '${{ steps.resolve_tag.outputs.tag }}';
             const notes = fs.readFileSync('release-notes-section.md', 'utf8').trim();
-            const installSection = `### Installation\n\n**macOS**\n1. Download \`*_aarch64.dmg\` (Apple Silicon: M1/M2/M3/M4) or \`*_x64.dmg\` (Intel) below\n2. Open the downloaded file\n3. Drag **Resume Builder** into **Applications**\n\n**Windows**\n1. Run the \`*-setup.exe\` installer below\n2. When SmartScreen appears, click **More info** → **Run anyway**\n\n**Linux**\n1. Download the \`*.AppImage\` below, then \`chmod +x\` it and run it directly — no install needed`;
+            const installSection = `### Installation\n\n**macOS**\n1. Download \`*_aarch64.dmg\` (Apple Silicon: M1/M2/M3/M4) or \`*_x64.dmg\` (Intel) below\n2. Open the downloaded file\n3. Drag **Udaan** into **Applications**\n\n**Windows**\n1. Run the \`*-setup.exe\` installer below\n2. When SmartScreen appears, click **More info** → **Run anyway**\n\n**Linux**\n1. Download the \`*.AppImage\` below, then \`chmod +x\` it and run it directly — no install needed`;
             const body = notes
               ? `${notes}\n\n${installSection}`
-              : `## Resume Builder ${tag}\n\n${installSection}\n\n### Changelog\n\nSee [commits since last release](https://github.com/${{ github.repository }}/commits/${tag}) for full changes.`;
+              : `## Udaan ${tag}\n\n${installSection}\n\n### Changelog\n\nSee [commits since last release](https://github.com/${{ github.repository }}/commits/${tag}) for full changes.`;
 
             const { data } = await github.rest.repos.createRelease({
               owner: context.repo.owner,
               repo: context.repo.repo,
               tag_name: tag,
-              name: `Resume Builder ${tag}`,
+              name: `Udaan ${tag}`,
               body,
               draft: true,
               prerelease: false
