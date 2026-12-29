@@ -1,3 +1,15 @@
+# v2.3.0 — 2026-12-29
+
+Udaan now walks you through your first start: add your resume, connect the AI you already use, and go.
+
+- **New: a guided first start.** Udaan shows you what it does, takes your resume and helps you connect an assistant. You can skip the assistant and still get a profile from your resume. Play it again any time from Settings.
+- **New: connect ChatGPT, Gemini or Claude in your browser.** Udaan makes a private link and shows you where it goes. Gemini opens with the link filled in, and ChatGPT's form comes with a picture to copy. The link works while Udaan is open, and changes when you restart it.
+- **New: connect any other agent** by pasting one message into it.
+- **Changed: Settings shows the same connect steps** as the first start.
+- **Changed: Udaan asks first** before it adds itself to Claude Desktop or Codex.
+- **Fixed: your Claude Desktop and Codex settings are safe.** If Udaan can't read them, it now stops instead of replacing them.
+- **Fixed: more than one agent** on your computer can use Udaan at the same time.
+
 # v2.2.0 — 2026-12-27
 
 Udaan now works without any AI, and your edits, sample and backups are safer.

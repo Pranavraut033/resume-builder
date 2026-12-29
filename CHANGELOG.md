@@ -2,6 +2,33 @@
 
 All notable changes to this project are documented in this file.
 
+## [2.3.0] - 2026-12-29
+
+### Added
+
+- First-run setup in a modal: it shows what Udaan does, takes the resume, connects an assistant and hands over. It can be replayed from Settings, and skipping the assistant still sorts the resume into a profile without AI ([8158183])
+- Browser chats connect through a private link: ChatGPT with its form values and a picture of the filled-in form, Gemini with the link already filled in, and Claude on the web with a plugin file ([8158183], [8ed8584])
+- One message to paste for any other agent, which adds Udaan to its own config ([8158183])
+- Sandboxed Mac App Store build variant, behind its own build flag. The direct download is unchanged ([5f870f4])
+
+### Changed
+
+- Settings uses the same connect screens as the first-run setup ([8ed8584])
+- One-click connect asks before Udaan adds itself to Claude Desktop's or Codex's config ([8ed8584])
+- MCP tool descriptions state plain facts, because ChatGPT flagged the old ones ([8158183])
+- Toasts show above modals ([8158183])
+- Landing site: hands-on home page, connect step, and merged download and plugin pages ([2b76574], [ed87b99])
+
+### Fixed
+
+- One-click connect replaced an existing Claude Desktop or Codex config when it could not be read; it now stops with an error and leaves the file alone ([3e52fc8])
+- The local MCP server accepted only the first agent until a restart; several can now use it at once ([c5a34b9])
+- Landing site: contrast, large text and phone-width layout ([9ee2917], [fcfa38b])
+
+### Removed
+
+- Unused form, UI and helper files ([d3b5f61])
+
 ## [2.2.0] - 2026-12-27
 
 ### Added
