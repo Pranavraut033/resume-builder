@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [2.3.1] - 2026-12-29
+
+### Changed
+
+- Project, certificate and publication links print the web address itself, still clickable, instead of a "[Link]", "[Verify]" or "[View]" label. Long addresses break across lines instead of being cut off ([f264644])
+
+### Fixed
+
+- Portfolio template: the PDF left out project links ([f264644])
+- Links saved without `https://` now open from the PDF ([f264644])
+
 ## [2.3.0] - 2026-12-29
 
 ### Added

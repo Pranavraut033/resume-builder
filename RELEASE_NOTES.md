@@ -1,3 +1,11 @@
+# v2.3.1 — 2026-12-29
+
+Your resume now shows web addresses in full, so they can be read on paper too.
+
+- **Changed: links show the real address.** Projects, certificates and publications print it, for example github.com/you/project, instead of "[Link]". You can still click it. A long address can add a line, so check your page count before you send.
+- **Fixed: project links in the Portfolio template** were missing from the PDF.
+- **Fixed: links saved without https://** now open from the PDF.
+
 # v2.3.0 — 2026-12-29
 
 Udaan now walks you through your first start: add your resume, connect the AI you already use, and go.
