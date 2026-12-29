@@ -13,11 +13,12 @@
  * tunnel): the public URL is the only credential, so every request must hit
  * `/mcp/<token>` exactly or it gets a 404. The Origin check is skipped there
  * (requests come from the chat provider's servers; a web page can't know the
- * token). Stateless + JSON responses: quick tunnels don't carry SSE, and the
- * host may re-initialize per conversation. Drafts live at module level in
- * `./draft`, so a fresh server per request loses nothing.
+ * token). Tunnel mode answers in JSON: quick tunnels don't carry SSE.
+ *
+ * Both modes are stateless: a host may re-initialize per conversation, and
+ * drafts live at module level in `./draft`, so a fresh server per request
+ * loses nothing.
  */
-import { randomUUID } from "node:crypto";
 import http from "node:http";
 
 import "./db";
@@ -31,14 +32,12 @@ const HOST = "127.0.0.1";
 const PORT = Number(process.env.PORT) || 39217;
 const TUNNEL_TOKEN = process.env.MCP_TUNNEL_TOKEN;
 
-async function handleTunnelRequest(
+// One server per request: a single shared session accepts only the first
+// client until a restart.
+async function handleMcpRequest(
   req: http.IncomingMessage,
   res: http.ServerResponse
 ) {
-  if (!hasTunnelToken(req.url, TUNNEL_TOKEN)) {
-    res.writeHead(404, { "Content-Type": "text/plain" }).end("Not found");
-    return;
-  }
   const server = buildServer();
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
@@ -66,7 +65,11 @@ async function main() {
   if (TUNNEL_TOKEN) {
     http
       .createServer((req, res) => {
-        handleTunnelRequest(req, res).catch((err) => {
+        if (!hasTunnelToken(req.url, TUNNEL_TOKEN)) {
+          res.writeHead(404, { "Content-Type": "text/plain" }).end("Not found");
+          return;
+        }
+        handleMcpRequest(req, res).catch((err) => {
           console.error("[mcp/http] tunnel request failed:", err);
           if (!res.headersSent) res.writeHead(500).end();
         });
@@ -77,12 +80,6 @@ async function main() {
     return;
   }
 
-  const server = buildServer();
-  const transport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: () => randomUUID(),
-  });
-  await server.connect(transport);
-
   const httpServer = http.createServer((req, res) => {
     if (!isAllowedOrigin(req.headers.origin)) {
       res
@@ -90,7 +87,10 @@ async function main() {
         .end("Origin not allowed");
       return;
     }
-    void transport.handleRequest(req, res);
+    handleMcpRequest(req, res).catch((err) => {
+      console.error("[mcp/http] request failed:", err);
+      if (!res.headersSent) res.writeHead(500).end();
+    });
   });
 
   httpServer.listen(PORT, HOST, () => {
