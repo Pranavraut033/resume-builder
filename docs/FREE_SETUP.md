@@ -41,10 +41,10 @@ Want to see the app first? The in-app sample run needs no AI and no setup.
 
 Open **Settings → Connect your assistant** (`/settings#assistant`):
 
-- **Claude Desktop or Codex** (Codex runs on a ChatGPT Plus/Pro plan): click **Connect**, restart the app, then
+- **Claude Desktop or Codex** (Codex runs on a ChatGPT Plus/Pro plan): click its card, restart the app, then
   ask it to tailor your resume.
 - **A chat in your browser** that can add an MCP server by its address, such as claude.ai (any plan, even free):
-  click **Get a private link** and add it there as a custom connector. Nothing to install.
+  choose **A chat in my browser**, pick your chat and follow the steps. Nothing to install.
 - **Claude Code**: run `/plugin marketplace add Pranavraut033/udaan-plugin` and
   `/plugin install udaan@udaan` — nothing to download.
 

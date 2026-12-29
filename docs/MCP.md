@@ -146,7 +146,7 @@ need a port).
 
 ### One click: Claude Desktop or Codex
 
-**Settings → Connect your AI** has a **Connect** button for each. It points the app's config at the stable
+**Settings → Assistant** has a card for each. It points the app's config at the stable
 launcher `~/.udaan/bin/udaan-mcp`, which this app rewrites on every launch, so the entry keeps working after
 updates. The button needs no toggle and no port. Then restart the host app.
 
@@ -158,7 +158,7 @@ updates. The button needs no toggle and no port. Then restart the host app.
 ### A chat in a browser: a private link
 
 claude.ai's custom connectors are fetched by Anthropic's servers, so they need a public HTTPS address.
-**Get a private link** on the same page starts a second copy of the HTTP server (port 39218) and a
+Choosing **A chat in my browser** on the same page starts a second copy of the HTTP server (port 39218) and a
 [Cloudflare quick tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) to it, then shows
 `https://<random>.trycloudflare.com/mcp/<secret>`. The first-run setup
 offers the same link as "A chat in my browser", with steps for ChatGPT, Gemini and Claude. Paste it into claude.ai → Customize → Connectors → + Add → Add
@@ -195,19 +195,17 @@ first as dotenv's own "injected env" banner corrupting the stdio JSON-RPC
 stream on stdout (fixed by loading it with `{ quiet: true }`), then as the
 process quietly pointing at the wrong file even once that was fixed.
 
-The **Settings → MCP Server** panel and the in-app **Connect Claude Code**
-page (linked from there) both resolve the node/stdio paths _and_ this
+**Settings → Assistant → Set it up by hand** resolves the node/stdio paths _and_ this
 install's `DATABASE_URL` automatically — via the `mcp_server_stdio_command`
-Tauri command (`src-tauri/src/mcp_server.rs`) — and render copy-paste-ready
-`claude_desktop_config.json` / `claude mcp add` snippets with all three.
-Prefer those over hand-writing the paths below.
+Tauri command (`src-tauri/src/mcp_server.rs`) — and shows a copy-paste-ready
+JSON snippet with all three. Prefer that over hand-writing the paths below.
 
-For reference, the shape either surface produces:
+For reference, its shape:
 
 ```json
 {
   "mcpServers": {
-    "resume-builder": {
+    "udaan": {
       "command": "<install>/resources/next/node-bin/node",
       "args": ["<install>/resources/next/mcp/stdio.js"],
       "env": { "DATABASE_URL": "file:<app-data-dir>/app.db" }
@@ -219,7 +217,7 @@ For reference, the shape either surface produces:
 or, for `claude mcp add`:
 
 ```bash
-claude mcp add resume-builder --scope user \
+claude mcp add udaan --scope user \
   --env DATABASE_URL=file:<app-data-dir>/app.db \
   -- <install>/resources/next/node-bin/node <install>/resources/next/mcp/stdio.js
 ```
@@ -229,7 +227,7 @@ server; Claude Code picks up `claude mcp add` registrations immediately.
 
 Developing this repo itself (not using a built install) is the one case
 where the bundled paths don't exist yet — fall back to
-`claude mcp add resume-builder --scope local -- npm run mcp`, run from the
+`claude mcp add udaan --scope local -- npm run mcp`, run from the
 repo root, exactly as the in-app instructions do when they can't find a
 bundled entrypoint.
 

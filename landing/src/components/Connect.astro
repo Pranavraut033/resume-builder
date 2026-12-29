@@ -14,7 +14,7 @@ const ways = [
 
 const chats = [
   { name: 'ChatGPT', icon: icon.chatgpt, steps: ['Under Plugins, press +, then Add custom MCP server.', 'Name it Udaan, paste the link, choose No authentication.', 'Confirm the warning, then Create as a plugin.'] },
-  { name: 'Gemini', icon: icon.gemini, steps: ['Open Settings, then Connected Apps.', 'Under Custom apps, paste the link and press Next.', 'Name it Udaan and press Connect.'], note: "Google doesn't offer this to everyone yet. It needs a personal account with History on." },
+  { name: 'Gemini', icon: icon.gemini, steps: ['Udaan opens Gemini with your link filled in.', 'Press Next.', 'Name it Udaan and press Connect.'], note: "Google doesn't offer this to everyone yet. It needs a personal account with History on." },
   { name: 'Claude', icon: icon.claude, steps: ['Udaan saves a small plugin file with your link in it.', 'In Claude, choose Add, then Upload plugin.', 'Open Udaan there and press Connect if asked.'] },
   { name: 'Other', icon: icon.other, steps: ['Find connectors or MCP servers in its settings.', 'Add one with your link.', 'Name it Udaan, without sign-in.'] },
 ];
@@ -39,8 +39,8 @@ const install =
   </fieldset>
 
   <div class="answers">
-    <p data-way="claude">Press Claude Desktop in Udaan. It connects by itself.</p>
-    <p data-way="codex">Press Codex in Udaan. It connects by itself.</p>
+    <p data-way="claude">Press Claude Desktop in Udaan, then Allow. Udaan adds itself, and your other settings stay as they are.</p>
+    <p data-way="codex">Press Codex in Udaan, then Allow. Udaan adds itself, and your other settings stay as they are.</p>
     <div data-way="chat">
       <p>Udaan makes you a private link and shows you where it goes.</p>
       <Switch name="chat" label="Which chat you use" options={chats.map((c) => c.name)} icons={chats.map((c) => c.icon)} />
@@ -59,6 +59,7 @@ const install =
     <div data-way="agent">
       <p>Paste this into an agent on your computer, such as Claude Code.</p>
       <Copy label="install message" text={install} wrap />
+      <p class="small">Your agent adds Udaan to its own config, and may ask you to allow it.</p>
     </div>
   </div>
 </div>

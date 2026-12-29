@@ -33,6 +33,7 @@ export default function SetupPage({
   logo,
   strips,
   tint,
+  picture,
   children,
 }: {
   name: string | null;
@@ -41,6 +42,8 @@ export default function SetupPage({
   strips: Strip[];
   /** Colour of the two best strips. */
   tint?: string;
+  /** Covers the whole page, which stays mounted underneath. */
+  picture?: ReactNode;
   /** Lies on the page in place of the strips. */
   children?: ReactNode;
 }) {
@@ -128,7 +131,7 @@ export default function SetupPage({
 
   return (
     <div className="bg-agent-surface-highest relative flex h-[33.5rem] items-center justify-center overflow-hidden">
-      <div className="shadow-paper relative h-[30rem] w-[23rem] bg-white text-neutral-900">
+      <div className="shadow-paper relative isolate h-[30rem] w-[23rem] bg-white text-neutral-900">
         <div className="flex h-20 items-start justify-between px-6 pt-5 font-sans">
           <div className="min-w-0">
             {name === null ? (
@@ -200,6 +203,11 @@ export default function SetupPage({
           </div>
         )}
       </div>
+      {picture && (
+        <div className="bg-agent-surface-highest animate-page-slot absolute inset-0 flex items-center justify-center">
+          <div className="w-[23rem]">{picture}</div>
+        </div>
+      )}
     </div>
   );
 }

@@ -22,7 +22,7 @@ import { useSetupStore } from "@/store/setupStore";
 
 import DrawnCheck from "./DrawnCheck";
 import EmptyState from "./EmptyState";
-import { CHATS, LOGOS } from "./SetupConnect";
+import { ChatPicture, CHATS, LOGOS } from "./SetupConnect";
 import SetupPage from "./SetupPage";
 import SetupResume from "./SetupResume";
 import SetupSteps, {
@@ -122,6 +122,12 @@ function SetupBody({ done }: { done: ReactNode }) {
       </div>
       <SetupPage
         {...page}
+        picture={
+          jobId === null &&
+          screen === "browser" &&
+          chat &&
+          CHATS[chat].picture && <ChatPicture chat={chat} />
+        }
         logo={
           logo && !isIntro && !isConnecting ? (
             <span className="shrink-0 [&>svg]:size-8">{logo}</span>

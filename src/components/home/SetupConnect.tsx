@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, ReactNode, useState } from "react";
+import Image from "next/image";
+import { Fragment, ReactNode, useEffect, useState } from "react";
 
 import ChatGptIcon from "@/components/icons/ChatGptIcon";
 import ClaudeIcon from "@/components/icons/ClaudeIcon";
@@ -11,8 +12,15 @@ import { useClaudeLink, useConnectApp } from "@/components/settings/McpHelpers";
 import { Button, Icon } from "@/components/ui";
 import { useToast } from "@/components/ui/ToastProvider";
 import { cn } from "@/lib/cn";
+import { IS_APPSTORE } from "@/lib/distribution";
 import { openExternalUrl } from "@/lib/externalLink";
-import { connectClaudeDesktop, connectCodex } from "@/lib/mcpServer";
+import { isTauriContext } from "@/lib/keyStorage";
+import {
+  connectClaudeDesktop,
+  connectCodex,
+  MCP_SERVER_URL,
+  startMcpServer,
+} from "@/lib/mcpServer";
 import { downloadBlob } from "@/lib/pdfExport";
 import {
   loadPluginParts,
@@ -20,7 +28,8 @@ import {
   pluginZip,
 } from "@/lib/setup/chatPlugin";
 import { INSTALL_MESSAGE } from "@/lib/setup/setupMaterial";
-import { BrowserChat, useSetupStore } from "@/store/setupStore";
+import { useMcpServerStore } from "@/store/mcpServerStore";
+import { BrowserChat } from "@/store/setupStore";
 
 import DrawnCheck from "./DrawnCheck";
 
@@ -42,9 +51,13 @@ export const CHATS: Record<
     icon: ReactNode;
     /** Where its connectors live. */
     url?: string;
+    /** The same place with the link already filled in. */
+    filledUrl?: (link: string) => string;
     steps: (link: string) => ReactNode[];
     /** It takes a plugin file, so nobody has to fill in its form. */
     upload?: { url: string; steps: ReactNode[] };
+    /** Its form filled in, 800 × 888. Never with a real link in it. */
+    picture?: { src: string; alt: string };
     /** Why its menu may be missing. */
     missing?: string;
     /** First step on the last screen. */
@@ -55,6 +68,10 @@ export const CHATS: Record<
     name: "ChatGPT",
     icon: LOGOS.chatgpt,
     url: "https://chatgpt.com/plugins",
+    picture: {
+      src: "/setup/chatgpt-form.webp",
+      alt: "ChatGPT's form, filled in: the name is Udaan, the connection is your private link, there is no authentication, and “I understand and want to continue” is ticked.",
+    },
     steps: (link) => [
       <>
         There, choose <strong>+</strong>, then{" "}
@@ -90,19 +107,19 @@ export const CHATS: Record<
   gemini: {
     name: "Gemini",
     icon: LOGOS.gemini,
-    url: "https://gemini.google.com",
+    filledUrl: (link) =>
+      `https://gemini.google.com/customize/connectors?mcp_url=${encodeURIComponent(link)}`,
     steps: () => [
       <>
-        There, open <strong>Settings</strong>, then{" "}
-        <strong>Connected Apps</strong>.
+        Your link should be filled in already. If it isn&apos;t, choose{" "}
+        <strong>+ Custom</strong> and paste it.
       </>,
       <>
-        Under <strong>Custom apps</strong>, paste the link and choose{" "}
-        <strong>Next</strong>. Leave the advanced fields empty.
+        Choose <strong>Next</strong>. Gemini notes that Google hasn&apos;t
+        reviewed this app. That&apos;s fine: it is your own Udaan.
       </>,
       <>
-        Name it Udaan and choose <strong>Connect</strong>. If Gemini warns you,
-        go on: this is your own Udaan.
+        Name it Udaan and choose <strong>Connect</strong>.
       </>,
     ],
     // Google's help page says US only; it worked from the EU (Dec 2026).
@@ -159,6 +176,33 @@ export const CHATS: Record<
   },
 };
 
+/** Headings of the connect screens, here and in Settings. */
+export function connectTitle(
+  screen: "connect" | "browser" | "agent",
+  chat: BrowserChat | null
+): string {
+  if (screen === "connect") return "Who should write yours?";
+  if (screen === "agent") return "Give this to your agent";
+  return chat
+    ? `Let ${CHATS[chat].name} reach Udaan`
+    : "Which chat do you use?";
+}
+
+/** The chat's own form, beside the steps. Nothing for chats without one. */
+export function ChatPicture({ chat }: { chat: BrowserChat | null }) {
+  const picture = chat && CHATS[chat].picture;
+  if (!picture) return null;
+  return (
+    <Image
+      src={picture.src}
+      alt={picture.alt}
+      width={800}
+      height={888}
+      className="shadow-paper h-auto w-full rounded-2xl"
+    />
+  );
+}
+
 const CARD =
   "shadow-key focus-visible:ring-offset-agent-surface flex items-center rounded-xl text-left transition-[translate,scale] duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:scale-98 disabled:active:scale-100";
 const PLAIN =
@@ -171,7 +215,6 @@ function AssistantCard({
   title,
   note,
   isDone = false,
-  disabled = false,
   onClick,
 }: {
   look: string;
@@ -179,14 +222,12 @@ function AssistantCard({
   title: string;
   note: string;
   isDone?: boolean;
-  disabled?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      disabled={disabled}
       className={cn(CARD, "gap-4 px-5 py-3 enabled:hover:translate-x-1", look)}
     >
       <span className="flex size-9 shrink-0 items-center justify-center">
@@ -207,29 +248,64 @@ function AssistantCard({
   );
 }
 
-function OneClickCard({
-  appName,
-  connect,
-  note,
-  ...card
+/**
+ * The apps Udaan can add itself to, once the person allows it. None in the App
+ * Store build: its sandbox can't write another app's settings.
+ */
+const ALL_ONE_CLICK = [
+  {
+    appName: "Claude Desktop",
+    note: "One click, any plan",
+    look: "bg-assistant-claude text-white focus-visible:ring-assistant-claude",
+    icon: <ClaudeIcon className="size-9" />,
+    connect: connectClaudeDesktop,
+  },
+  {
+    appName: "Codex",
+    note: "One click, ChatGPT plan",
+    look: "bg-assistant-codex text-white focus-visible:ring-assistant-codex",
+    icon: <CodexIcon className="size-9" />,
+    connect: connectCodex,
+  },
+];
+const ONE_CLICK = IS_APPSTORE ? [] : ALL_ONE_CLICK;
+type OneClickApp = (typeof ONE_CLICK)[number];
+
+/** Asks before Udaan writes to another app's config file. */
+function AllowConnect({
+  app: { appName, connect },
+  onConnected,
+  onCancel,
 }: {
-  look: string;
-  icon: ReactNode;
-  appName: string;
-  note: string;
-  connect: () => Promise<unknown>;
+  app: OneClickApp;
+  onConnected: (appName: string) => void;
+  onCancel: () => void;
 }) {
-  const { state, wasConnected, onClick } = useConnectApp({ appName, connect });
-  const isDone = wasConnected || state === "done";
+  const { state, onClick } = useConnectApp({
+    appName,
+    connect: () => connect().then(() => onConnected(appName)),
+  });
+  const isBusy = state !== "idle";
   return (
-    <AssistantCard
-      {...card}
-      title={appName}
-      note={state === "busy" ? "Connecting…" : isDone ? "Connected" : note}
-      isDone={isDone}
-      disabled={state !== "idle"}
-      onClick={onClick}
-    />
+    <div className="bg-agent-surface-container space-y-4 rounded-xl p-4">
+      <div className="space-y-1">
+        <p className="text-agent-on-surface font-semibold">
+          Can Udaan add itself to {appName}?
+        </p>
+        <p className="text-agent-on-surface-variant text-sm">
+          It adds one entry to {appName}&apos;s config. Your other settings stay
+          as they are.
+        </p>
+      </div>
+      <div className="flex gap-2">
+        <Button autoFocus onClick={onClick} disabled={isBusy}>
+          {isBusy ? "Adding…" : "Allow"}
+        </Button>
+        <Button variant="secondary" onClick={onCancel} disabled={isBusy}>
+          Cancel
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -238,34 +314,47 @@ export function ConnectScreen({
   onBrowser,
   onAgent,
   onSkip,
-  busy,
+  busy = false,
 }: {
-  onConnected: () => void;
+  onConnected: (appName: string) => void;
   onBrowser: () => void;
   onAgent: () => void;
-  onSkip: () => void;
-  busy: boolean;
+  /** Left out in Settings, where there is nothing to skip. */
+  onSkip?: () => void;
+  busy?: boolean;
 }) {
+  const [asking, setAsking] = useState<OneClickApp | null>(null);
+  const connectedApps = useMcpServerStore((s) => s.connectedApps);
+
+  if (asking)
+    return (
+      <AllowConnect
+        app={asking}
+        onConnected={onConnected}
+        onCancel={() => setAsking(null)}
+      />
+    );
+
   return (
-    <>
+    <div className="@container space-y-4">
       <p className="text-agent-on-surface-variant text-sm">
         Use the AI you already have.
       </p>
-      <div className="grid gap-3">
-        <OneClickCard
-          look="bg-assistant-claude text-white focus-visible:ring-assistant-claude"
-          icon={<ClaudeIcon className="size-9" />}
-          appName="Claude Desktop"
-          note="One click, any plan"
-          connect={() => connectClaudeDesktop().then(onConnected)}
-        />
-        <OneClickCard
-          look="bg-assistant-codex text-white focus-visible:ring-assistant-codex"
-          icon={<CodexIcon className="size-9" />}
-          appName="Codex"
-          note="One click, ChatGPT plan"
-          connect={() => connectCodex().then(onConnected)}
-        />
+      <div className="grid gap-3 @lg:grid-cols-2">
+        {ONE_CLICK.map((app) => {
+          const isDone = connectedApps.includes(app.appName);
+          return (
+            <AssistantCard
+              key={app.appName}
+              look={app.look}
+              icon={app.icon}
+              title={app.appName}
+              note={isDone ? "Connected" : app.note}
+              isDone={isDone}
+              onClick={() => setAsking(app)}
+            />
+          );
+        })}
         <AssistantCard
           look={PLAIN}
           icon={
@@ -291,22 +380,31 @@ export function ConnectScreen({
           onClick={onAgent}
         />
       </div>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={onSkip}
-        className="text-agent-primary focus-visible:ring-agent-primary rounded text-sm underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 disabled:opacity-50"
-      >
-        Not now, add a job without an assistant
-      </button>
-    </>
+      {onSkip && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onSkip}
+          className="text-agent-primary focus-visible:ring-agent-primary rounded text-sm underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 disabled:opacity-50"
+        >
+          Not now, add a job without an assistant
+        </button>
+      )}
+    </div>
   );
 }
 
 /** A browser chat can't see this computer, so it gets a private link. */
-export function BrowserScreen({ onAdded }: { onAdded: () => void }) {
+export function BrowserScreen({
+  chat,
+  setChat,
+  onAdded,
+}: {
+  chat: BrowserChat | null;
+  setChat: (chat: BrowserChat | null) => void;
+  onAdded: () => void;
+}) {
   const { link, busy, start } = useClaudeLink();
-  const { chat, setChat } = useSetupStore();
   const { pushToast } = useToast();
   const [opened, setOpened] = useState(false);
   const [byForm, setByForm] = useState(false);
@@ -369,13 +467,17 @@ export function BrowserScreen({ onAdded }: { onAdded: () => void }) {
       />
     );
 
-  const { name, url, steps, missing } = CHATS[chat];
+  const { name, filledUrl, steps, missing } = CHATS[chat];
+  const url = filledUrl?.(link) ?? CHATS[chat].url;
   const copyAndOpen = async () => {
     try {
       await navigator.clipboard.writeText(link);
     } catch {
-      pushToast({ title: "Couldn't copy to clipboard", variant: "error" });
-      return;
+      // With the link filled in, the copy is only a fallback.
+      if (!filledUrl) {
+        pushToast({ title: "Couldn't copy to clipboard", variant: "error" });
+        return;
+      }
     }
     setOpened(true);
     if (url) await openExternalUrl(url);
@@ -384,8 +486,12 @@ export function BrowserScreen({ onAdded }: { onAdded: () => void }) {
   return (
     <>
       <Button variant={opened ? "secondary" : "primary"} onClick={copyAndOpen}>
-        <Icon name="copy" size={18} />
-        {url ? `Copy link and open ${name}` : "Copy link"}
+        <Icon name={filledUrl ? "arrowRight" : "copy"} size={18} />
+        {filledUrl
+          ? `Open ${name} with your link`
+          : url
+            ? `Copy link and open ${name}`
+            : "Copy link"}
       </Button>
       <ol className="text-agent-on-surface list-decimal space-y-2 pl-5 text-sm">
         {steps(link).map((step, i) => (
@@ -511,14 +617,32 @@ function PluginSteps({
 /** For agents on this computer that can install things themselves. */
 export function AgentScreen({ onInstalled }: { onInstalled: () => void }) {
   const [copied, setCopied] = useState(false);
+  const setEnabled = useMcpServerStore((s) => s.setEnabled);
+  const { pushToast } = useToast();
+  // The store build's agents reach Udaan by address, so the server must run.
+  useEffect(() => {
+    if (!IS_APPSTORE || !isTauriContext()) return;
+    startMcpServer()
+      .then(() => setEnabled(true))
+      .catch(() =>
+        pushToast({ title: "Couldn't start the server", variant: "error" })
+      );
+  }, [setEnabled, pushToast]);
   return (
     <>
       <p className="text-agent-on-surface text-sm">
         Works with agents on this computer that support MCP, such as Claude Code
         or Antigravity.
       </p>
+      <p className="text-agent-on-surface-variant text-xs">
+        Your agent adds Udaan to its own config, and may ask you to allow it.
+      </p>
       <CopyMessage
-        text={INSTALL_MESSAGE}
+        text={
+          IS_APPSTORE
+            ? `Add Udaan to your MCP servers as a streamable HTTP server at ${MCP_SERVER_URL}. It works while Udaan is open.`
+            : INSTALL_MESSAGE
+        }
         isQuiet={copied}
         onCopied={() => setCopied(true)}
         autoFocus

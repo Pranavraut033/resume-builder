@@ -29,6 +29,7 @@ import {
   BrowserScreen,
   CHATS,
   ConnectScreen,
+  connectTitle,
   CopyMessage,
 } from "./SetupConnect";
 import SetupIntro from "./SetupIntro";
@@ -86,11 +87,9 @@ export function useSetupScreen(): {
   const name = material?.firstName;
   const title = {
     intro: "One life. A different page for each job.",
-    connect: "Who should write yours?",
-    browser: chat
-      ? `Let ${CHATS[chat].name} reach Udaan`
-      : "Which chat do you use?",
-    agent: "Give this to your agent",
+    connect: connectTitle("connect", chat),
+    browser: connectTitle("browser", chat),
+    agent: connectTitle("agent", chat),
     resume: "Lay your resume on the page",
     send:
       stages > 0
@@ -262,6 +261,8 @@ export default function SetupSteps({
 
         {screen === "browser" && (
           <BrowserScreen
+            chat={chat}
+            setChat={setChat}
             onAdded={() => {
               setOtherWay("browser");
               setAt(null);

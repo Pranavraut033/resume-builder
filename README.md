@@ -168,8 +168,8 @@ npm run tauri build  # produces .dmg / .exe / .AppImage
 1. Run `npm run dev` and open [http://localhost:3008](http://localhost:3008). On a fresh database the first-run setup opens by itself: add your resume, connect your assistant and send it one message. Steps 2 to 4 are the same thing by hand
 2. Go to **Settings → Connect your assistant** (`/settings#assistant`) and pick how you use AI — no API key needed for the first two:
    - **Claude Desktop or Codex** (ChatGPT plan): one click registers Udaan with the app; you then just chat with it.
-   - **claude.ai in a browser** (any plan): get a private link and add it as a custom connector; it works while Udaan is open.
-   - **Built-in AI (optional)**: an OpenAI-compatible endpoint (base URL + key) or local Ollama, further down the same page.
+   - **A chat in your browser** (ChatGPT, Gemini, Claude): Udaan makes a private link and shows the steps for your chat; it works while Udaan is open.
+   - **Built-in AI (optional)**: an OpenAI-compatible endpoint (base URL + key) or local Ollama, on the **Built-in AI** tab.
 3. Go to **Profile** (`/profile`) and fill in your base profile: everything you have done. It is your pool; each job's resume takes what fits from it
 4. Create a job (`/job/new`): paste a job description or a link, then ask your connected assistant to tailor the resume and cover letter (or use the optional built-in AI). (Or save it as a bookmark first from `/bookmarks` — parsing happens in the background — then click **Start tracking** later to jump straight to tailoring.)
 5. Open the job (`/job/[jobId]`) and edit the result in the inline WYSIWYG editor — pick a template and tweak colors/fonts

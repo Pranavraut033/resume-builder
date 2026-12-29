@@ -12,15 +12,14 @@ import { clearSetup, getSetupState } from "@/actions/setup";
 import { SETUP_QUERY } from "@/components/home/SetupSteps";
 import { Button, SettingsRow, SurfacePanel, Toggle } from "@/components/ui";
 import { useToast } from "@/components/ui/ToastProvider";
-import { openExternalUrl } from "@/lib/externalLink";
+import { IS_APPSTORE } from "@/lib/distribution";
 import { isTauriContext } from "@/lib/keyStorage";
 import { createLogger } from "@/lib/logger";
 import {
-  connectClaudeDesktop,
-  connectCodex,
   getMcpServerStatus,
   getMcpStdioCommand,
   MCP_SERVER_PORT,
+  MCP_SERVER_URL,
   McpStdioCommand,
   startMcpServer,
   stopMcpServer,
@@ -28,27 +27,14 @@ import {
 import { useMcpServerStore } from "@/store/mcpServerStore";
 import { useSetupStore } from "@/store/setupStore";
 
+import { ConnectPanel } from "./ConnectPanel";
 import { McpActivityPanel } from "./McpActivityPanel";
-import {
-  ChoiceCard,
-  ClaudeWebTunnel,
-  ConnectButton,
-  CopyCodeBlock,
-  Step,
-} from "./McpHelpers";
+import { CopyCodeBlock } from "./McpHelpers";
 
 const logger = createLogger("AssistantSection");
 
 const PLUGIN_INSTALL_COMMANDS = `/plugin marketplace add Pranavraut033/udaan-plugin
 /plugin install udaan@udaan`;
-const LIST_COMMAND = "claude mcp list";
-const REMOVE_COMMAND = "claude mcp remove resume-builder";
-const DEV_ADD_COMMAND =
-  "claude mcp add resume-builder --scope local -- npm run mcp";
-
-function quoteArg(value: string): string {
-  return `"${value.replace(/"/g, '\\"')}"`;
-}
 
 export function AssistantSection() {
   const { pushToast } = useToast();
@@ -158,7 +144,7 @@ export function AssistantSection() {
   const configSnippet = JSON.stringify(
     {
       mcpServers: {
-        "resume-builder": stdioCommand
+        udaan: stdioCommand
           ? {
               command: stdioCommand.nodePath,
               args: [stdioCommand.stdioPath],
@@ -175,10 +161,6 @@ export function AssistantSection() {
     2
   );
 
-  const addCommand = stdioCommand
-    ? `claude mcp add resume-builder --scope user --env ${quoteArg(`DATABASE_URL=${stdioCommand.databaseUrl}`)} -- ${quoteArg(stdioCommand.nodePath)} ${quoteArg(stdioCommand.stdioPath)}`
-    : DEV_ADD_COMMAND;
-
   return (
     <div id="assistant" className="scroll-mt-6 space-y-4">
       <p className="text-agent-on-surface-variant text-sm">
@@ -186,40 +168,7 @@ export function AssistantSection() {
         keeps your data, checks it and makes the PDF.
       </p>
 
-      <SurfacePanel divided>
-        <ChoiceCard
-          title="The Claude app or Codex"
-          recommended
-          description="Best experience: you just chat. Claude plan → the free Claude app. ChatGPT Plus or Pro → Codex."
-        >
-          <ConnectButton
-            appName="Claude Desktop"
-            connect={connectClaudeDesktop}
-          />
-          <ConnectButton appName="Codex" connect={connectCodex} />
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => openExternalUrl("https://claude.ai/download")}
-          >
-            Get the Claude app
-          </Button>
-        </ChoiceCard>
-        <ChoiceCard
-          title="A chat in your browser"
-          description="For any chat that can add an MCP server by its address, such as claude.ai, also on the free plan. Udaan makes a private link that works while this app is open."
-        >
-          <ClaudeWebTunnel />
-        </ChoiceCard>
-        <ChoiceCard
-          title="Claude Code plugin"
-          description="Run these in Claude Code or Cowork. Works while this app is closed, once it has been launched."
-        >
-          <div className="w-full">
-            <CopyCodeBlock code={PLUGIN_INSTALL_COMMANDS} />
-          </div>
-        </ChoiceCard>
-      </SurfacePanel>
+      <ConnectPanel />
 
       <SurfacePanel divided>
         <SettingsRow
@@ -248,7 +197,11 @@ export function AssistantSection() {
           <div className="space-y-3">
             <SettingsRow
               label="MCP server"
-              description="Lets an assistant you already use drive Udaan with your own subscription. Off by default."
+              description={
+                IS_APPSTORE
+                  ? "Agents on this computer connect to it. Off by default."
+                  : "Only for an agent on this computer that connects to a web address. The ways above don't need it. Off by default."
+              }
               control={
                 <Toggle
                   checked={mcpRunning}
@@ -281,19 +234,12 @@ export function AssistantSection() {
             )}
 
             {mcpRunning && (
-              <div className="space-y-2">
-                <p className="text-agent-on-surface-variant text-xs">
-                  Running on{" "}
-                  <code className="text-agent-primary font-mono">
-                    http://127.0.0.1:{MCP_SERVER_PORT}
-                  </code>
-                  . Config snippet for Cursor, VS Code, Gemini CLI and others
-                  {stdioCommand
-                    ? " (uses this install's bundled Node):"
-                    : " (dev build: uses the repo checkout):"}
-                </p>
-                <CopyCodeBlock code={configSnippet} />
-              </div>
+              <p className="text-agent-on-surface-variant text-xs">
+                Running on{" "}
+                <code className="text-agent-primary font-mono">
+                  http://127.0.0.1:{MCP_SERVER_PORT}
+                </code>
+              </p>
             )}
           </div>
         )}
@@ -302,54 +248,54 @@ export function AssistantSection() {
 
         <details>
           <summary className="text-agent-on-surface cursor-pointer text-sm font-semibold">
-            Manual setup and troubleshooting
+            Set it up by hand
           </summary>
-          <div className="mt-3 space-y-4">
-            <Step number={1} title="Check whether you need this">
-              <p className="text-agent-on-surface-variant text-sm">
-                The Connect buttons and the plugin above already do it for you.
-                These steps are for assistants set up by hand. Only assistants
-                that connect to a web address need the MCP server switch.
-              </p>
-            </Step>
-            <Step number={2} title="Register it with your assistant">
-              <p className="text-agent-on-surface-variant text-sm">
-                {stdioCommand
-                  ? "If your assistant uses the claude CLI, run this once from a terminal — it points at this install's own bundled files, so nothing else needs to be installed:"
-                  : "No bundled entrypoint found (expected only in a dev build). Run this once from a terminal, inside the resume-builder folder you cloned:"}
-              </p>
-              <CopyCodeBlock code={addCommand} />
-              <p className="text-agent-on-surface-variant text-xs">
-                {stdioCommand
-                  ? "This registers it for every project on this machine. Swap --scope user for --scope local to limit it to one folder."
-                  : "This registers the server for sessions started from this folder."}
-              </p>
-            </Step>
-            <Step number={3} title="Confirm it worked">
-              <CopyCodeBlock code={LIST_COMMAND} />
-              <p className="text-agent-on-surface-variant text-xs">
-                Or ask your assistant to list its available tools — it should
-                mention resume or job-related ones.
-              </p>
-            </Step>
-            <Step number={4} title="Try it">
-              <p className="text-agent-on-surface-variant text-sm">
-                Start a session with your assistant and paste a job posting,
-                e.g. &quot;Add this job and tailor my resume to it: &lt;paste
-                job description&gt;&quot;. It will take it from there.
-              </p>
-            </Step>
-            <p className="text-agent-on-surface-variant text-sm">
+          <div className="text-agent-on-surface-variant mt-3 space-y-5 text-sm">
+            {IS_APPSTORE ? (
+              <div className="space-y-2">
+                <p>
+                  Turn the MCP server on above, then add this address to your
+                  agent&apos;s MCP settings:
+                </p>
+                <CopyCodeBlock code={MCP_SERVER_URL} />
+                <p>In Claude Code:</p>
+                <CopyCodeBlock
+                  code={`claude mcp add --transport http udaan ${MCP_SERVER_URL}`}
+                />
+              </div>
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <p>
+                    <strong className="text-agent-on-surface">
+                      Claude Code.
+                    </strong>{" "}
+                    Run these two there. They add Udaan to Claude Code&apos;s
+                    config:
+                  </p>
+                  <CopyCodeBlock code={PLUGIN_INSTALL_COMMANDS} />
+                </div>
+                <div className="space-y-2">
+                  <p>
+                    <strong className="text-agent-on-surface">
+                      Any other agent on this computer.
+                    </strong>{" "}
+                    Add this to its MCP settings
+                    {stdioCommand
+                      ? ":"
+                      : " (a dev build has no bundled server, so this runs it from the repo):"}
+                  </p>
+                  <CopyCodeBlock code={configSnippet} />
+                </div>
+              </>
+            )}
+            <p>
               <strong className="text-agent-on-surface">
-                Your assistant can&apos;t find the tools —
+                It can&apos;t find Udaan?
               </strong>{" "}
-              quit it completely and open it again, because it only looks for
-              Udaan when it starts.{" "}
-              {!stdioCommand &&
-                "In a dev build, also confirm you registered from inside the resume-builder folder — the fallback command relies on that folder's own npm run mcp script."}{" "}
-              To start over, remove the registration and re-add it:
+              Quit the assistant completely and open it again. Most look for new
+              tools only when they start.
             </p>
-            <CopyCodeBlock code={REMOVE_COMMAND} />
           </div>
         </details>
       </SurfacePanel>
