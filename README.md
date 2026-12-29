@@ -165,7 +165,7 @@ npm run tauri build  # produces .dmg / .exe / .AppImage
 
 ## Usage Walkthrough
 
-1. Run `npm run dev` and open [http://localhost:3008](http://localhost:3008)
+1. Run `npm run dev` and open [http://localhost:3008](http://localhost:3008). On a fresh database the first-run setup opens by itself: add your resume, connect your assistant and send it one message. Steps 2 to 4 are the same thing by hand
 2. Go to **Settings → Connect your assistant** (`/settings#assistant`) and pick how you use AI — no API key needed for the first two:
    - **Claude Desktop or Codex** (ChatGPT plan): one click registers Udaan with the app; you then just chat with it.
    - **claude.ai in a browser** (any plan): get a private link and add it as a custom connector; it works while Udaan is open.

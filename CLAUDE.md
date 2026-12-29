@@ -107,10 +107,10 @@ own file when it has tools or a model the main thread lacks.
 
 - **Marketing** — brand voice, launch copy, and planning live in the private sibling repo `../udaan-marketing`
   (`github.com/Pranavraut033/udaan-marketing`). Not duplicated here. The landing page's
-  intro clip (`hero-demo.webm`) and `og.png` are rendered there, in `video/intro/` — edit them at the source.
+  `og.png` and the intro clip (`hero-demo.webm`, currently not shown on any page) are rendered there, in `video/intro/` — edit them at the source.
 - **Interview knowledge base** — draft playbook at
   `/Users/pranavraut/Documents/Workspace/_archived/interview-kb/playbooks/interview-playbook.md`, intended for the mock-interview
   feature on the `feature/mock-interview` branch. Not wired in on `main`; see
   [`.claude/knowledge/llm-runtime.md`](.claude/knowledge/llm-runtime.md).
 
-<!-- last-sync-docs: abd9c0dbd99be1ac76f58acc4c5c63e154244dad -->
+<!-- last-sync-docs: ed87b997750bc6d2a5f6a15103bc2343a6f6c541 -->
