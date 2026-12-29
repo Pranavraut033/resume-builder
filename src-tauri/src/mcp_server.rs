@@ -18,7 +18,7 @@ use crate::{bundled_resource_dir, hidden_command, wait_for_local_server, NODE_EX
 /// truth for the port, just the same default made explicit for the spawned
 /// child. Distinct from 3008 (Next dev server) and 3009 (bundled Next
 /// server).
-const MCP_SERVER_PORT: u16 = 39217;
+const MCP_SERVER_PORT: u16 = if cfg!(feature = "appstore") { 39227 } else { 39217 };
 
 /// How long to wait for a freshly-spawned MCP server to accept connections.
 /// Generous because the first launch after an app update spawns a
@@ -40,7 +40,7 @@ pub struct McpServerState(pub Mutex<Option<Child>>);
 /// Port of the second, token-guarded MCP HTTP process that only the tunnel
 /// talks to. Kept apart from `MCP_SERVER_PORT` so the local server stays
 /// token-free and the tunnel can be torn down without touching it.
-const MCP_TUNNEL_PORT: u16 = 39218;
+const MCP_TUNNEL_PORT: u16 = if cfg!(feature = "appstore") { 39228 } else { 39218 };
 
 /// How long to wait for cloudflared to print its trycloudflare.com URL.
 const TUNNEL_URL_TIMEOUT: Duration = Duration::from_secs(30);
@@ -511,6 +511,8 @@ pub struct McpStdioCommand {
 /// `npm run mcp` dev workflow when this errors.
 #[tauri::command]
 pub fn mcp_server_stdio_command(app: tauri::AppHandle) -> Result<McpStdioCommand, String> {
+    // Outside apps can't run the sandboxed Node.
+    crate::refuse_in_app_store()?;
     resolve_stdio_command(&app)
 }
 
@@ -631,6 +633,19 @@ fn merge_codex_config(existing: Option<&str>, launcher: &str) -> Option<String> 
     ))
 }
 
+/// The host's current config, `None` only when there is no file yet. Any other
+/// failure is an error: treating it as empty would overwrite the user's settings.
+fn read_host_config(path: &Path) -> Result<Option<String>, String> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!(
+            "Udaan couldn't read {} ({e}), so it changed nothing",
+            path.display()
+        )),
+    }
+}
+
 fn write_host_config(path: &Path, content: &str) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -642,6 +657,7 @@ fn write_host_config(path: &Path, content: &str) -> Result<(), String> {
 /// by `install_mcp_launcher`, so the entry survives app updates and moves.
 #[tauri::command]
 pub fn connect_claude_desktop(app: tauri::AppHandle) -> Result<(), String> {
+    crate::refuse_in_app_store()?;
     let launcher = install_mcp_launcher(&app)?;
     let path = app
         .path()
@@ -649,7 +665,7 @@ pub fn connect_claude_desktop(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())?
         .join("Claude")
         .join("claude_desktop_config.json");
-    let existing = fs::read_to_string(&path).ok();
+    let existing = read_host_config(&path)?;
     let merged = merge_claude_config(existing.as_deref(), &launcher.display().to_string())?;
     write_host_config(&path, &merged)
 }
@@ -658,6 +674,7 @@ pub fn connect_claude_desktop(app: tauri::AppHandle) -> Result<(), String> {
 /// when an entry already existed.
 #[tauri::command]
 pub fn connect_codex(app: tauri::AppHandle) -> Result<bool, String> {
+    crate::refuse_in_app_store()?;
     let launcher = install_mcp_launcher(&app)?;
     let path = app
         .path()
@@ -665,7 +682,7 @@ pub fn connect_codex(app: tauri::AppHandle) -> Result<bool, String> {
         .map_err(|e| e.to_string())?
         .join(".codex")
         .join("config.toml");
-    let existing = fs::read_to_string(&path).ok();
+    let existing = read_host_config(&path)?;
     match merge_codex_config(existing.as_deref(), &launcher.display().to_string()) {
         None => Ok(false),
         Some(merged) => write_host_config(&path, &merged).map(|_| true),
@@ -727,6 +744,18 @@ mod host_config_tests {
         let codex = merge_codex_config(None, "/l").unwrap();
         assert!(codex_config_has_udaan(&codex));
         assert!(!codex_config_has_udaan("[mcp_servers.other]\n"));
+    }
+
+    #[test]
+    fn unreadable_host_config_is_an_error_not_empty() {
+        let path = std::env::temp_dir().join(format!("udaan-host-config-{}", std::process::id()));
+        let _ = fs::remove_file(&path);
+        assert_eq!(read_host_config(&path), Ok(None));
+        fs::write(&path, [b'{', 0xff, b'}']).unwrap();
+        assert!(read_host_config(&path).is_err());
+        fs::write(&path, "{}").unwrap();
+        assert_eq!(read_host_config(&path), Ok(Some("{}".into())));
+        fs::remove_file(&path).unwrap();
     }
 
     #[test]
