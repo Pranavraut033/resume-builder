@@ -42,9 +42,10 @@ Consult these guides before working on related tasks:
 - `hero-demo.webm` is not shown on any page.
 - App screenshots use the in-app sample person (Katja Brennholz) and made-up companies, dark theme, 1440×883 at 2x, saved as palette PNGs.
 - Every animation is gated on the `.motion-ok` class that JS adds. The resting state without it (no JS, reduced motion) must be the finished, readable page.
+- Astro scopes component styles. To style inside a child component, wrap the whole selector in `:global(...)`; keyframes used from such a rule need the `@keyframes -global-name` form, or the animation silently never runs.
 - Prettier in this repo has no Astro plugin: `prettier --write` on a `.astro` file fails with "No parser could be inferred". Format `.astro` files by hand.
 
 ## Build-time facts
 
-- JSON-LD goes in through `Base.astro`'s `jsonLd` prop (only `/` passes it). It must describe what is visible on the page: no ratings, no FAQPage.
+- JSON-LD goes in through `Base.astro`'s `jsonLd` prop (only `/` passes it; `/faq` writes its own `FAQPage` block). It must describe what is visible on the page: no ratings, and `FAQPage` only on `/faq`.
 - The cookie banner sits bottom-right from `sm` up so it doesn't cover the hero buttons. On phones it is still a bottom bar and overlaps them on first visit.
